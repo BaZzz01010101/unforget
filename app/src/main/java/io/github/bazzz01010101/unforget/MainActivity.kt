@@ -95,6 +95,7 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(0, -2, 1f))
         if (selected.isEmpty()) {
             actions.addView(button("+ Задача") { startActivity(EditorActivity.intent(this)) })
+            actions.addView(button("Таймер") { startActivity(Intent(this, QuickTimersActivity::class.java)) })
             val menu = button("⋮") {}
             menu.contentDescription = "Меню"
             menu.setOnClickListener {
