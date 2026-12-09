@@ -9,7 +9,11 @@ import android.content.SharedPreferences
 import android.os.Bundle
 import android.view.Gravity
 import android.view.MotionEvent
+import android.content.res.ColorStateList
+import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.LinearLayout
+import android.widget.SeekBar
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -71,51 +75,85 @@ class AlertActivity : Activity() {
         val locked = !fromList && getSystemService(KeyguardManager::class.java).isKeyguardLocked
         val root = column().apply { setBackgroundColor(BG) }
         root.fill(toolbar(if (reminder.fired) "Напоминание" else "Детали").apply {
-            if (!locked || revealed) addView(button("Закрыть") { finish() })
+            addView(toolbarAction(R.drawable.ic_close, "Закрыть") { finish() }.apply { background = ripple(DARK) })
         })
         val details = column().apply {
             setPadding(dp(20), dp(26), dp(20), dp(20))
             fill(label(reminder.title, 26f, INK, true).apply { setPadding(0, 0, 0, dp(12)) })
             fill(label(Formats.dateTime(reminder.eventAt), 22f, INK, true))
-            if (reminder.nextAlertAt != reminder.eventAt) {
-                fill(label("Следующий сигнал · ${Formats.dateTime(reminder.nextAlertAt)}", 16f, ACCENT))
-            }
         }
         root.addView(scroll(details), LinearLayout.LayoutParams(-1, 0, 1f))
 
-        val bar = row().apply {
+        val bar = if (locked && !revealed) unlockBar() else row().apply {
             gravity = Gravity.CENTER
-            setPadding(dp(10), dp(7), dp(10), dp(8))
             setBackgroundColor(DARK)
-        }
-        if (locked && !revealed) {
-            val swipe = button("↔  Свайпните для действий") { reveal() }
-            var start = 0f
-            swipe.setOnTouchListener { _, event ->
-                when (event.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> { start = event.rawX; true }
-                    MotionEvent.ACTION_MOVE -> true
-                    MotionEvent.ACTION_UP -> {
-                        if (abs(event.rawX - start) >= dp(56)) swipe.performClick()
-                        true
-                    }
-                    else -> true
-                }
+            when {
+                reminder.fired -> alertAction(R.drawable.ic_notification, "Отложить") { snooze() }
+                !reminder.timer -> alertAction(R.drawable.ic_notification, "Перенести на день") { move(false) }
             }
-            bar.weight(swipe)
-        } else {
-            if (reminder.fired) bar.weight(button("Отложить") { snooze() })
-            else if (!reminder.timer) bar.weight(button("+1 день") { move(false) })
-            bar.weight(button(if (reminder.timer && !reminder.fired) "Отмена" else "⚑ Завершить", true) {
+            val cancelTimer = reminder.timer && !reminder.fired
+            alertAction(if (cancelTimer) R.drawable.ic_close else R.drawable.ic_flag,
+                if (cancelTimer) "Отменить таймер" else "Завершить") {
                 current()?.let(alarms::finish)
                 finish()
-            })
-            if (!reminder.timer) bar.weight(button("Изменить") {
-                openEditor(EditorActivity.intent(this, id = reminder.id))
-            })
+            }
+            if (!reminder.timer) alertAction(R.drawable.ic_edit, "Изменить") {
+                openEditor(EditorActivity.intent(this@AlertActivity, id = reminder.id))
+            }
         }
         root.fill(bar)
         page(root)
+    }
+
+    private fun LinearLayout.alertAction(icon: Int, description: String, action: () -> Unit) {
+        val button = toolbarAction(icon, description, action).apply {
+            setPadding(dp(8), dp(12), dp(8), dp(12))
+            background = ripple(DARK)
+        }
+        addView(button, LinearLayout.LayoutParams(0, dp(64), 1f))
+    }
+
+    private fun unlockBar() = column().apply {
+        setBackgroundColor(DARK)
+        setPadding(dp(20), dp(8), dp(20), dp(6))
+        fill(label("Сдвиньте в любую сторону", 14f, WHITE).apply { gravity = Gravity.CENTER })
+        fill(SeekBar(this@AlertActivity).apply {
+            max = 200
+            progress = 100
+            minHeight = dp(44)
+            thumbTintList = ColorStateList.valueOf(WHITE)
+            progressTintList = ColorStateList.valueOf(0xff8292a5.toInt())
+            contentDescription = "Показать действия напоминания"
+            setAccessibilityDelegate(object : View.AccessibilityDelegate() {
+                override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+                    super.onInitializeAccessibilityNodeInfo(host, info)
+                    info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK)
+                }
+
+                override fun performAccessibilityAction(host: View, action: Int, arguments: Bundle?): Boolean {
+                    if (action != AccessibilityNodeInfo.ACTION_CLICK) {
+                        return super.performAccessibilityAction(host, action, arguments)
+                    }
+                    reveal()
+                    return true
+                }
+            })
+            var startX = 0f
+            setOnTouchListener { view, event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> startX = event.x
+                    MotionEvent.ACTION_UP -> {
+                        if (abs(event.x - startX) >= dp(56)) {
+                            view.performClick()
+                            reveal()
+                        }
+                        post { progress = 100 }
+                    }
+                    MotionEvent.ACTION_CANCEL -> post { progress = 100 }
+                }
+                false
+            }
+        })
     }
 
     private fun reveal() {

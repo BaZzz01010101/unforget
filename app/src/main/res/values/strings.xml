@@ -3,4 +3,5 @@
     <string name="widget_voice">Продиктовать напоминание</string>
     <string name="widget_open">Открыть Unforget</string>
     <string name="widget_timer">Быстрый таймер</string>
+    <string name="notification_finish">Завершить</string>
 </resources>

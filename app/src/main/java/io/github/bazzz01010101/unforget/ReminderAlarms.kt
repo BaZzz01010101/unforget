@@ -1,5 +1,6 @@
 package io.github.bazzz01010101.unforget
 
+import android.widget.RemoteViews
 import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
@@ -88,27 +89,34 @@ internal class ReminderAlarms(private val context: Context) {
             .putExtra(EXTRA_ID, reminder.id)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val page = PendingIntent.getActivity(context, reminder.id, details, FLAGS)
+        val time = Formats.dateTime(reminder.eventAt)
+        val controls = RemoteViews(context.packageName, R.layout.notification_reminder).apply {
+            setTextViewText(R.id.notice_title, reminder.title)
+            setTextViewText(R.id.notice_time, time)
+            setTextViewText(R.id.notice_first, "+${preferences.firstSnooze} мин")
+            setTextViewText(R.id.notice_second, "+${preferences.secondSnooze} мин")
+            setOnClickPendingIntent(R.id.notice_title, page)
+            setOnClickPendingIntent(R.id.notice_time, page)
+            setOnClickPendingIntent(R.id.notice_finish, broadcast(reminder, ACTION_FINISH))
+            setOnClickPendingIntent(R.id.notice_first, broadcast(reminder, ACTION_FIRST, preferences.firstSnooze))
+            setOnClickPendingIntent(R.id.notice_second, broadcast(reminder, ACTION_SECOND, preferences.secondSnooze))
+        }
         val notice = Notification.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(reminder.title)
-            .setContentText("Событие · ${Formats.dateTime(reminder.eventAt)}")
+            .setContentText(time)
             .setContentIntent(page)
             .setCategory(Notification.CATEGORY_ALARM)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
-            .setShowWhen(true)
-            .setWhen(reminder.eventAt)
-            .setStyle(Notification.BigTextStyle().bigText("Событие · ${Formats.dateTime(reminder.eventAt)}"))
-            .addAction(action("Завершить", broadcast(reminder, ACTION_FINISH)))
-            .addAction(action("+${preferences.firstSnooze} мин", broadcast(reminder, ACTION_FIRST, preferences.firstSnooze)))
-            .addAction(action("+${preferences.secondSnooze} мин", broadcast(reminder, ACTION_SECOND, preferences.secondSnooze)))
+            .setShowWhen(false)
+            .setStyle(Notification.DecoratedCustomViewStyle())
+            .setCustomBigContentView(controls)
+            .setCustomHeadsUpContentView(controls)
         if (Build.VERSION.SDK_INT < 34 || notifications.canUseFullScreenIntent()) {
             notice.setFullScreenIntent(page, true)
         }
         notifications.notify(reminder.id, notice.build())
     }
-
-    private fun action(title: String, intent: PendingIntent): Notification.Action =
-        Notification.Action.Builder(null, title, intent).build()
 
     private fun broadcast(reminder: Reminder, action: String, minutes: Int = 0) = PendingIntent.getBroadcast(
         context,
