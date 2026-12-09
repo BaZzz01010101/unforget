@@ -23,7 +23,9 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-class EditorActivity : Activity() {
+open class EditorActivity : Activity() {
+    protected open val compact = false
+
     private val zone get() = ZoneId.systemDefault()
     private val store by lazy { ReminderStore(this) }
     private val alarms by lazy { ReminderAlarms(this) }
@@ -36,9 +38,13 @@ class EditorActivity : Activity() {
     private lateinit var summary: TextView
 
     override fun onCreate(state: Bundle?) {
-        val compact = intent.getBooleanExtra("voice", false)
-        if (compact) setTheme(R.style.PopupTheme)
         super.onCreate(state)
+        // Widgets already on the home screen may still target the previous voice entry point.
+        if (!compact && intent.getBooleanExtra("voice", false)) {
+            startActivity(intent(this, voice = true))
+            finish()
+            return
+        }
 
         val existing = store.find(reminderId)
         if (reminderId > 0 && existing == null) {
@@ -273,7 +279,12 @@ class EditorActivity : Activity() {
         private val CLOCK = DateTimeFormatter.ofPattern("HH:mm")
 
         internal fun intent(context: Context, voice: Boolean = false, id: Int = 0, proposedDate: LocalDate? = null) =
-            Intent(context, EditorActivity::class.java).putExtra("voice", voice).putExtra(EXTRA_ID, id)
+            Intent(context, if (voice) VoiceEditorActivity::class.java else EditorActivity::class.java)
+                .putExtra(EXTRA_ID, id)
                 .putExtra("date", proposedDate?.toString())
     }
+}
+
+class VoiceEditorActivity : EditorActivity() {
+    override val compact = true
 }

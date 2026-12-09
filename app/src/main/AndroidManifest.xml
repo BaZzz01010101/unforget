@@ -29,6 +29,12 @@
             android:exported="false"
             android:taskAffinity="io.github.bazzz01010101.unforget.widget" />
         <activity
+            android:name=".VoiceEditorActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity="io.github.bazzz01010101.unforget.widget"
+            android:theme="@style/PopupTheme" />
+        <activity
             android:name=".QuickTimersActivity"
             android:excludeFromRecents="true"
             android:exported="false"
