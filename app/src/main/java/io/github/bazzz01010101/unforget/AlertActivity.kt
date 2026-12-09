@@ -1,19 +1,21 @@
 package io.github.bazzz01010101.unforget
 
+import android.annotation.SuppressLint
 import android.app.Activity
-import android.app.AlertDialog
 import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.MotionEvent
 import android.content.res.ColorStateList
 import android.view.View
-import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.SeekBar
+import android.window.OnBackInvokedDispatcher
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -23,6 +25,8 @@ class AlertActivity : Activity() {
     private val store by lazy { ReminderStore(this) }
     private val alarms by lazy { ReminderAlarms(this) }
     private var revealed = false
+    private var snoozeOpen = false
+    private var customMinutes = 5
     private val changes = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == ReminderStore.RECORDS) draw()
     }
@@ -30,6 +34,13 @@ class AlertActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         revealed = state?.getBoolean("revealed") ?: false
+        snoozeOpen = state?.getBoolean("snoozeOpen") ?: false
+        customMinutes = state?.getInt("customMinutes", 5) ?: 5
+        if (Build.VERSION.SDK_INT >= 33) {
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) {
+                if (snoozeOpen) closeSnooze() else finish()
+            }
+        }
         if (!intent.getBooleanExtra("fromList", false)) {
             setShowWhenLocked(true)
             setTurnScreenOn(true)
@@ -40,6 +51,7 @@ class AlertActivity : Activity() {
         super.onNewIntent(intent)
         setIntent(intent)
         revealed = false
+        snoozeOpen = false
         draw()
     }
 
@@ -60,6 +72,8 @@ class AlertActivity : Activity() {
 
     override fun onSaveInstanceState(state: Bundle) {
         state.putBoolean("revealed", revealed)
+        state.putBoolean("snoozeOpen", snoozeOpen)
+        state.putInt("customMinutes", customMinutes)
         super.onSaveInstanceState(state)
     }
 
@@ -79,16 +93,41 @@ class AlertActivity : Activity() {
         })
         val details = column().apply {
             setPadding(dp(20), dp(26), dp(20), dp(20))
-            fill(label(reminder.title, 26f, INK, true).apply { setPadding(0, 0, 0, dp(12)) })
-            fill(label(Formats.dateTime(reminder.eventAt), 22f, INK, true))
+            fill(label(reminder.title, 28f).apply {
+                gravity = Gravity.CENTER
+                setPadding(0, 0, 0, dp(14))
+            })
+            fill(label(Formats.dateTime(reminder.eventAt), 18f, MUTED).apply {
+                gravity = Gravity.CENTER
+            })
         }
-        root.addView(scroll(details), LinearLayout.LayoutParams(-1, 0, 1f))
+        val stage = FrameLayout(this).apply {
+            addView(scroll(details), FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
+            if (snoozeOpen && reminder.fired && (!locked || revealed)) {
+                addView(View(this@AlertActivity).apply {
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    setOnClickListener { closeSnooze() }
+                }, FrameLayout.LayoutParams(-1, -1))
+                addView(snoozePanel(reminder), FrameLayout.LayoutParams(
+                    minOf(dp(300), (windowManager.currentWindowMetrics.bounds.width() * 0.82f).toInt()),
+                    minOf(dp(360), (windowManager.currentWindowMetrics.bounds.height() * 0.57f).toInt()),
+                    Gravity.BOTTOM or Gravity.START
+                ).apply { topMargin = dp(8); bottomMargin = dp(8) })
+            }
+        }
+        root.addView(stage, LinearLayout.LayoutParams(-1, 0, 1f))
 
         val bar = if (locked && !revealed) unlockBar() else row().apply {
             gravity = Gravity.CENTER
             setBackgroundColor(DARK)
             when {
-                reminder.fired -> alertAction(R.drawable.ic_notification, "Отложить") { snooze() }
+                reminder.fired -> alertAction(R.drawable.ic_notification, "Отложить") {
+                    if (snoozeOpen) closeSnooze() else {
+                        customMinutes = 5
+                        snoozeOpen = true
+                        draw()
+                    }
+                }
                 !reminder.timer -> alertAction(R.drawable.ic_notification, "Перенести на день") { move(false) }
             }
             val cancelTimer = reminder.timer && !reminder.fired
@@ -113,47 +152,32 @@ class AlertActivity : Activity() {
         addView(button, LinearLayout.LayoutParams(0, dp(64), 1f))
     }
 
-    private fun unlockBar() = column().apply {
-        setBackgroundColor(DARK)
-        setPadding(dp(20), dp(8), dp(20), dp(6))
-        fill(label("Сдвиньте в любую сторону", 14f, WHITE).apply { gravity = Gravity.CENTER })
-        fill(SeekBar(this@AlertActivity).apply {
-            max = 200
-            progress = 100
-            minHeight = dp(44)
-            thumbTintList = ColorStateList.valueOf(WHITE)
-            progressTintList = ColorStateList.valueOf(0xff8292a5.toInt())
-            contentDescription = "Показать действия напоминания"
-            setAccessibilityDelegate(object : View.AccessibilityDelegate() {
-                override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
-                    super.onInitializeAccessibilityNodeInfo(host, info)
-                    info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK)
-                }
-
-                override fun performAccessibilityAction(host: View, action: Int, arguments: Bundle?): Boolean {
-                    if (action != AccessibilityNodeInfo.ACTION_CLICK) {
-                        return super.performAccessibilityAction(host, action, arguments)
-                    }
-                    reveal()
-                    return true
-                }
-            })
-            var startX = 0f
-            setOnTouchListener { view, event ->
-                when (event.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> startX = event.x
-                    MotionEvent.ACTION_UP -> {
-                        if (abs(event.x - startX) >= dp(56)) {
-                            view.performClick()
-                            reveal()
-                        }
-                        post { progress = 100 }
-                    }
-                    MotionEvent.ACTION_CANCEL -> post { progress = 100 }
-                }
-                false
-            }
+    private fun unlockBar() = row().apply {
+        minimumHeight = dp(64)
+        gravity = Gravity.CENTER
+        setPadding(dp(18), 0, dp(18), 0)
+        background = ripple(DARK)
+        addView(label("↔", 34f, WHITE).apply {
+            setPadding(0, 0, dp(16), 0)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         })
+        addView(label("Свайп для действий", 18f, WHITE).apply {
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        })
+        contentDescription = "Смахните влево или вправо, чтобы показать действия"
+        setOnClickListener { reveal() }
+        var startX = 0f
+        var startY = 0f
+        setOnTouchListener { view, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { startX = event.x; startY = event.y }
+                MotionEvent.ACTION_UP -> {
+                    val distance = abs(event.x - startX)
+                    if (distance >= dp(56) && distance > abs(event.y - startY)) view.performClick()
+                }
+            }
+            true
+        }
     }
 
     private fun reveal() {
@@ -161,28 +185,88 @@ class AlertActivity : Activity() {
         draw()
     }
 
-    private fun snooze() {
-        val reminder = current() ?: return
-        val body = column().apply { setPadding(dp(18), 0, dp(18), dp(8)) }
-        val dialog = AlertDialog.Builder(this).setTitle("Отложить сигнал").setView(scroll(body))
-            .setNegativeButton("Отмена", null).create()
-        listOf(5, 20, 30, 60, 120, 360).chunked(3).forEach { group ->
-            body.fill(row().apply {
-                group.forEach { minutes ->
-                    weight(button(Formats.duration(minutes.toLong())) {
-                        dialog.dismiss()
-                        delay(minutes.toLong())
-                    })
+    @SuppressLint("GestureBackNavigation") // Android 11–12 use this callback.
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        if (snoozeOpen) closeSnooze() else super.onBackPressed()
+    }
+
+    private fun closeSnooze() {
+        snoozeOpen = false
+        draw()
+    }
+
+    private fun snoozePanel(reminder: Reminder) = row().apply {
+        gravity = Gravity.BOTTOM
+        setBackgroundColor(DARK)
+        elevation = dp(4).toFloat()
+        isClickable = true
+        val presets = column().apply {
+            if (!reminder.timer) fill(snoozeOption("Завтра") { closeSnooze(); move(true) })
+            for (minutes in listOf(360L, 120L, 60L, 30L, 20L, 5L)) {
+                fill(snoozeOption(Formats.duration(minutes)) { delay(minutes) })
+            }
+        }
+        addView(scroll(presets), LinearLayout.LayoutParams(0, -1, 1f))
+        val scale = TimerScale.values.filter { it >= 5 }
+        val value = label(Formats.duration(customMinutes.toLong()), 16f, WHITE, true).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(10), 0, 0)
+        }
+        val slider = SeekBar(this@AlertActivity).apply {
+            max = scale.lastIndex
+            progress = scale.indexOf(customMinutes).coerceAtLeast(0)
+            rotation = -90f
+            thumbTintList = ColorStateList.valueOf(0xff8bcdf3.toInt())
+            progressTintList = thumbTintList
+            contentDescription = "Длительность отсрочки"
+            stateDescription = value.text
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(view: SeekBar, progress: Int, fromUser: Boolean) {
+                    customMinutes = scale[progress]
+                    val duration = Formats.duration(customMinutes.toLong())
+                    value.text = duration
+                    view.stateDescription = duration
                 }
+
+                override fun onStartTrackingTouch(view: SeekBar) = Unit
+                override fun onStopTrackingTouch(view: SeekBar) = Unit
             })
         }
-        if (!reminder.timer) body.fill(button("Завтра в исходное время") { dialog.dismiss(); move(true) })
-        body.fill(button("Свой интервал") {
-            dialog.dismiss()
-            showDurationPicker("Отложить сигнал", 20, "Отложить", (5..15).toList() + (20..720 step 5)) { delay(it.toLong()) }
-        })
-        dialog.show()
-        sizePopup(dialog)
+        addView(column().apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            setBackgroundColor(0xff33465a.toInt())
+            fill(value)
+            addView(object : FrameLayout(this@AlertActivity) {
+                override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                    val width = MeasureSpec.getSize(widthMeasureSpec)
+                    val height = MeasureSpec.getSize(heightMeasureSpec)
+                    slider.measure(MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY),
+                        MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY))
+                    setMeasuredDimension(width, height)
+                }
+
+                override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+                    val x = (width - slider.measuredWidth) / 2
+                    val y = (height - slider.measuredHeight) / 2
+                    slider.layout(x, y, x + slider.measuredWidth, y + slider.measuredHeight)
+                }
+            }.apply {
+                clipChildren = false
+                addView(slider)
+            }, LinearLayout.LayoutParams(-1, 0, 1f))
+            addView(toolbarAction(R.drawable.ic_check, "Отложить на выбранное время") {
+                delay(customMinutes.toLong())
+            }.apply { background = ripple(0xff33465a.toInt()) })
+        }, LinearLayout.LayoutParams(dp(82), -1))
+    }
+
+    private fun snoozeOption(text: String, action: () -> Unit) = label(text, 18f, WHITE).apply {
+        minHeight = dp(48)
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(20), 0, dp(12), 0)
+        background = ripple(DARK)
+        setOnClickListener { action() }
     }
 
     private fun delay(minutes: Long) {
