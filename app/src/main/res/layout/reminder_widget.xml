@@ -3,30 +3,29 @@
     android:layout_height="match_parent"
     android:gravity="center"
     android:orientation="horizontal"
-    android:paddingHorizontal="6dp"
-    android:background="@drawable/widget_surface">
+    android:paddingHorizontal="0dp">
     <ImageView
         android:id="@+id/widget_voice"
         android:layout_width="0dp"
-        android:layout_height="match_parent"
+        android:layout_height="48dp"
         android:layout_weight="1"
         android:contentDescription="@string/widget_voice"
-        android:scaleType="center"
-        android:src="@drawable/ic_voice" />
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_widget_voice" />
     <ImageView
         android:id="@+id/widget_open"
         android:layout_width="0dp"
-        android:layout_height="match_parent"
+        android:layout_height="48dp"
         android:layout_weight="1"
         android:contentDescription="@string/widget_open"
-        android:scaleType="center"
-        android:src="@drawable/ic_tasks" />
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_launcher" />
     <ImageView
         android:id="@+id/widget_timer"
         android:layout_width="0dp"
-        android:layout_height="match_parent"
+        android:layout_height="48dp"
         android:layout_weight="1"
         android:contentDescription="@string/widget_timer"
-        android:scaleType="center"
-        android:src="@drawable/ic_notification" />
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_widget_timer" />
 </LinearLayout>

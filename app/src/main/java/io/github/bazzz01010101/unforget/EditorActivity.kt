@@ -31,6 +31,7 @@ open class EditorActivity : Activity() {
     private val alarms by lazy { ReminderAlarms(this) }
     private val reminderId get() = intent.getIntExtra(EXTRA_ID, 0)
     private var draft = Draft()
+    private var awaitingSpeech = false
     private lateinit var titleField: EditText
     private lateinit var dateButton: TextView
     private lateinit var timeButton: TextView
@@ -61,6 +62,18 @@ open class EditorActivity : Activity() {
         } else {
             Draft(date = if (compact) null else LocalDate.now(zone))
         }
+        awaitingSpeech = compact && (state?.getBoolean("awaitingSpeech") ?: true)
+        if (awaitingSpeech) {
+            if (state == null && !speak(FULL_SPEECH)) {
+                awaitingSpeech = false
+                showForm()
+            }
+        } else {
+            showForm()
+        }
+    }
+
+    private fun showForm() {
         val body = column().apply {
             isFocusableInTouchMode = true
             setPadding(dp(16), dp(13), dp(16), dp(10))
@@ -122,6 +135,8 @@ open class EditorActivity : Activity() {
             fill(footer)
         }
         if (compact) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            window.setDimAmount(0.45f)
             setContentView(root)
             window.setLayout(minOf(windowManager.currentWindowMetrics.bounds.width() - dp(22), dp(550)),
                 WindowManager.LayoutParams.WRAP_CONTENT)
@@ -129,10 +144,10 @@ open class EditorActivity : Activity() {
             page(root)
         }
         body.requestFocus()
-        if (state == null && compact) speak(FULL_SPEECH)
     }
 
     override fun onSaveInstanceState(state: Bundle) {
+        state.putBoolean("awaitingSpeech", awaitingSpeech)
         if (::titleField.isInitialized) {
             state.putString("title", titleField.text.toString())
             state.putString("date", draft.date?.toString())
@@ -142,28 +157,35 @@ open class EditorActivity : Activity() {
         super.onSaveInstanceState(state)
     }
 
-    private fun speak(request: Int) {
+    private fun speak(request: Int): Boolean {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
             .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             .putExtra(RecognizerIntent.EXTRA_PROMPT, if (request == FULL_SPEECH) "Что и когда напомнить?" else "Название задачи")
-        try {
+        return try {
             startActivityForResult(intent, request)
+            true
         } catch (_: ActivityNotFoundException) {
             message("Распознавание речи недоступно. Заполни поля вручную.")
+            false
         }
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (resultCode != RESULT_OK) return
-        val spoken = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull() ?: return
-        if (requestCode == TITLE_SPEECH) titleField.setText(spoken)
-        if (requestCode == FULL_SPEECH) {
-            draft = VoiceParser.parse(spoken, ZonedDateTime.now(zone), Preferences(this).defaultTime)
-            titleField.setText(draft.title)
-            updateFields()
+        val spoken = if (resultCode == RESULT_OK) {
+            data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        } else null
+        when (requestCode) {
+            TITLE_SPEECH -> if (spoken != null) titleField.setText(spoken)
+            FULL_SPEECH -> if (awaitingSpeech) {
+                awaitingSpeech = false
+                if (spoken != null) {
+                    draft = VoiceParser.parse(spoken, ZonedDateTime.now(zone), Preferences(this).defaultTime)
+                }
+                showForm()
+            }
         }
     }
 

@@ -12,4 +12,8 @@
         <item name="android:colorAccent">#17669A</item>
         <item name="android:windowSoftInputMode">adjustResize|stateAlwaysHidden</item>
     </style>
+    <style name="VoicePopupTheme" parent="PopupTheme">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">false</item>
+    </style>
 </resources>
