@@ -28,6 +28,7 @@ class VoiceParserTest {
     @Test fun preservesEventAndAdvanceSeparately() {
         val draft = VoiceParser.parse("21 января 2028 года в 13:15 встреча, предупреди за один день", noon, null)
         assertEquals(Draft("встреча", LocalDate.of(2028, 1, 21), LocalTime.of(13, 15), 1440), draft)
+        assertEquals(LocalDate.of(2027, 3, 5), VoiceParser.parse("пятого марта в 9 утра позвонить", noon, null).date)
         assertEquals(60L, VoiceParser.parse("в 13 встреча, напомни за час", noon, null).advanceMinutes)
         assertEquals(LocalTime.of(12, 15), VoiceParser.parse("через 15 минут позвонить", noon, null).time)
     }

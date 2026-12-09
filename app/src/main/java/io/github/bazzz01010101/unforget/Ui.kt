@@ -1,0 +1,150 @@
+package io.github.bazzz01010101.unforget
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.view.View
+import android.view.WindowInsets
+import android.view.WindowManager
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.SeekBar
+import android.widget.TextView
+import android.widget.Toast
+import kotlin.math.roundToInt
+
+internal const val BG = 0xfff1f4f2.toInt()
+internal const val INK = 0xff172c28.toInt()
+internal const val MUTED = 0xff4b635d.toInt()
+internal const val DARK = 0xff102b27.toInt()
+internal const val TEAL = 0xff00685d.toInt()
+internal const val PALE = 0xffd6eee7.toInt()
+internal const val WHITE = Color.WHITE
+
+internal fun Context.dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
+internal fun Context.column() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+internal fun Context.row() = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+
+internal fun Context.surface(color: Int, radius: Int = 16): GradientDrawable =
+    GradientDrawable().apply { setColor(color); cornerRadius = dp(radius).toFloat() }
+
+internal fun Context.label(value: String, size: Float, color: Int = INK, bold: Boolean = false) =
+    TextView(this).apply {
+        text = value
+        textSize = size
+        setTextColor(color)
+        if (bold) setTypeface(typeface, Typeface.BOLD)
+    }
+
+internal fun Context.button(value: String, prominent: Boolean = false, action: () -> Unit) =
+    Button(this).apply {
+        text = value
+        textSize = 14f
+        isAllCaps = false
+        minHeight = dp(48)
+        minimumHeight = dp(48)
+        setPadding(dp(13), 0, dp(13), 0)
+        backgroundTintList = ColorStateList.valueOf(if (prominent) TEAL else PALE)
+        setTextColor(if (prominent) WHITE else INK)
+        setOnClickListener { action() }
+    }
+
+internal fun Context.toolbar(title: String): LinearLayout = row().apply {
+    setPadding(dp(16), dp(6), dp(10), dp(6))
+    setBackgroundColor(DARK)
+    addView(label(title, 23f, WHITE, true), LinearLayout.LayoutParams(0, -2, 1f))
+}
+
+internal fun Context.scroll(content: View) = ScrollView(this).apply {
+    isFillViewport = false
+    addView(content)
+}
+
+internal fun Activity.page(root: View) {
+    window.setDecorFitsSystemWindows(false)
+    val frame = android.widget.FrameLayout(this).apply {
+        setBackgroundColor(DARK)
+        addView(root, android.widget.FrameLayout.LayoutParams(-1, -1))
+        setOnApplyWindowInsetsListener { view, insets ->
+            val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+            val ime = insets.getInsets(WindowInsets.Type.ime())
+            view.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
+            insets
+        }
+    }
+    setContentView(frame)
+    frame.requestApplyInsets()
+}
+
+internal fun Activity.sizePopup(dialog: AlertDialog) {
+    val width = windowManager.currentWindowMetrics.bounds.width()
+    dialog.window?.apply {
+        setLayout(minOf(width - dp(28), dp(520)), WindowManager.LayoutParams.WRAP_CONTENT)
+        setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
+            WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
+    }
+}
+
+internal fun Context.message(value: String) = Toast.makeText(this, value, Toast.LENGTH_SHORT).show()
+internal fun LinearLayout.fill(view: View) = addView(view, LinearLayout.LayoutParams(-1, -2))
+internal fun LinearLayout.weight(view: View) = addView(view, LinearLayout.LayoutParams(0, -2, 1f))
+
+internal fun Activity.numberDialog(title: String, initial: Int, range: IntRange, save: (Int) -> Unit) {
+    val input = android.widget.EditText(this).apply {
+        inputType = android.text.InputType.TYPE_CLASS_NUMBER
+        setText(initial.toString())
+        selectAll()
+    }
+    val content = column().apply { setPadding(dp(20), 0, dp(20), 0); fill(input) }
+    val dialog = AlertDialog.Builder(this).setTitle(title).setView(content)
+        .setNegativeButton("Отмена", null).setPositiveButton("Сохранить", null).create()
+    dialog.setOnShowListener {
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val value = input.text.toString().toIntOrNull()
+            if (value == null || value !in range) {
+                input.error = "Допустимый диапазон: ${range.first}–${range.last}"
+            } else {
+                save(value)
+                dialog.dismiss()
+            }
+        }
+    }
+    dialog.show()
+}
+
+internal fun Activity.showDurationPicker(title: String, initial: Int, positive: String, action: (Int) -> Unit) {
+    val steps = TimerScale.values
+    val current = label("", 27f, TEAL, true).apply { gravity = Gravity.CENTER }
+    val slider = SeekBar(this).apply {
+        max = steps.lastIndex
+        progress = steps.withIndex().minBy { kotlin.math.abs(it.value - initial) }.index
+        contentDescription = "Длительность"
+    }
+    fun display() { current.text = Formats.duration(steps[slider.progress].toLong()) }
+    slider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+        override fun onProgressChanged(view: SeekBar, progress: Int, fromUser: Boolean) = display()
+        override fun onStartTrackingTouch(view: SeekBar) = Unit
+        override fun onStopTrackingTouch(view: SeekBar) = Unit
+    })
+    display()
+    val content = column().apply {
+        setPadding(dp(18), dp(13), dp(18), 0)
+        fill(current)
+        fill(slider)
+        fill(row().apply {
+            weight(label("1 мин", 13f, MUTED))
+            addView(label("12 ч", 13f, MUTED))
+        })
+    }
+    val dialog = AlertDialog.Builder(this).setTitle(title).setView(content)
+        .setNegativeButton("Отмена", null)
+        .setPositiveButton(positive) { _, _ -> action(steps[slider.progress]) }.create()
+    dialog.show()
+    sizePopup(dialog)
+}

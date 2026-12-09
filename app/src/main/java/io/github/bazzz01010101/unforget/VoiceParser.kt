@@ -29,7 +29,14 @@ internal object VoiceParser {
     private val months = listOf("января", "февраля", "марта", "апреля", "мая", "июня", "июля",
         "августа", "сентября", "октября", "ноября", "декабря")
     private val monthNames = months.joinToString("|")
-    private val calendarDate = Regex("""(?<!\d)(\d{1,2})\s+($monthNames)(?:\s+(\d{4})(?:\s+год(?:а)?|\s*г\.)?)?(?![\p{L}\d])""")
+    private val ordinal = listOf("первого", "второго", "третьего", "четвертого", "пятого",
+        "шестого", "седьмого", "восьмого", "девятого", "десятого", "одиннадцатого",
+        "двенадцатого", "тринадцатого", "четырнадцатого", "пятнадцатого", "шестнадцатого",
+        "семнадцатого", "восемнадцатого", "девятнадцатого", "двадцатого")
+    private val ordinalNames = ordinal.joinToString("|")
+    private val ordinalUnits = ordinal.take(9).joinToString("|")
+    private val spokenDay = """(?:двадцать\s+(?:$ordinalUnits)|тридцать\s+первого|тридцатого|$ordinalNames)"""
+    private val calendarDate = Regex("""(?<![\p{L}\d])(\d{1,2}|$spokenDay)\s+($monthNames)(?:\s+(\d{4})(?:\s+год(?:а)?|\s*г\.)?)?(?![\p{L}\d])""")
     private val dottedDate = Regex("""(?<!\d)(\d{1,2})\.(\d{1,2})(?:\.(\d{4}))?(?![\d.])""")
     private val weekdays = listOf("понедельник", "вторник", "среду", "четверг", "пятницу", "субботу", "воскресенье")
     private val weekdayNames = weekdays.joinToString("|")
@@ -43,7 +50,7 @@ internal object VoiceParser {
         fun remove(match: MatchResult) {
             title = title.replaceRange(match.range, " ")
         }
-        fun match(pattern: Regex) = pattern.find(title.lowercase(russian))
+        fun match(pattern: Regex) = pattern.find(title.lowercase(russian).replace('ё', 'е'))
 
         val advanceMatch = match(advance)
         val advanceMinutes = advanceMatch?.let { duration(it.groupValues[1]) } ?: 0L
@@ -53,7 +60,7 @@ internal object VoiceParser {
         val relativeMinutes = relativeMatch?.let { duration(it.groupValues[1]) }
         if (relativeMatch != null && relativeMinutes != null && relativeMinutes > 0) {
             remove(relativeMatch)
-            val dateTime = now.plusMinutes(relativeMinutes).withSecond(0).withNano(0)
+            val dateTime = now.plusMinutes(relativeMinutes).withNano(0)
             return Draft(clean(title), dateTime.toLocalDate(), dateTime.toLocalTime(), advanceMinutes)
         }
 
@@ -61,7 +68,7 @@ internal object VoiceParser {
         var date: LocalDate? = null
         val dateMatch = match(calendarDate) ?: match(dottedDate)
         if (dateMatch != null) {
-            val day = dateMatch.groupValues[1].toInt()
+            val day = dayOfMonth(dateMatch.groupValues[1])
             val monthValue = dateMatch.groupValues[2]
             val month = monthValue.toIntOrNull() ?: (months.indexOf(monthValue) + 1)
             val year = dateMatch.groupValues[3].toIntOrNull()
@@ -118,6 +125,13 @@ internal object VoiceParser {
 
     private fun numeric(value: String): Int = value.toIntOrNull()
         ?: value.split(Regex("""\s+""")).sumOf { numbers[it] ?: 0 }
+
+    private fun dayOfMonth(value: String): Int = value.toIntOrNull() ?: when {
+        value == "тридцать первого" -> 31
+        value == "тридцатого" -> 30
+        value.startsWith("двадцать ") -> 21 + ordinal.indexOf(value.substringAfterLast(' '))
+        else -> ordinal.indexOf(value) + 1
+    }
 
     private fun duration(value: String): Long = when (value.trim()) {
         "полчаса" -> 30

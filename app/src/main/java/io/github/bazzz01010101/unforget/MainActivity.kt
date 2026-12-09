@@ -1,0 +1,228 @@
+package io.github.bazzz01010101.unforget
+
+import android.Manifest
+import android.app.Activity
+import android.app.AlertDialog
+import android.app.NotificationManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import android.view.Gravity
+import android.widget.CheckBox
+import android.widget.LinearLayout
+import android.widget.PopupMenu
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlin.math.ceil
+
+class MainActivity : Activity() {
+    private val selected = linkedSetOf<Int>()
+    private lateinit var list: LinearLayout
+    private lateinit var actions: LinearLayout
+    private val store by lazy { ReminderStore(this) }
+    private val alarms by lazy { ReminderAlarms(this) }
+    private val handler = Handler(Looper.getMainLooper())
+    private val ticker = object : Runnable {
+        override fun run() {
+            for (index in 0 until list.childCount) {
+                val card = list.getChildAt(index)
+                val entry = card.tag as? Pair<*, *> ?: continue
+                val timer = entry.first as? Reminder ?: continue
+                val time = entry.second as? android.widget.TextView ?: continue
+                time.text = description(timer)
+            }
+            handler.postDelayed(this, 1000)
+        }
+    }
+    private val changes = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = draw()
+    }
+
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        state?.getIntegerArrayList("selected")?.let(selected::addAll)
+        val root = column().apply { setBackgroundColor(BG) }
+        actions = toolbar("Unforget")
+        root.fill(actions)
+        list = column().apply { setPadding(dp(14), dp(12), dp(14), dp(20)) }
+        root.addView(scroll(list), LinearLayout.LayoutParams(-1, 0, 1f))
+        val footer = row().apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(14), dp(6), dp(14), dp(8))
+        }
+        footer.weight(button("Диктовать", true) { startActivity(EditorActivity.intent(this, voice = true)) })
+        root.fill(footer)
+        page(root)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(changes, IntentFilter(ACTION_REFRESH), RECEIVER_NOT_EXPORTED)
+        else registerReceiver(changes, IntentFilter(ACTION_REFRESH))
+        draw()
+        handler.post(ticker)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        draw()
+    }
+
+    override fun onStop() {
+        handler.removeCallbacks(ticker)
+        unregisterReceiver(changes)
+        super.onStop()
+    }
+
+    override fun onSaveInstanceState(state: Bundle) {
+        state.putIntegerArrayList("selected", ArrayList(selected))
+        super.onSaveInstanceState(state)
+    }
+
+    private fun draw() {
+        val records = store.all()
+        selected.retainAll(records.map { it.id }.toSet())
+        actions.removeAllViews()
+        actions.addView(label(if (selected.isEmpty()) "Unforget" else "Выбрано: ${selected.size}", 22f, WHITE, true),
+            LinearLayout.LayoutParams(0, -2, 1f))
+        if (selected.isEmpty()) {
+            actions.addView(button("+ Задача") { startActivity(EditorActivity.intent(this)) })
+            val menu = button("⋮") {}
+            menu.contentDescription = "Меню"
+            menu.setOnClickListener {
+                PopupMenu(this, menu).apply {
+                    menuItems(this)
+                    show()
+                }
+            }
+            actions.addView(menu)
+        } else {
+            actions.addView(button("+1 день") { moveSelected(records) }.apply {
+                isEnabled = records.any { it.id in selected && !it.timer }
+            })
+            actions.addView(button("⚑ Завершить") {
+                records.filter { it.id in selected }.forEach(alarms::finish)
+                selected.clear()
+                draw()
+            })
+            actions.addView(button("×") { selected.clear(); draw() }.apply {
+                contentDescription = "Снять выделение"
+            })
+        }
+        list.removeAllViews()
+        if (!alarms.hasExactAccess() || !getSystemService(NotificationManager::class.java).areNotificationsEnabled()) {
+            list.fill(button("Настроить доставку напоминаний") { permissions() })
+        }
+        if (records.isEmpty()) {
+            list.fill(label("Пока нет напоминаний", 19f, MUTED).apply {
+                setPadding(dp(5), dp(20), 0, 0)
+            })
+            return
+        }
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now(zone)
+        val sorted = records.sortedWith(compareBy<Reminder>({ !it.fired }, { it.eventAt }))
+        val current = sorted.filter { it.timer || it.fired || !Instant.ofEpochMilli(it.eventAt).atZone(zone).toLocalDate().isAfter(today) }
+        val later = sorted.filterNot { it in current }
+        if (current.isNotEmpty()) section("Ближайшие", current)
+        if (later.isNotEmpty()) section("Позже", later)
+    }
+
+    private fun section(name: String, records: List<Reminder>) {
+        list.fill(label(name, 13f, MUTED, true).apply { setPadding(dp(5), dp(12), 0, dp(7)) })
+        records.forEach { reminder ->
+            val card = row().apply {
+                setPadding(dp(8), dp(9), dp(9), dp(9))
+                background = surface(if (reminder.id in selected) PALE else WHITE)
+            }
+            val checkbox = CheckBox(this).apply {
+                isChecked = reminder.id in selected
+                contentDescription = "Выбрать: ${reminder.title}"
+                setOnCheckedChangeListener { _, checked ->
+                    if (checked) selected.add(reminder.id) else selected.remove(reminder.id)
+                    draw()
+                }
+            }
+            card.addView(checkbox)
+            val summary = column().apply {
+                fill(label(reminder.title, 19f, INK, true))
+                fill(label(description(reminder), 14f, MUTED).also { card.tag = reminder to it })
+                if (!reminder.timer && reminder.nextAlertAt != reminder.eventAt) {
+                    fill(label("Следующий сигнал · ${Formats.dateTime(reminder.nextAlertAt)}", 13f, TEAL))
+                }
+                setOnClickListener { startActivity(AlertActivity.intent(this@MainActivity, reminder.id, fromList = true)) }
+            }
+            card.weight(summary)
+            if (reminder.timer) card.addView(button("Отмена") { alarms.finish(reminder) })
+            list.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        }
+    }
+
+    private fun description(reminder: Reminder): String {
+        if (reminder.fired) return if (reminder.timer) "Таймер сработал" else Formats.dateTime(reminder.eventAt)
+        if (!reminder.timer) return Formats.dateTime(reminder.eventAt)
+        val seconds = ceil((reminder.nextAlertAt - System.currentTimeMillis()) / 1000.0).toLong().coerceAtLeast(0)
+        return if (seconds == 0L) "Таймер истёк" else "%02d:%02d:%02d".format(seconds / 3600, seconds / 60 % 60, seconds % 60)
+    }
+
+    private fun moveSelected(records: List<Reminder>) {
+        val zone = ZoneId.systemDefault()
+        val now = Instant.now()
+        val changes = records.filter { it.id in selected && !it.timer }.map {
+            val current = Instant.ofEpochMilli(it.eventAt).atZone(zone).toLocalDate()
+            it.moveToDay(current.plusDays(1), zone)
+        }
+        if (changes.size == 1 && changes.single().nextAlertAt <= now.toEpochMilli()) {
+            val moved = changes.single()
+            startActivity(EditorActivity.intent(this, id = moved.id, proposedDate = Instant.ofEpochMilli(moved.eventAt).atZone(zone).toLocalDate()))
+            return
+        }
+        var missed = 0
+        changes.forEach {
+            if (it.nextAlertAt <= now.toEpochMilli()) missed++
+            else if (alarms.update(it)) selected.remove(it.id)
+        }
+        if (missed > 0) message("У ${missed} задач сигнал уже прошёл. Измени время по одной.")
+        draw()
+    }
+
+    private fun menuItems(popup: PopupMenu) {
+        popup.menu.add("Настройки").setOnMenuItemClickListener {
+            startActivity(Intent(this, SettingsActivity::class.java))
+            true
+        }
+        popup.menu.add("Доставка напоминаний").setOnMenuItemClickListener { permissions(); true }
+    }
+
+    private fun permissions() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED && !getPreferences(MODE_PRIVATE).getBoolean("asked", false)) {
+            getPreferences(MODE_PRIVATE).edit().putBoolean("asked", true).apply()
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+            return
+        }
+        val packageUri = Uri.parse("package:$packageName")
+        val notifications = getSystemService(NotificationManager::class.java)
+        val options = mutableListOf("Уведомления" to Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+        if (Build.VERSION.SDK_INT >= 31) {
+            options += "Точные напоминания" to Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, packageUri)
+        }
+        if (Build.VERSION.SDK_INT >= 34 && !notifications.canUseFullScreenIntent()) {
+            options += "Полноэкранные напоминания" to Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, packageUri)
+        }
+        AlertDialog.Builder(this).setTitle("Доставка напоминаний")
+            .setItems(options.map { it.first }.toTypedArray()) { _, index ->
+                try { startActivity(options[index].second) } catch (_: android.content.ActivityNotFoundException) {
+                    message("Настройка недоступна на этом устройстве")
+                }
+            }.setNegativeButton("Закрыть", null).show()
+    }
+}
