@@ -7,11 +7,16 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.text.InputFilter
+import android.text.InputType
+import android.text.TextWatcher
+import android.text.Editable
 import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
@@ -143,25 +148,55 @@ internal fun Activity.showDurationPicker(
     initial: Int,
     positive: String,
     steps: List<Int> = TimerScale.values,
+    manualMinutes: Boolean = false,
     action: (Int) -> Unit
 ) {
     val current = label("", 27f, ACCENT, true).apply { gravity = Gravity.CENTER }
+    fun position(minutes: Int) = steps.indices.minBy { kotlin.math.abs(steps[it] - minutes) }
+    val input = if (manualMinutes) EditText(this).apply {
+        inputType = InputType.TYPE_CLASS_NUMBER
+        filters = arrayOf(InputFilter.LengthFilter(3))
+        gravity = Gravity.CENTER
+        contentDescription = "Длительность в минутах"
+        setSelectAllOnFocus(true)
+        setText(initial.toString())
+    } else null
     val slider = SeekBar(this).apply {
         max = steps.lastIndex
-        progress = steps.withIndex().minBy { kotlin.math.abs(it.value - initial) }.index
+        progress = position(initial)
         contentDescription = "Длительность"
     }
-    fun display() { current.text = Formats.duration(steps[slider.progress].toLong()) }
+    fun display(minutes: Int?) {
+        current.text = minutes?.takeIf { it in steps.first()..steps.last() }
+            ?.let { Formats.duration(it.toLong()) }.orEmpty()
+    }
+    input?.addTextChangedListener(object : TextWatcher {
+        override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) = Unit
+        override fun onTextChanged(text: CharSequence?, start: Int, before: Int, count: Int) {
+            val minutes = text?.toString()?.toIntOrNull()
+            if (minutes != null) slider.progress = position(minutes)
+            display(minutes)
+        }
+        override fun afterTextChanged(text: Editable?) = Unit
+    })
     slider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-        override fun onProgressChanged(view: SeekBar, progress: Int, fromUser: Boolean) = display()
+        override fun onProgressChanged(view: SeekBar, progress: Int, fromUser: Boolean) {
+            if (fromUser) input?.setText(steps[progress].toString())
+            if (input == null || fromUser) display(steps[progress])
+        }
         override fun onStartTrackingTouch(view: SeekBar) = Unit
         override fun onStopTrackingTouch(view: SeekBar) = Unit
     })
-    display()
+    display(if (input == null) steps[slider.progress] else initial)
     val content = column().apply {
         setPadding(dp(18), dp(13), dp(18), 0)
+        isFocusableInTouchMode = true
         fill(current)
-        fill(slider)
+        if (input == null) fill(slider) else fill(row().apply {
+            weight(slider)
+            addView(input, LinearLayout.LayoutParams(dp(54), -2))
+            addView(label("мин", 13f, MUTED))
+        })
         fill(row().apply {
             weight(label(Formats.duration(steps.first().toLong()), 13f, MUTED))
             addView(label(Formats.duration(steps.last().toLong()), 13f, MUTED))
@@ -169,7 +204,17 @@ internal fun Activity.showDurationPicker(
     }
     val dialog = AlertDialog.Builder(this).setTitle(title).setView(content)
         .setNegativeButton("Отмена", null)
-        .setPositiveButton(positive) { _, _ -> action(steps[slider.progress]) }.create()
+        .setPositiveButton(positive, null).create()
     dialog.show()
     sizePopup(dialog)
+    content.requestFocus()
+    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+        val minutes = if (input == null) steps[slider.progress] else input.text.toString().toIntOrNull()
+        if (minutes == null || minutes !in steps.first()..steps.last()) {
+            input?.error = "От ${steps.first()} до ${steps.last()} мин"
+        } else {
+            dialog.dismiss()
+            action(minutes)
+        }
+    }
 }

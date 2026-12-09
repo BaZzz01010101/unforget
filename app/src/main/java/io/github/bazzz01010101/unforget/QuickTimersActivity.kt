@@ -17,7 +17,6 @@ class QuickTimersActivity : Activity() {
 
     private fun draw() {
         val root = column().apply {
-            fill(toolbar("Быстрый таймер"))
             val options = column().apply {
                 setBackgroundColor(WHITE)
                 TimerScale.defaults.indices.forEach { index ->
@@ -32,7 +31,7 @@ class QuickTimersActivity : Activity() {
                             setOnClickListener { startTimer(minutes) }
                         })
                         addView(toolbarAction(R.drawable.ic_edit, "Изменить пресет $duration") {
-                            numberDialog("Длительность пресета в минутах", minutes, 1..720) {
+                            showDurationPicker("Длительность таймера", minutes, "Сохранить", manualMinutes = true) {
                                 preferences.savePreset(index, it)
                                 draw()
                             }

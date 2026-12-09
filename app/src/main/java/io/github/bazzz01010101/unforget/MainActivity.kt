@@ -25,6 +25,7 @@ import kotlin.math.ceil
 class MainActivity : Activity() {
     private val selected = linkedSetOf<Int>()
     private val countdowns = mutableMapOf<Reminder, TextView>()
+    private val signals = mutableMapOf<Reminder, TextView>()
     private lateinit var list: LinearLayout
     private lateinit var actions: LinearLayout
     private val store by lazy { ReminderStore(this) }
@@ -33,7 +34,9 @@ class MainActivity : Activity() {
     private val ticker = object : Runnable {
         override fun run() {
             countdowns.forEach { (timer, label) -> label.text = description(timer) }
-            handler.postDelayed(this, 1000)
+            val now = System.currentTimeMillis()
+            signals.forEach { (reminder, view) -> updateSignal(reminder, view, now) }
+            handler.postDelayed(this, if (countdowns.isEmpty()) 5_000 else 1_000)
         }
     }
     private val changes = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -123,6 +126,7 @@ class MainActivity : Activity() {
         }
         list.removeAllViews()
         countdowns.clear()
+        signals.clear()
         val notifications = getSystemService(NotificationManager::class.java)
         val fullScreenAccess = Build.VERSION.SDK_INT < 34 || notifications.canUseFullScreenIntent()
         if (!alarms.hasExactAccess() || !notifications.areNotificationsEnabled() || !fullScreenAccess) {
@@ -164,8 +168,11 @@ class MainActivity : Activity() {
                 val timing = label(description(reminder), 14f, MUTED)
                 fill(timing)
                 if (reminder.timer && !reminder.fired) countdowns[reminder] = timing
-                if (!reminder.timer && reminder.nextAlertAt != reminder.eventAt) {
-                    fill(label("Следующий сигнал · ${Formats.dateTime(reminder.nextAlertAt)}", 13f, ACCENT))
+                if (!reminder.timer) {
+                    val signal = label("", 13f, ACCENT)
+                    signals[reminder] = signal
+                    updateSignal(reminder, signal, System.currentTimeMillis())
+                    fill(signal)
                 }
                 setOnClickListener { startActivity(AlertActivity.intent(this@MainActivity, reminder.id, fromList = true)) }
             }
@@ -173,6 +180,21 @@ class MainActivity : Activity() {
             if (reminder.timer) card.addView(button("Отмена") { alarms.finish(reminder) })
             list.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(3) })
         }
+    }
+
+    private fun updateSignal(reminder: Reminder, view: TextView, now: Long) {
+        val remaining = reminder.nextAlertAt - now
+        val text = when {
+            remaining in 1L until 60_000L -> "Следующий сигнал меньше чем через минуту"
+            remaining in 60_000L until 3_600_000L -> {
+                val minutes = ((remaining + 59_999) / 60_000).coerceAtMost(59)
+                "Следующий сигнал через $minutes мин"
+            }
+            reminder.nextAlertAt != reminder.eventAt -> "Следующий сигнал · ${Formats.dateTime(reminder.nextAlertAt)}"
+            else -> null
+        }
+        view.visibility = if (text == null) android.view.View.GONE else android.view.View.VISIBLE
+        if (text != null && view.text != text) view.text = text
     }
 
     private fun description(reminder: Reminder): String {
