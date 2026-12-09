@@ -1,0 +1,4 @@
+Unforget 0.1.2 Preview
+Source commit: f3548384b2b78f8ce7d69f2f5b24a2a8da20377b
+Android 11+
+Development signature
