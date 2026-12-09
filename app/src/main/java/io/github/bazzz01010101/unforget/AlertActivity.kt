@@ -208,7 +208,7 @@ class AlertActivity : Activity() {
             }
         }
         addView(scroll(presets), LinearLayout.LayoutParams(0, -1, 1f))
-        val scale = TimerScale.values.filter { it >= 5 }
+        val scale = (5..15).toList() + (20..720 step 5)
         val value = label(Formats.duration(customMinutes.toLong()), 16f, WHITE, true).apply {
             gravity = Gravity.CENTER
             setPadding(0, dp(10), 0, 0)
