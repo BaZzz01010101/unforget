@@ -85,13 +85,17 @@ class MainActivity : Activity() {
         val records = store.all()
         selected.retainAll(records.map { it.id }.toSet())
         actions.removeAllViews()
-        actions.addView(label(if (selected.isEmpty()) "Unforget" else "Выбрано: ${selected.size}", 22f, WHITE, true),
-            LinearLayout.LayoutParams(0, -2, 1f))
+        val heading = if (selected.isEmpty()) "Unforget" else "Выбрано: ${selected.size}"
+        actions.addView(label(heading, if (selected.isEmpty()) 22f else 15f, WHITE, true).apply {
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }, LinearLayout.LayoutParams(0, -2, 1f))
         if (selected.isEmpty()) {
-            actions.addView(button("+ Задача") { startActivity(EditorActivity.intent(this)) })
-            actions.addView(button("Таймер") { startActivity(Intent(this, QuickTimersActivity::class.java)) })
-            val menu = button("⋮") {}
-            menu.contentDescription = "Меню"
+            actions.addView(toolbarAction(R.drawable.ic_add, "Новая задача") { startActivity(EditorActivity.intent(this)) })
+            actions.addView(toolbarAction(R.drawable.ic_notification, "Быстрый таймер") {
+                startActivity(Intent(this, QuickTimersActivity::class.java))
+            })
+            val menu = toolbarAction(R.drawable.ic_menu, "Меню") {}
             menu.setOnClickListener {
                 PopupMenu(this, menu).apply {
                     menuItems(this)
@@ -108,9 +112,7 @@ class MainActivity : Activity() {
                 selected.clear()
                 draw()
             })
-            actions.addView(button("×") { selected.clear(); draw() }.apply {
-                contentDescription = "Снять выделение"
-            })
+            actions.addView(toolbarAction(R.drawable.ic_close, "Снять выделение") { selected.clear(); draw() })
         }
         list.removeAllViews()
         countdowns.clear()

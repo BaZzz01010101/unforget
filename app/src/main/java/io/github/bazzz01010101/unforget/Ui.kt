@@ -55,6 +55,17 @@ internal fun Context.button(value: String, prominent: Boolean = false, action: (
         setOnClickListener { action() }
     }
 
+internal fun Context.toolbarAction(icon: Int, description: String, action: () -> Unit) =
+    android.widget.ImageButton(this).apply {
+        layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginStart = dp(4) }
+        setPadding(dp(10), dp(10), dp(10), dp(10))
+        setImageResource(icon)
+        scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+        contentDescription = description
+        background = surface(0xff24443c.toInt(), 12)
+        setOnClickListener { action() }
+    }
+
 internal fun Context.toolbar(title: String): LinearLayout = row().apply {
     setPadding(dp(16), dp(6), dp(10), dp(6))
     setBackgroundColor(DARK)
