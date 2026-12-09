@@ -18,6 +18,23 @@ class VoiceParserTest {
         assertEquals("позвонить", draft.title)
     }
 
+    @Test fun recognizedMinutesDoNotMakeAnUnqualifiedHourUnambiguous() {
+        val evening = noon.withHour(21).withMinute(52)
+        val today = evening.toLocalDate()
+        assertEquals(Draft("посмотреть фильм", today, LocalTime.of(22, 0)),
+            VoiceParser.parse("посмотреть фильм в 10", evening, null))
+        assertEquals(Draft("посмотреть фильм", today, LocalTime.of(22, 5)),
+            VoiceParser.parse("посмотреть фильм в 10:05", evening, null))
+        assertEquals(Draft("посмотреть фильм", today, LocalTime.of(22, 0)),
+            VoiceParser.parse("сегодня в 10:00 посмотреть фильм", evening, null))
+        assertEquals(Draft("посмотреть фильм", today.plusDays(1), LocalTime.of(10, 5)),
+            VoiceParser.parse("завтра в 10:05 посмотреть фильм", evening, null))
+        assertEquals(Draft("посмотреть фильм", today.plusDays(1), LocalTime.of(10, 5)),
+            VoiceParser.parse("в 10:05 утра посмотреть фильм", evening, null))
+        assertEquals(Draft("посмотреть фильм", today.plusDays(1), LocalTime.of(10, 5)),
+            VoiceParser.parse("в 10:05 посмотреть фильм", evening.withHour(23), null))
+    }
+
     @Test fun explicitDayUsesTheSpokenHourWithoutEveningGuess() {
         val draft = VoiceParser.parse("завтра в шесть зайти домой", noon, null)
         assertEquals(Draft("зайти домой", noon.toLocalDate().plusDays(1), LocalTime.of(6, 0)), draft)

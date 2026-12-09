@@ -64,6 +64,7 @@ internal object VoiceParser {
 
         val today = now.toLocalDate()
         var date: LocalDate? = null
+        var saidToday = false
         val dateMatch = match(calendarDate) ?: match(dottedDate)
         if (dateMatch != null) {
             val day = dayOfMonth(dateMatch.groupValues[1])
@@ -80,6 +81,7 @@ internal object VoiceParser {
                     "завтра" -> 1L
                     else -> 0L
                 }
+                saidToday = it.groupValues[1] == "сегодня"
                 date = today.plusDays(days)
                 remove(it)
             }
@@ -104,11 +106,12 @@ internal object VoiceParser {
             if (hour in 0..23 && minute in 0..59) {
                 remove(clockMatch)
                 time = LocalTime.of(hour, minute)
-                if (date == null && dateMatch == null) {
-                    val explicit = period.isNotEmpty() || clockMatch.groupValues[2].isNotEmpty()
-                    val next = nextTime(hour, minute, explicit, now)
-                    date = next.toLocalDate()
-                    time = next.toLocalTime()
+                if (dateMatch == null && (date == null || saidToday)) {
+                    val next = nextTime(hour, minute, period.isNotEmpty(), now)
+                    if (date == null || next.toLocalDate() == today) {
+                        date = next.toLocalDate()
+                        time = next.toLocalTime()
+                    }
                 }
             }
         } else if (date != null) {
