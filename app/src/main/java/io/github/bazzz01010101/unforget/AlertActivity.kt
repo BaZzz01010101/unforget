@@ -75,12 +75,11 @@ class AlertActivity : Activity() {
         })
         val details = column().apply {
             setPadding(dp(20), dp(26), dp(20), dp(20))
-            fill(label(if (reminder.timer) "Быстрый таймер" else "Время события", 13f, MUTED, true))
-            fill(label(Formats.dateTime(reminder.eventAt), 29f, INK, true))
+            fill(label(reminder.title, 26f, INK, true).apply { setPadding(0, 0, 0, dp(12)) })
+            fill(label(Formats.dateTime(reminder.eventAt), 22f, INK, true))
             if (reminder.nextAlertAt != reminder.eventAt) {
-                fill(label("Следующий сигнал · ${Formats.dateTime(reminder.nextAlertAt)}", 16f, TEAL))
+                fill(label("Следующий сигнал · ${Formats.dateTime(reminder.nextAlertAt)}", 16f, ACCENT))
             }
-            fill(label(reminder.title, 24f, INK, true).apply { setPadding(0, dp(22), 0, 0) })
         }
         root.addView(scroll(details), LinearLayout.LayoutParams(-1, 0, 1f))
 

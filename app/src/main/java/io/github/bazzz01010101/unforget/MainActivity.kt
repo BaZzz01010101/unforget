@@ -46,14 +46,21 @@ class MainActivity : Activity() {
         val root = column().apply { setBackgroundColor(BG) }
         actions = toolbar("Unforget")
         root.fill(actions)
-        list = column().apply { setPadding(dp(14), dp(12), dp(14), dp(20)) }
-        root.addView(scroll(list), LinearLayout.LayoutParams(-1, 0, 1f))
-        val footer = row().apply {
-            gravity = Gravity.CENTER
-            setPadding(dp(14), dp(6), dp(14), dp(8))
+        list = column().apply { setPadding(dp(9), dp(4), dp(9), dp(82)) }
+        val content = android.widget.FrameLayout(this)
+        content.addView(scroll(list), android.widget.FrameLayout.LayoutParams(-1, -1))
+        val microphone = toolbarAction(R.drawable.ic_voice, "Диктовать напоминание") {
+            startActivity(EditorActivity.intent(this, voice = true))
+        }.apply {
+            background = ripple(ACCENT, 18)
+            elevation = dp(3).toFloat()
         }
-        footer.weight(button("Диктовать", true) { startActivity(EditorActivity.intent(this, voice = true)) })
-        root.fill(footer)
+        content.addView(microphone, android.widget.FrameLayout.LayoutParams(dp(54), dp(54),
+            Gravity.BOTTOM or Gravity.END).apply {
+            rightMargin = dp(16)
+            bottomMargin = dp(16)
+        })
+        root.addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
         page(root)
         alarms.restore()
     }
@@ -137,10 +144,10 @@ class MainActivity : Activity() {
     }
 
     private fun section(name: String, records: List<Reminder>) {
-        list.fill(label(name, 13f, MUTED, true).apply { setPadding(dp(5), dp(12), 0, dp(7)) })
+        list.fill(label(name, 13f, MUTED, true).apply { setPadding(dp(5), dp(10), 0, dp(5)) })
         records.forEach { reminder ->
             val card = row().apply {
-                setPadding(dp(8), dp(9), dp(9), dp(9))
+                setPadding(dp(4), dp(6), dp(8), dp(6))
                 background = surface(if (reminder.id in selected) PALE else WHITE)
             }
             val checkbox = CheckBox(this).apply {
@@ -151,20 +158,20 @@ class MainActivity : Activity() {
                     draw()
                 }
             }
-            card.addView(checkbox)
+            card.addView(checkbox, LinearLayout.LayoutParams(dp(44), dp(48)))
             val summary = column().apply {
-                fill(label(reminder.title, 19f, INK, true))
+                fill(label(reminder.title, 18f, INK))
                 val timing = label(description(reminder), 14f, MUTED)
                 fill(timing)
                 if (reminder.timer && !reminder.fired) countdowns[reminder] = timing
                 if (!reminder.timer && reminder.nextAlertAt != reminder.eventAt) {
-                    fill(label("Следующий сигнал · ${Formats.dateTime(reminder.nextAlertAt)}", 13f, TEAL))
+                    fill(label("Следующий сигнал · ${Formats.dateTime(reminder.nextAlertAt)}", 13f, ACCENT))
                 }
                 setOnClickListener { startActivity(AlertActivity.intent(this@MainActivity, reminder.id, fromList = true)) }
             }
             card.weight(summary)
             if (reminder.timer) card.addView(button("Отмена") { alarms.finish(reminder) })
-            list.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+            list.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(3) })
         }
     }
 

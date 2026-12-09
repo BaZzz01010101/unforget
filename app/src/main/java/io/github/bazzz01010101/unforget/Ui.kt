@@ -19,20 +19,27 @@ import android.widget.TextView
 import android.widget.Toast
 import kotlin.math.roundToInt
 
-internal const val BG = 0xfff1f4f2.toInt()
-internal const val INK = 0xff172c28.toInt()
-internal const val MUTED = 0xff4b635d.toInt()
-internal const val DARK = 0xff102b27.toInt()
-internal const val TEAL = 0xff00685d.toInt()
-internal const val PALE = 0xffd6eee7.toInt()
+internal const val BG = 0xfff3f0eb.toInt()
+internal const val INK = 0xff242b33.toInt()
+internal const val MUTED = 0xff565f6b.toInt()
+internal const val DARK = 0xff243245.toInt()
+internal const val ACCENT = 0xff17669a.toInt()
+internal const val PALE = 0xffe1edf6.toInt()
 internal const val WHITE = Color.WHITE
 
 internal fun Context.dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
 internal fun Context.column() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 internal fun Context.row() = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
 
-internal fun Context.surface(color: Int, radius: Int = 16): GradientDrawable =
+internal fun Context.surface(color: Int, radius: Int = 5): GradientDrawable =
     GradientDrawable().apply { setColor(color); cornerRadius = dp(radius).toFloat() }
+
+internal fun Context.ripple(color: Int, radius: Int = 0) =
+    android.graphics.drawable.RippleDrawable(
+        ColorStateList.valueOf(0x30204060),
+        surface(color, radius),
+        null
+    )
 
 internal fun Context.label(value: String, size: Float, color: Int = INK, bold: Boolean = false) =
     TextView(this).apply {
@@ -50,7 +57,9 @@ internal fun Context.button(value: String, prominent: Boolean = false, action: (
         minHeight = dp(48)
         minimumHeight = dp(48)
         setPadding(dp(13), 0, dp(13), 0)
-        backgroundTintList = ColorStateList.valueOf(if (prominent) TEAL else PALE)
+        background = ripple(if (prominent) ACCENT else PALE, 5)
+        elevation = 0f
+        stateListAnimator = null
         setTextColor(if (prominent) WHITE else INK)
         setOnClickListener { action() }
     }
@@ -62,7 +71,7 @@ internal fun Context.toolbarAction(icon: Int, description: String, action: () ->
         setImageResource(icon)
         scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
         contentDescription = description
-        background = surface(0xff24443c.toInt(), 12)
+        background = ripple(0xff33465a.toInt(), 6)
         setOnClickListener { action() }
     }
 
@@ -136,7 +145,7 @@ internal fun Activity.showDurationPicker(
     steps: List<Int> = TimerScale.values,
     action: (Int) -> Unit
 ) {
-    val current = label("", 27f, TEAL, true).apply { gravity = Gravity.CENTER }
+    val current = label("", 27f, ACCENT, true).apply { gravity = Gravity.CENTER }
     val slider = SeekBar(this).apply {
         max = steps.lastIndex
         progress = steps.withIndex().minBy { kotlin.math.abs(it.value - initial) }.index

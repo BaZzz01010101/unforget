@@ -57,7 +57,7 @@ class EditorActivity : Activity() {
         }
         val body = column().apply {
             isFocusableInTouchMode = true
-            setPadding(dp(18), dp(14), dp(18), dp(14))
+            setPadding(dp(16), dp(13), dp(16), dp(10))
         }
         titleField = EditText(this).apply {
             hint = "Название задачи"
@@ -67,7 +67,12 @@ class EditorActivity : Activity() {
         }
         body.fill(row().apply {
             weight(titleField)
-            addView(button("🎙") { speak(TITLE_SPEECH) }.apply { contentDescription = "Продиктовать только название" })
+            addView(toolbarAction(R.drawable.ic_voice, "Продиктовать только название") {
+                speak(TITLE_SPEECH)
+            }.apply {
+                setColorFilter(ACCENT)
+                background = ripple(PALE, 5)
+            })
         })
         dateButton = button("") {
             chooseDate(draft.date ?: LocalDate.now(zone)) { draft = draft.copy(date = it); updateFields() }
@@ -75,8 +80,18 @@ class EditorActivity : Activity() {
         timeButton = button("") {
             chooseTime(draft.time ?: LocalTime.now(zone)) { draft = draft.copy(time = it); updateFields() }
         }
-        body.fill(row().apply { weight(dateButton); weight(timeButton) })
+        body.fill(label("Событие", 14f, MUTED, true).apply {
+            setPadding(0, dp(14), 0, dp(5))
+        })
+        body.fill(row().apply {
+            weight(dateButton)
+            addView(android.view.View(this@EditorActivity), LinearLayout.LayoutParams(dp(8), 1))
+            weight(timeButton)
+        })
         advanceButton = button("") { editAdvance() }
+        body.fill(label("Напоминание", 14f, MUTED, true).apply {
+            setPadding(0, dp(14), 0, dp(5))
+        })
         body.fill(advanceButton)
         summary = label("", 15f, MUTED).apply {
             setPadding(dp(4), dp(8), dp(4), dp(7))
@@ -84,10 +99,13 @@ class EditorActivity : Activity() {
         }
         body.fill(summary)
         body.fill(button("Изменить время сигнала") { editSignal() })
-        body.fill(row().apply {
+        val footer = row().apply {
+            setBackgroundColor(if (compact) WHITE else BG)
+            setPadding(dp(16), dp(7), dp(16), dp(10))
             weight(button("Отмена") { finish() })
+            addView(android.view.View(this@EditorActivity), LinearLayout.LayoutParams(dp(8), 1))
             weight(button("Сохранить", true) { save() })
-        })
+        }
         updateFields()
 
         val root = column().apply {
@@ -95,6 +113,7 @@ class EditorActivity : Activity() {
             fill(toolbar(if (reminderId == 0) "Новое напоминание" else "Редактирование"))
             if (compact) fill(scroll(body))
             else addView(scroll(body), LinearLayout.LayoutParams(-1, 0, 1f))
+            fill(footer)
         }
         if (compact) {
             setContentView(root)

@@ -69,7 +69,7 @@ class SettingsActivity : Activity() {
 
     private fun group(title: String, children: LinearLayout.() -> Unit) = column().apply {
         setPadding(dp(10), dp(9), dp(10), dp(15))
-        fill(label(title, 16f, TEAL, true))
+        fill(label(title, 16f, ACCENT, true))
         children()
     }
 
