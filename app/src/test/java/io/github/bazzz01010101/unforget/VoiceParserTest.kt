@@ -1,0 +1,42 @@
+package io.github.bazzz01010101.unforget
+
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZonedDateTime
+import org.junit.Assert.*
+import org.junit.Test
+
+class VoiceParserTest {
+    private val noon = ZonedDateTime.parse("2026-12-09T12:00+01:00[Europe/Madrid]")
+
+    @Test fun omittedDayUsesNextMatchingTime() {
+        assertEquals(LocalTime.of(10, 0), VoiceParser.parse("в десять позвонить", noon.withHour(9), null).time)
+        assertEquals(LocalTime.of(22, 0), VoiceParser.parse("в десять позвонить", noon, null).time)
+        val draft = VoiceParser.parse("в десять позвонить", noon.withHour(23), null)
+        assertEquals(LocalDate.of(2026, 12, 10), draft.date)
+        assertEquals(LocalTime.of(10, 0), draft.time)
+        assertEquals("позвонить", draft.title)
+    }
+
+    @Test fun explicitDayUsesTheSpokenHourWithoutEveningGuess() {
+        val draft = VoiceParser.parse("завтра в шесть зайти домой", noon, null)
+        assertEquals(Draft("зайти домой", noon.toLocalDate().plusDays(1), LocalTime.of(6, 0)), draft)
+        assertEquals(LocalTime.of(21, 0), VoiceParser.parse("Позвонить в 9 вечера", noon, null).time)
+        assertEquals(LocalDate.of(2026, 12, 10), VoiceParser.parse("В четверг в 13 часов встреча", noon, null).date)
+    }
+
+    @Test fun preservesEventAndAdvanceSeparately() {
+        val draft = VoiceParser.parse("21 января 2028 года в 13:15 встреча, предупреди за один день", noon, null)
+        assertEquals(Draft("встреча", LocalDate.of(2028, 1, 21), LocalTime.of(13, 15), 1440), draft)
+        assertEquals(60L, VoiceParser.parse("в 13 встреча, напомни за час", noon, null).advanceMinutes)
+        assertEquals(LocalTime.of(12, 15), VoiceParser.parse("через 15 минут позвонить", noon, null).time)
+    }
+
+    @Test fun onlyUsesDefaultTimeWhenADayIsRecognized() {
+        val default = LocalTime.NOON
+        assertEquals(Draft("позвонить"), VoiceParser.parse("позвонить", noon, default))
+        assertEquals(default, VoiceParser.parse("завтра позвонить", noon, default).time)
+        assertNull(VoiceParser.parse("завтра позвонить", noon, null).time)
+        assertNull(VoiceParser.parse("31 февраля 2027 в 10 позвонить", noon, default).date)
+    }
+}

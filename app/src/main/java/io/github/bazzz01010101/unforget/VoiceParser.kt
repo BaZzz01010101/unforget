@@ -1,0 +1,146 @@
+package io.github.bazzz01010101.unforget
+
+import java.time.DateTimeException
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZonedDateTime
+import java.time.temporal.TemporalAdjusters
+import java.util.Locale
+
+internal object VoiceParser {
+    private val russian = Locale.forLanguageTag("ru")
+    private val numbers = mapOf(
+        "ноль" to 0, "один" to 1, "одну" to 1, "одна" to 1, "два" to 2, "две" to 2,
+        "три" to 3, "четыре" to 4, "пять" to 5, "шесть" to 6, "семь" to 7, "восемь" to 8,
+        "девять" to 9, "десять" to 10, "одиннадцать" to 11, "двенадцать" to 12,
+        "тринадцать" to 13, "четырнадцать" to 14, "пятнадцать" to 15, "шестнадцать" to 16,
+        "семнадцать" to 17, "восемнадцать" to 18, "девятнадцать" to 19, "двадцать" to 20,
+        "тридцать" to 30, "сорок" to 40, "пятьдесят" to 50, "шестьдесят" to 60
+    )
+    private val wordNumber = numbers.keys.sortedByDescending(String::length).joinToString("|")
+    private val number = """(?:\d{1,5}|(?:двадцать|тридцать|сорок|пятьдесят)\s+(?:$wordNumber)|$wordNumber)"""
+    private val unit = """минут(?:а|у|ы)?|час(?:а|ов)?|день|дня|дней|сутки|суток"""
+    private val portion = """(?:(?:$number)\s+)?(?:$unit)(?![\p{L}\d])"""
+    private val units = Regex("""(?:($number)\s+)?($unit)(?![\p{L}\d])""")
+    private val advance = Regex("""(?<![\p{L}])(?:заранее\s+|(?:напомни(?:ть)?|предупреди(?:ть)?)\s+)за\s+($portion(?:\s+(?:и\s+)?$portion)*)""")
+    private val relative = Regex("""(?<![\p{L}])через\s+(полчаса|полтора\s+часа|$portion(?:\s+(?:и\s+)?$portion)*)(?![\p{L}])""")
+    private val dateWords = Regex("""(?<![\p{L}])(послезавтра|завтра|сегодня)(?![\p{L}])""")
+    private val months = listOf("января", "февраля", "марта", "апреля", "мая", "июня", "июля",
+        "августа", "сентября", "октября", "ноября", "декабря")
+    private val monthNames = months.joinToString("|")
+    private val calendarDate = Regex("""(?<!\d)(\d{1,2})\s+($monthNames)(?:\s+(\d{4})(?:\s+год(?:а)?|\s*г\.)?)?(?![\p{L}\d])""")
+    private val dottedDate = Regex("""(?<!\d)(\d{1,2})\.(\d{1,2})(?:\.(\d{4}))?(?![\d.])""")
+    private val weekdays = listOf("понедельник", "вторник", "среду", "четверг", "пятницу", "субботу", "воскресенье")
+    private val weekdayNames = weekdays.joinToString("|")
+    private val weekday = Regex("""(?<![\p{L}])в\s+($weekdayNames)(?![\p{L}])""")
+    private val clock = Regex("""(?<![\p{L}\d])(?:в|на)\s+($number)(?::(\d{2})|\s+(?:час(?:а|ов)?)(?![\p{L}]))?(?:\s+(утра|дня|вечера|ночи))?(?![\p{L}\d:])""")
+    private val explicitClock = Regex("""(?<![\p{L}\d])(\d{1,2}):(\d{2})(?![\p{L}\d:])""")
+    private val leadingCommand = Regex("""^\s*напомни(?:ть)?(?:\s+мне)?(?=[\s,:]|$)""", RegexOption.IGNORE_CASE)
+
+    fun parse(input: String, now: ZonedDateTime, defaultTime: LocalTime?): Draft {
+        var title = input.trim()
+        fun remove(match: MatchResult) {
+            title = title.replaceRange(match.range, " ")
+        }
+        fun match(pattern: Regex) = pattern.find(title.lowercase(russian))
+
+        val advanceMatch = match(advance)
+        val advanceMinutes = advanceMatch?.let { duration(it.groupValues[1]) } ?: 0L
+        if (advanceMatch != null) remove(advanceMatch)
+
+        val relativeMatch = match(relative)
+        val relativeMinutes = relativeMatch?.let { duration(it.groupValues[1]) }
+        if (relativeMatch != null && relativeMinutes != null && relativeMinutes > 0) {
+            remove(relativeMatch)
+            val dateTime = now.plusMinutes(relativeMinutes).withSecond(0).withNano(0)
+            return Draft(clean(title), dateTime.toLocalDate(), dateTime.toLocalTime(), advanceMinutes)
+        }
+
+        val today = now.toLocalDate()
+        var date: LocalDate? = null
+        val dateMatch = match(calendarDate) ?: match(dottedDate)
+        if (dateMatch != null) {
+            val day = dateMatch.groupValues[1].toInt()
+            val monthValue = dateMatch.groupValues[2]
+            val month = monthValue.toIntOrNull() ?: (months.indexOf(monthValue) + 1)
+            val year = dateMatch.groupValues[3].toIntOrNull()
+            date = calendar(day, month, year, today)
+            if (date != null) remove(dateMatch)
+        }
+        if (dateMatch == null) {
+            match(dateWords)?.let {
+                val days = when (it.groupValues[1]) {
+                    "послезавтра" -> 2L
+                    "завтра" -> 1L
+                    else -> 0L
+                }
+                date = today.plusDays(days)
+                remove(it)
+            }
+            if (date == null) match(weekday)?.let {
+                val day = DayOfWeek.of(weekdays.indexOf(it.groupValues[1]) + 1)
+                date = today.with(TemporalAdjusters.nextOrSame(day))
+                remove(it)
+            }
+        }
+
+        val clockMatch = match(clock) ?: match(explicitClock)
+        var time: LocalTime? = null
+        if (clockMatch != null) {
+            val originalHour = numeric(clockMatch.groupValues[1])
+            val minute = clockMatch.groupValues[2].toIntOrNull() ?: 0
+            val period = clockMatch.groupValues.getOrElse(3) { "" }
+            val hour = when (period) {
+                "утра", "ночи" -> if (originalHour == 12) 0 else originalHour
+                "вечера", "дня" -> if (originalHour in 1..11) originalHour + 12 else originalHour
+                else -> originalHour
+            }
+            if (hour in 0..23 && minute in 0..59) {
+                remove(clockMatch)
+                time = LocalTime.of(hour, minute)
+                if (date == null && dateMatch == null) {
+                    val explicit = period.isNotEmpty() || clockMatch.groupValues[2].isNotEmpty()
+                    val next = nextTime(hour, minute, explicit, now)
+                    date = next.toLocalDate()
+                    time = next.toLocalTime()
+                }
+            }
+        } else if (date != null) {
+            time = defaultTime
+        }
+        return Draft(clean(title), date, time, advanceMinutes)
+    }
+
+    private fun clean(title: String) = title.replace(leadingCommand, "")
+        .trim(' ', ',', '.', ':', '—', '-')
+        .replace(Regex("""\s{2,}"""), " ")
+
+    private fun numeric(value: String): Int = value.toIntOrNull()
+        ?: value.split(Regex("""\s+""")).sumOf { numbers[it] ?: 0 }
+
+    private fun duration(value: String): Long = when (value.trim()) {
+        "полчаса" -> 30
+        "полтора часа" -> 90
+        else -> units.findAll(value).sumOf { match ->
+            val count = match.groupValues[1].takeIf(String::isNotBlank)?.let(::numeric) ?: 1
+            val unitName = match.groupValues[2]
+            count.toLong() * when {
+                unitName.startsWith("мин") -> 1
+                unitName.startsWith("час") -> 60
+                else -> 1440
+            }
+        }
+    }
+
+    private fun calendar(day: Int, month: Int, year: Int?, today: LocalDate): LocalDate? {
+        val years = year?.let(::listOf) ?: (today.year..today.year + 4).toList()
+        return years.firstNotNullOfOrNull { candidate ->
+            try {
+                LocalDate.of(candidate, month, day).takeIf { year != null || !it.isBefore(today) }
+            } catch (_: DateTimeException) {
+                null
+            }
+        }
+    }
+}
