@@ -10,7 +10,7 @@
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"
-        android:contentDescription="Продиктовать напоминание"
+        android:contentDescription="@string/widget_voice"
         android:scaleType="center"
         android:src="@drawable/ic_voice" />
     <ImageView
@@ -18,7 +18,7 @@
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"
-        android:contentDescription="Открыть Unforget"
+        android:contentDescription="@string/widget_open"
         android:scaleType="center"
         android:src="@drawable/ic_tasks" />
     <ImageView
@@ -26,7 +26,7 @@
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"
-        android:contentDescription="Быстрый таймер"
+        android:contentDescription="@string/widget_timer"
         android:scaleType="center"
         android:src="@drawable/ic_notification" />
 </LinearLayout>

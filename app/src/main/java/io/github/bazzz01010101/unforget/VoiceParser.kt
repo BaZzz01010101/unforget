@@ -6,10 +6,8 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZonedDateTime
 import java.time.temporal.TemporalAdjusters
-import java.util.Locale
 
 internal object VoiceParser {
-    private val russian = Locale.forLanguageTag("ru")
     private val numbers = mapOf(
         "ноль" to 0, "один" to 1, "одну" to 1, "одна" to 1, "два" to 2, "две" to 2,
         "три" to 3, "четыре" to 4, "пять" to 5, "шесть" to 6, "семь" to 7, "восемь" to 8,
@@ -50,7 +48,7 @@ internal object VoiceParser {
         fun remove(match: MatchResult) {
             title = title.replaceRange(match.range, " ")
         }
-        fun match(pattern: Regex) = pattern.find(title.lowercase(russian).replace('ё', 'е'))
+        fun match(pattern: Regex) = pattern.find(title.map { it.lowercaseChar() }.joinToString("").replace('ё', 'е'))
 
         val advanceMatch = match(advance)
         val advanceMinutes = advanceMatch?.let { duration(it.groupValues[1]) } ?: 0L

@@ -1,0 +1,6 @@
+<resources>
+    <string name="app_name">Unforget</string>
+    <string name="widget_voice">Продиктовать напоминание</string>
+    <string name="widget_open">Открыть Unforget</string>
+    <string name="widget_timer">Быстрый таймер</string>
+</resources>

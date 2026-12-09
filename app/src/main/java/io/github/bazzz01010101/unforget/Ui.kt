@@ -118,8 +118,13 @@ internal fun Activity.numberDialog(title: String, initial: Int, range: IntRange,
     dialog.show()
 }
 
-internal fun Activity.showDurationPicker(title: String, initial: Int, positive: String, action: (Int) -> Unit) {
-    val steps = TimerScale.values
+internal fun Activity.showDurationPicker(
+    title: String,
+    initial: Int,
+    positive: String,
+    steps: List<Int> = TimerScale.values,
+    action: (Int) -> Unit
+) {
     val current = label("", 27f, TEAL, true).apply { gravity = Gravity.CENTER }
     val slider = SeekBar(this).apply {
         max = steps.lastIndex
@@ -138,8 +143,8 @@ internal fun Activity.showDurationPicker(title: String, initial: Int, positive: 
         fill(current)
         fill(slider)
         fill(row().apply {
-            weight(label("1 мин", 13f, MUTED))
-            addView(label("12 ч", 13f, MUTED))
+            weight(label(Formats.duration(steps.first().toLong()), 13f, MUTED))
+            addView(label(Formats.duration(steps.last().toLong()), 13f, MUTED))
         })
     }
     val dialog = AlertDialog.Builder(this).setTitle(title).setView(content)

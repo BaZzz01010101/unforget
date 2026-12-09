@@ -32,7 +32,7 @@ class QuickTimersActivity : Activity() {
                     })
                 }
                 fill(button("Своё время", true) {
-                    showDurationPicker("Своё время", 15, "Запустить", ::startTimer)
+                    showDurationPicker("Своё время", 15, "Запустить", action = ::startTimer)
                 })
             }
             fill(scroll(options))
@@ -46,7 +46,6 @@ class QuickTimersActivity : Activity() {
         val end = Instant.now().plusSeconds(minutes * 60L).toEpochMilli()
         val timer = ReminderStore(this).insert("Таймер · ${Formats.duration(minutes.toLong())}", end, end, timer = true)
         ReminderAlarms(this).schedule(timer)
-        sendBroadcast(android.content.Intent(ACTION_REFRESH).setPackage(packageName))
         message("Таймер запущен · ${Formats.duration(minutes.toLong())}")
         finish()
     }

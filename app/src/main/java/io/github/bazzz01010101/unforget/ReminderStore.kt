@@ -1,6 +1,7 @@
 package io.github.bazzz01010101.unforget
 
 import android.content.Context
+import android.content.SharedPreferences
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalTime
@@ -8,8 +9,16 @@ import java.time.LocalTime
 internal class ReminderStore(context: Context) {
     private val data = context.getSharedPreferences("reminders", Context.MODE_PRIVATE)
 
+    fun observe(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
+        data.registerOnSharedPreferenceChangeListener(listener)
+    }
+
+    fun stopObserving(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
+        data.unregisterOnSharedPreferenceChangeListener(listener)
+    }
+
     fun all(): List<Reminder> {
-        val records = JSONArray(data.getString("records", "[]"))
+        val records = JSONArray(data.getString(RECORDS, "[]"))
         return List(records.length()) { index ->
             val record = records.getJSONObject(index)
             Reminder(
@@ -60,10 +69,12 @@ internal class ReminderStore(context: Context) {
                 .put("fired", reminder.fired)
                 .put("revision", reminder.revision))
         }
-        val editor = data.edit().putString("records", json.toString())
+        val editor = data.edit().putString(RECORDS, json.toString())
         if (lastId != null) editor.putInt("lastId", lastId)
         check(editor.commit()) { "Could not persist reminders" }
     }
+
+    companion object { const val RECORDS = "records" }
 }
 
 internal class Preferences(context: Context) {

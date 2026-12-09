@@ -3,11 +3,9 @@ package io.github.bazzz01010101.unforget
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.KeyguardManager
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
-import android.os.Build
+import android.content.SharedPreferences
 import android.os.Bundle
 import android.view.Gravity
 import android.view.MotionEvent
@@ -21,8 +19,8 @@ class AlertActivity : Activity() {
     private val store by lazy { ReminderStore(this) }
     private val alarms by lazy { ReminderAlarms(this) }
     private var revealed = false
-    private val changes = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) = draw()
+    private val changes = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == ReminderStore.RECORDS) draw()
     }
 
     override fun onCreate(state: Bundle?) {
@@ -43,12 +41,11 @@ class AlertActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
-        if (Build.VERSION.SDK_INT >= 33) registerReceiver(changes, IntentFilter(ACTION_REFRESH), RECEIVER_NOT_EXPORTED)
-        else registerReceiver(changes, IntentFilter(ACTION_REFRESH))
+        store.observe(changes)
     }
 
     override fun onStop() {
-        unregisterReceiver(changes)
+        store.stopObserving(changes)
         super.onStop()
     }
 
@@ -145,7 +142,7 @@ class AlertActivity : Activity() {
         if (!reminder.timer) body.fill(button("Завтра в исходное время") { dialog.dismiss(); move(true) })
         body.fill(button("Свой интервал") {
             dialog.dismiss()
-            showDurationPicker("Отложить сигнал", 20, "Отложить") { delay(it.toLong()) }
+            showDurationPicker("Отложить сигнал", 20, "Отложить", (5..15).toList() + (20..720 step 5)) { delay(it.toLong()) }
         })
         dialog.show()
         sizePopup(dialog)

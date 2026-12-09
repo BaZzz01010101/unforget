@@ -16,7 +16,6 @@ import java.time.Instant
 
 internal const val EXTRA_ID = "reminderId"
 internal const val EXTRA_REVISION = "revision"
-internal const val ACTION_REFRESH = "io.github.bazzz01010101.unforget.REFRESH"
 
 internal class ReminderAlarms(private val context: Context) {
     private val alarms = context.getSystemService(AlarmManager::class.java)
@@ -47,7 +46,6 @@ internal class ReminderAlarms(private val context: Context) {
         if (!store.update(reminder)) return false
         schedule(reminder)
         notifications.cancel(reminder.id)
-        refresh()
         return true
     }
 
@@ -55,7 +53,6 @@ internal class ReminderAlarms(private val context: Context) {
         store.remove(reminder.id)
         alarms.cancel(broadcast(reminder, ACTION_FIRE))
         notifications.cancel(reminder.id)
-        refresh()
     }
 
     fun fire(id: Int, revision: Long) {
@@ -69,7 +66,6 @@ internal class ReminderAlarms(private val context: Context) {
         if (!store.update(next)) return
         schedule(next)
         notify(next)
-        refresh()
     }
 
     fun restore() = store.all().forEach(::schedule)
@@ -124,10 +120,6 @@ internal class ReminderAlarms(private val context: Context) {
         FLAGS
     )
 
-    private fun refresh() {
-        context.sendBroadcast(Intent(ACTION_REFRESH).setPackage(context.packageName))
-    }
-
     companion object {
         const val ACTION_FIRE = "io.github.bazzz01010101.unforget.FIRE"
         const val ACTION_FINISH = "io.github.bazzz01010101.unforget.FINISH"
@@ -160,6 +152,14 @@ class ReminderReceiver : BroadcastReceiver() {
 
 class ScheduleRestoreReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        ReminderAlarms(context).restore()
+        when (intent.action) {
+            Intent.ACTION_BOOT_COMPLETED,
+            Intent.ACTION_MY_PACKAGE_REPLACED,
+            Intent.ACTION_TIME_CHANGED,
+            Intent.ACTION_TIMEZONE_CHANGED,
+            AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED -> {
+                ReminderAlarms(context).restore()
+            }
+        }
     }
 }

@@ -4,10 +4,8 @@ import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.NotificationManager
-import android.content.BroadcastReceiver
-import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
+import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -18,6 +16,7 @@ import android.view.Gravity
 import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.PopupMenu
+import android.widget.TextView
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -25,6 +24,7 @@ import kotlin.math.ceil
 
 class MainActivity : Activity() {
     private val selected = linkedSetOf<Int>()
+    private val countdowns = mutableMapOf<Reminder, TextView>()
     private lateinit var list: LinearLayout
     private lateinit var actions: LinearLayout
     private val store by lazy { ReminderStore(this) }
@@ -32,18 +32,12 @@ class MainActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
     private val ticker = object : Runnable {
         override fun run() {
-            for (index in 0 until list.childCount) {
-                val card = list.getChildAt(index)
-                val entry = card.tag as? Pair<*, *> ?: continue
-                val timer = entry.first as? Reminder ?: continue
-                val time = entry.second as? android.widget.TextView ?: continue
-                time.text = description(timer)
-            }
+            countdowns.forEach { (timer, label) -> label.text = description(timer) }
             handler.postDelayed(this, 1000)
         }
     }
-    private val changes = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) = draw()
+    private val changes = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == ReminderStore.RECORDS) draw()
     }
 
     override fun onCreate(state: Bundle?) {
@@ -61,12 +55,12 @@ class MainActivity : Activity() {
         footer.weight(button("Диктовать", true) { startActivity(EditorActivity.intent(this, voice = true)) })
         root.fill(footer)
         page(root)
+        alarms.restore()
     }
 
     override fun onStart() {
         super.onStart()
-        if (Build.VERSION.SDK_INT >= 33) registerReceiver(changes, IntentFilter(ACTION_REFRESH), RECEIVER_NOT_EXPORTED)
-        else registerReceiver(changes, IntentFilter(ACTION_REFRESH))
+        store.observe(changes)
         draw()
         handler.post(ticker)
     }
@@ -78,7 +72,7 @@ class MainActivity : Activity() {
 
     override fun onStop() {
         handler.removeCallbacks(ticker)
-        unregisterReceiver(changes)
+        store.stopObserving(changes)
         super.onStop()
     }
 
@@ -119,7 +113,10 @@ class MainActivity : Activity() {
             })
         }
         list.removeAllViews()
-        if (!alarms.hasExactAccess() || !getSystemService(NotificationManager::class.java).areNotificationsEnabled()) {
+        countdowns.clear()
+        val notifications = getSystemService(NotificationManager::class.java)
+        val fullScreenAccess = Build.VERSION.SDK_INT < 34 || notifications.canUseFullScreenIntent()
+        if (!alarms.hasExactAccess() || !notifications.areNotificationsEnabled() || !fullScreenAccess) {
             list.fill(button("Настроить доставку напоминаний") { permissions() })
         }
         if (records.isEmpty()) {
@@ -155,7 +152,9 @@ class MainActivity : Activity() {
             card.addView(checkbox)
             val summary = column().apply {
                 fill(label(reminder.title, 19f, INK, true))
-                fill(label(description(reminder), 14f, MUTED).also { card.tag = reminder to it })
+                val timing = label(description(reminder), 14f, MUTED)
+                fill(timing)
+                if (reminder.timer && !reminder.fired) countdowns[reminder] = timing
                 if (!reminder.timer && reminder.nextAlertAt != reminder.eventAt) {
                     fill(label("Следующий сигнал · ${Formats.dateTime(reminder.nextAlertAt)}", 13f, TEAL))
                 }
