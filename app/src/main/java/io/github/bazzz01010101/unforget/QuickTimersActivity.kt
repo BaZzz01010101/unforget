@@ -26,7 +26,7 @@ class QuickTimersActivity : Activity() {
                 setOnClickListener { startTimer(minutes) }
                 weight(label(duration, SIZE_LARGE, INK))
                 addView(iconButton(R.drawable.ic_edit, "Изменить пресет $duration", MUTED, onDark = false) {
-                    showDurationPicker("Длительность таймера", minutes, "Сохранить", manualMinutes = true) {
+                    showDurationPicker("Длительность таймера", minutes, "Сохранить") {
                         preferences.savePreset(index, it)
                         draw()
                     }

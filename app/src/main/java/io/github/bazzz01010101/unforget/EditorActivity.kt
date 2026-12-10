@@ -131,13 +131,13 @@ open class EditorActivity : Activity() {
 
         body.fill(sectionHeader("Напоминание"))
         advanceField = field("Заранее") { editAdvance() }
-        signalDateField = field("Дата сигнала") {
+        signalDateField = field("Дата") {
             chooseDate(signalPoint.date ?: draft.date ?: LocalDate.now(zone)) {
                 signalPoint = signalPoint.copy(date = it)
                 signalEdited()
             }
         }
-        signalTimeField = field("Время сигнала") {
+        signalTimeField = field("Время") {
             chooseTime(signalPoint.time ?: draft.time ?: LocalTime.now(zone)) {
                 signalPoint = EditorPoint(signalPoint.date ?: draft.date ?: LocalDate.now(zone), it)
                 signalEdited()
@@ -310,7 +310,7 @@ open class EditorActivity : Activity() {
                     applyAdvance()
                     updateFields()
                 } else {
-                    numberDialog("За сколько минут напомнить?", draft.advanceMinutes.coerceIn(0, 525600).toInt(), 0..525600) {
+                    showDurationPicker("Напомнить заранее", draft.advanceMinutes.coerceIn(0, 525600).toInt(), "Выбрать", 0..525600, 80) {
                         draft = draft.copy(advanceMinutes = it.toLong())
                         applyAdvance()
                         updateFields()

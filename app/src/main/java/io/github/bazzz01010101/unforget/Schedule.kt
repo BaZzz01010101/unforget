@@ -46,8 +46,38 @@ internal data class Draft(
 
 internal object TimerScale {
     val defaults = listOf(5, 10, 15, 30, 60, 120)
-    val values = (1..10).toList() + (15..60 step 5) + (75..180 step 15) +
-        (210..360 step 30) + (420..720 step 60)
+    private val units = listOf(1, 5, 15, 30, 60, 180, 360, 720, 1440, 10080, 40320)
+
+    fun stops(range: IntRange, positions: Int): List<Int> {
+        require(range.first >= 0 && !range.isEmpty() && positions >= 2)
+        val span = range.last.toLong() - range.first
+        if (span < positions) return range.toList()
+        val coarse = units.firstOrNull { it >= 2.5 * span / (positions - 1) }
+            ?: maxOf(units.last(), (span / (positions - 1) + 1).toInt())
+        val stops = sortedSetOf(range.first, range.last)
+        fun firstTick(left: Int, step: Int) = (left.toLong() / step + 1) * step
+        for (tick in firstTick(range.first, coarse) until range.last.toLong() step coarse.toLong()) {
+            if (stops.size < positions) stops.add(tick.toInt())
+        }
+        // Refine short durations first. Whole subdivisions keep transitions on clock boundaries.
+        while (stops.size < positions) {
+            val gaps = stops.zipWithNext().filter { (left, right) -> right - left > 1 }
+                .sortedByDescending { (left, right) -> (right - left) / (5.0 + left - range.first) }
+            val remaining = positions - stops.size
+            for ((index, gap) in gaps.withIndex()) {
+                val (left, right) = gap
+                val step = units.last { it <= coarse && firstTick(left, it) < right }
+                val first = firstTick(left, step)
+                val count = (right - 1 - first) / step + 1
+                if (count <= remaining) {
+                    for (tick in first until right.toLong() step step.toLong()) stops.add(tick.toInt())
+                    break
+                }
+                if (index == gaps.lastIndex) stops.add(first.toInt())
+            }
+        }
+        return stops.toList()
+    }
 }
 
 internal fun nextTime(hour: Int, minute: Int, explicit24Hour: Boolean, now: ZonedDateTime): ZonedDateTime {

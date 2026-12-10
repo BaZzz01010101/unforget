@@ -385,73 +385,99 @@ internal fun Activity.showDurationPicker(
     title: String,
     initial: Int,
     positive: String,
-    steps: List<Int> = TimerScale.values,
-    manualMinutes: Boolean = false,
+    range: IntRange = 1..720,
+    positions: Int = 40,
     action: (Int) -> Unit
 ) {
-    val current = label("", SIZE_HEADLINE, ACCENT, medium = true).apply { gravity = Gravity.CENTER }
-    fun position(minutes: Int) = steps.indices.minBy { kotlin.math.abs(steps[it] - minutes) }
-    val input = if (manualMinutes) numberInput(initial, sidePadding = 8).apply {
-        filters = arrayOf(InputFilter.LengthFilter(3))
-        gravity = Gravity.CENTER
-        contentDescription = "Длительность в минутах"
+    val steps = TimerScale.stops(range, positions)
+    val start = initial.coerceIn(range)
+    fun position(value: Int) = steps.indices.minBy { kotlin.math.abs(steps[it] - value) }
+    fun digits(length: Int, description: String) = EditText(this).apply {
+        inputType = InputType.TYPE_CLASS_NUMBER
+        filters = arrayOf(InputFilter.LengthFilter(length))
+        setSingleLine()
+        minHeight = dp(48)
+        setPadding(0, 0, 0, 0)
+        background = null
+        gravity = Gravity.END or Gravity.CENTER_VERTICAL
+        textSize = SIZE_HEADLINE
+        typeface = MEDIUM
+        fontFeatureSettings = "tnum"
+        setWidth(maxOf(dp(48), kotlin.math.ceil(paint.measureText("8".repeat(length))).toInt() + dp(2)))
+        setTextColor(ACCENT)
+        contentDescription = description
         setSelectAllOnFocus(true)
-    } else null
+    }
+    val hours = digits((range.last / 60).toString().length, "Часы")
+    val minutes = digits(2, "Минуты")
+    fun display(value: Int) {
+        hours.setText(String.format(java.util.Locale.ROOT, "%d", value / 60))
+        minutes.setText(String.format(java.util.Locale.ROOT, "%02d", value % 60))
+    }
+    fun entered(): Int? {
+        val h = hours.text.toString().toIntOrNull() ?: return null
+        val m = minutes.text.toString().toIntOrNull() ?: return null
+        return (h * 60L + m).takeIf { m in 0..59 && it in range.first.toLong()..range.last.toLong() }?.toInt()
+    }
+    display(start)
     val slider = SeekBar(this).apply {
         max = steps.lastIndex
-        progress = position(initial)
+        progress = position(start)
+        stateDescription = Formats.duration(start.toLong())
+        minHeight = dp(48)
         contentDescription = "Длительность"
     }
-    fun display(minutes: Int?) {
-        current.text = minutes?.takeIf { it in steps.first()..steps.last() }
-            ?.let { Formats.duration(it.toLong()) }.orEmpty()
-    }
-    input?.addTextChangedListener(object : TextWatcher {
-        override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) = Unit
-        override fun onTextChanged(text: CharSequence?, start: Int, before: Int, count: Int) {
-            val minutes = text?.toString()?.toIntOrNull()
-            if (minutes != null) slider.progress = position(minutes)
-            display(minutes)
-        }
-        override fun afterTextChanged(text: Editable?) = Unit
-    })
-    slider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-        override fun onProgressChanged(view: SeekBar, progress: Int, fromUser: Boolean) {
-            if (fromUser) input?.setText(steps[progress].toString())
-            if (input == null || fromUser) display(steps[progress])
-        }
-        override fun onStartTrackingTouch(view: SeekBar) = Unit
-        override fun onStopTrackingTouch(view: SeekBar) = Unit
-    })
-    display(if (input == null) steps[slider.progress] else initial)
     val content = column().apply {
         setPadding(dp(16), dp(12), dp(16), 0)
         isFocusableInTouchMode = true
-        fill(current)
-        if (input == null) fill(slider) else fill(row().apply {
-            weight(slider)
-            addView(input, LinearLayout.LayoutParams(dp(64), -2))
-            addView(label("мин", SIZE_SMALL, MUTED).apply { setPadding(dp(8), 0, 0, 0) })
+        fill(row().apply {
+            gravity = Gravity.CENTER
+            addView(hours)
+            addView(label(" ч", SIZE_LARGE, ACCENT))
+            addView(minutes)
+            addView(label(" мин", SIZE_LARGE, ACCENT))
         })
+        fill(slider)
         fill(row().apply {
             setPadding(dp(16), 0, dp(16), 0)
-            weight(label(Formats.duration(steps.first().toLong()), SIZE_SMALL, MUTED))
-            addView(label(Formats.duration(steps.last().toLong()), SIZE_SMALL, MUTED))
+            weight(label(Formats.duration(range.first.toLong()), SIZE_SMALL, MUTED))
+            addView(label(Formats.duration(range.last.toLong()), SIZE_SMALL, MUTED))
         })
     }
     val dialog = AlertDialog.Builder(this).setTitle(title).setView(content)
         .setNegativeButton("Отмена", null)
-        .setPositiveButton(positive, null).create()
+        .setPositiveButton(positive) { _, _ -> entered()?.let(action) }.create()
+    content.requestFocus()
+    dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
     dialog.show()
     sizePopup(dialog)
-    content.requestFocus()
-    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-        val minutes = if (input == null) steps[slider.progress] else input.text.toString().toIntOrNull()
-        if (minutes == null || minutes !in steps.first()..steps.last()) {
-            input?.error = "От ${steps.first()} до ${steps.last()} мин"
-        } else {
-            dialog.dismiss()
-            action(minutes)
+    val confirm = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+    var movingSlider = false
+    val watcher = object : TextWatcher {
+        override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) = Unit
+        override fun onTextChanged(text: CharSequence?, start: Int, before: Int, count: Int) = Unit
+        override fun afterTextChanged(text: Editable?) {
+            if (movingSlider) return
+            val value = entered()
+            confirm.isEnabled = value != null
+            if (value != null) {
+                slider.progress = position(value)
+                slider.stateDescription = Formats.duration(value.toLong())
+            }
         }
     }
+    hours.addTextChangedListener(watcher)
+    minutes.addTextChangedListener(watcher)
+    slider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+        override fun onProgressChanged(view: SeekBar, progress: Int, fromUser: Boolean) {
+            if (!fromUser) return
+            movingSlider = true
+            display(steps[progress])
+            view.stateDescription = Formats.duration(steps[progress].toLong())
+            movingSlider = false
+            confirm.isEnabled = true
+        }
+        override fun onStartTrackingTouch(view: SeekBar) = Unit
+        override fun onStopTrackingTouch(view: SeekBar) = Unit
+    })
 }

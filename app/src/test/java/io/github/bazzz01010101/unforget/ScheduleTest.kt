@@ -27,9 +27,31 @@ class ScheduleTest {
     }
 
     @Test fun quickTimerHasFortyDistinctMinuteValues() {
-        assertEquals(40, TimerScale.values.size)
-        assertEquals(TimerScale.values.distinct().sorted(), TimerScale.values)
-        assertEquals(1, TimerScale.values.first())
-        assertEquals(720, TimerScale.values.last())
+        val stops = TimerScale.stops(1..720, 40)
+        assertEquals(40, stops.size)
+        assertEquals(setOf(1, 5, 15, 30, 60), stops.zipWithNext { a, b -> b - a }.toSet())
+        assertEquals(stops.distinct().sorted(), stops)
+        assertEquals(1, stops.first())
+        assertEquals(720, stops.last())
+    }
+
+    @Test fun durationPickerAdaptsToItsRangeAndPositionCount() {
+        for ((range, count) in listOf(0..525600 to 80, 17..53 to 15, 3..4 to 40, 4..720 to 2)) {
+            val stops = TimerScale.stops(range, count)
+            assertEquals(minOf(count, range.count()), stops.size)
+            assertEquals(stops.distinct().sorted(), stops)
+            assertEquals(range.first, stops.first())
+            assertEquals(range.last, stops.last())
+        }
+    }
+
+    @Test fun groupsFollowLocalCalendarBoundaries() {
+        val monday = LocalDate.parse("2026-11-30")
+        assertEquals("Сегодня", Formats.section(monday, monday))
+        assertEquals("Завтра", Formats.section(monday.plusDays(1), monday))
+        assertEquals("На этой неделе", Formats.section(monday.plusDays(6), monday))
+        assertEquals("2026", Formats.section(monday.plusDays(7), monday))
+        assertEquals("Декабрь", Formats.section(monday.plusDays(14), monday.plusDays(1)))
+        assertEquals("2027", Formats.section(LocalDate.parse("2027-01-05"), monday))
     }
 }
