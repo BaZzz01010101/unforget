@@ -14,7 +14,7 @@ Install JDK 17, Android SDK Platform 36, and Android Build Tools 36.0.0. Set `AN
 ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 ```
 
-The test APK is written to `app/build/outputs/apk/debug/app-debug.apk`. Debug builds use a development signature.
+The test APK is written to `app/build/outputs/apk/debug/Unforget-<version>-debug.apk`, for example `Unforget-0.1.7-debug.apk`. Debug builds use a development signature.
 
 ## Android permissions
 

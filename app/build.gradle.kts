@@ -22,6 +22,11 @@ android {
     }
 }
 
+// APKs are named Unforget-<version>-<build type>.apk, e.g. Unforget-0.1.7-debug.apk.
+base {
+    archivesName.set("Unforget-${android.defaultConfig.versionName}")
+}
+
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
