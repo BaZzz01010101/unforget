@@ -1,5 +1,7 @@
 package io.github.bazzz01010101.unforget
 
+import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.KeyguardManager
@@ -134,7 +136,13 @@ class AlertActivity : Activity() {
         }
         root.addView(stage, LinearLayout.LayoutParams(-1, 0, 1f))
         if (ringing) root.addDivider(onDark = true)
-        root.fill(if (locked && !revealed) unlockBar() else actionBar(reminder))
+        val footer = FrameLayout(this)
+        footer.addView(if (locked && !revealed) unlockBar {
+            revealed = true
+            footer.removeAllViews()
+            footer.addView(actionBar(reminder))
+        } else actionBar(reminder))
+        root.addView(footer, LinearLayout.LayoutParams(-1, dp(72)))
         page(root, bottom = DARK)
     }
 
@@ -197,24 +205,42 @@ class AlertActivity : Activity() {
 
     /** On the lock screen the actions sit behind a swipe, so a pocket touch cannot dismiss the alert. */
     @SuppressLint("ClickableViewAccessibility") // The track also reacts to clicks, which TalkBack uses.
-    private fun unlockBar() = FrameLayout(this).apply {
+    private fun unlockBar(onReveal: () -> Unit) = FrameLayout(this).apply {
         setBackgroundColor(DARK)
-        setPadding(dp(16), dp(12), dp(16), dp(16))
+        setPadding(dp(16), dp(8), dp(16), dp(8))
         val hint = ImageView(this@AlertActivity).apply {
             setImageResource(R.drawable.ic_swipe)
             scaleType = ImageView.ScaleType.CENTER
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
+        val pulse = ObjectAnimator.ofFloat(hint, View.ALPHA, 1f, 0.58f, 1f).apply {
+            duration = 1800
+            repeatCount = ValueAnimator.INFINITE
+        }
+        hint.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(view: View) {
+                if (ValueAnimator.areAnimatorsEnabled()) pulse.start()
+            }
+            override fun onViewDetachedFromWindow(view: View) = pulse.cancel()
+        })
+        fun returnToCenter() {
+            hint.animate().translationX(0f).withEndAction {
+                if (hint.isAttachedToWindow && ValueAnimator.areAnimatorsEnabled()) pulse.start()
+            }.start()
+        }
         val track = FrameLayout(this@AlertActivity).apply {
             background = surface(DARK_RAISED, 28)
             contentDescription = "Смахни влево или вправо, чтобы показать действия"
             addView(hint, FrameLayout.LayoutParams(-1, -1))
-            setOnClickListener { reveal() }
+            setOnClickListener { onReveal() }
             var startX = 0f
             var startY = 0f
             setOnTouchListener { view, event ->
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
+                        pulse.cancel()
+                        hint.alpha = 1f
+                        hint.animate().cancel()
                         startX = event.x
                         startY = event.y
                     }
@@ -225,19 +251,14 @@ class AlertActivity : Activity() {
                     MotionEvent.ACTION_UP -> {
                         val distance = abs(event.x - startX)
                         if (distance >= dp(56) && distance > abs(event.y - startY)) view.performClick()
-                        else hint.animate().translationX(0f).start()
+                        else returnToCenter()
                     }
-                    MotionEvent.ACTION_CANCEL -> hint.animate().translationX(0f).start()
+                    MotionEvent.ACTION_CANCEL -> returnToCenter()
                 }
                 true
             }
         }
         addView(track, FrameLayout.LayoutParams(-1, dp(56)))
-    }
-
-    private fun reveal() {
-        revealed = true
-        draw()
     }
 
     @SuppressLint("GestureBackNavigation") // Android 11–12 use this callback.

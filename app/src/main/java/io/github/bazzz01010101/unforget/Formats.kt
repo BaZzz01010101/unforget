@@ -14,7 +14,19 @@ internal object Formats {
     private val shortDay = DateTimeFormatter.ofPattern("EE, d MMM", locale)
     private val shortDayWithYear = DateTimeFormatter.ofPattern("EE, d MMM yyyy", locale)
 
-    /** Event date and time, such as today at 14:00 or Fri, December 12 at 14:00. */
+    fun heading(today: LocalDate): String = shortDay.format(today).replaceFirstChar { it.titlecase(locale) }
+
+    fun section(day: LocalDate, today: LocalDate): String = when {
+        day < today -> "Ранее"
+        day == today -> "Сегодня"
+        day == today.plusDays(1) -> "Завтра"
+        day <= today.plusDays((7 - today.dayOfWeek.value).toLong()) -> "На этой неделе"
+        day.year == today.year && day.month == today.month ->
+            day.month.getDisplayName(java.time.format.TextStyle.FULL_STANDALONE, locale)
+                .replaceFirstChar { it.titlecase(locale) }
+        else -> day.year.toString()
+    }
+
     fun dateTime(millis: Long): String {
         val time = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault())
         return "${day(time.toLocalDate(), longDay, longDayWithYear)} в ${clock.format(time)}"

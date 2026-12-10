@@ -39,8 +39,10 @@ class MainActivity : Activity() {
     private val store by lazy { ReminderStore(this) }
     private val alarms by lazy { ReminderAlarms(this) }
     private val handler = Handler(Looper.getMainLooper())
+    private var displayedDay = LocalDate.now()
     private val ticker = object : Runnable {
         override fun run() {
+            if (displayedDay != LocalDate.now()) draw()
             countdowns.forEach { (timer, label) -> label.text = description(timer) }
             val now = System.currentTimeMillis()
             signals.forEach { (reminder, view) -> updateSignal(reminder, view, now) }
@@ -57,7 +59,7 @@ class MainActivity : Activity() {
         val root = column().apply { setBackgroundColor(BG) }
         actions = toolbar()
         root.fill(actions)
-        list = column().apply { setPadding(0, dp(4), 0, dp(96)) }
+        list = column().apply { setPadding(dp(6), dp(4), dp(6), dp(96)) }
         val content = FrameLayout(this)
         content.addView(scroll(list), FrameLayout.LayoutParams(-1, -1))
         val microphone = ImageButton(this).apply {
@@ -103,11 +105,12 @@ class MainActivity : Activity() {
     }
 
     private fun draw() {
+        displayedDay = LocalDate.now()
         val records = store.all()
         selected.retainAll(records.map { it.id }.toSet())
         actions.removeAllViews()
         if (selected.isEmpty()) {
-            actions.toolbarTitle("Unforget")
+            actions.toolbarTitle(Formats.heading(displayedDay))
             actions.addView(iconButton(R.drawable.ic_add, "Новое напоминание") { startActivity(EditorActivity.intent(this)) })
             actions.addView(iconButton(R.drawable.ic_timer, "Быстрый таймер") {
                 startActivity(Intent(this, QuickTimersActivity::class.java))
@@ -147,12 +150,9 @@ class MainActivity : Activity() {
             return
         }
         val zone = ZoneId.systemDefault()
-        val today = LocalDate.now(zone)
-        val sorted = records.sortedWith(compareBy<Reminder>({ !it.fired }, { it.eventAt }))
-        val current = sorted.filter { it.timer || it.fired || !Instant.ofEpochMilli(it.eventAt).atZone(zone).toLocalDate().isAfter(today) }
-        val later = sorted.filterNot { it in current }
-        if (current.isNotEmpty()) section("Ближайшие", current)
-        if (later.isNotEmpty()) section("Позже", later)
+        records.sortedBy { it.eventAt }.groupBy {
+            Formats.section(Instant.ofEpochMilli(it.eventAt).atZone(zone).toLocalDate(), displayedDay)
+        }.forEach { (name, entries) -> section(name, entries.sortedByDescending { it.fired }) }
     }
 
     private fun missingDelivery(): List<String> {
@@ -184,7 +184,7 @@ class MainActivity : Activity() {
     }
 
     private fun section(name: String, records: List<Reminder>) {
-        list.fill(sectionHeader(name).apply { setPadding(dp(16), paddingTop, dp(16), paddingBottom) })
+        list.fill(sectionHeader(name).apply { setPadding(dp(8), paddingTop, dp(8), paddingBottom) })
         records.forEach { reminder ->
             val chosen = reminder.id in selected
             val edge = when {
@@ -195,7 +195,7 @@ class MainActivity : Activity() {
             val card = row().apply {
                 minimumHeight = dp(72)
                 setPadding(dp(4), dp(8), dp(4), dp(8))
-                background = ripple(surface(if (chosen) PALE else SURFACE, 0, edge), null)
+                background = ripple(surface(if (chosen) PALE else SURFACE, 8, edge), null)
                 setOnClickListener { startActivity(AlertActivity.intent(this@MainActivity, reminder.id, fromList = true)) }
             }
             card.addView(CheckBox(this).apply {
@@ -224,7 +224,7 @@ class MainActivity : Activity() {
                 }
             }
             card.weight(summary)
-            list.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+            list.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(4) })
         }
     }
 
