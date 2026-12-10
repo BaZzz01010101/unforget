@@ -1,6 +1,7 @@
 package io.github.bazzz01010101.unforget
 
 import java.time.DateTimeException
+import java.time.Duration
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
@@ -14,11 +15,14 @@ internal object VoiceParser {
         "девять" to 9, "десять" to 10, "одиннадцать" to 11, "двенадцать" to 12,
         "тринадцать" to 13, "четырнадцать" to 14, "пятнадцать" to 15, "шестнадцать" to 16,
         "семнадцать" to 17, "восемнадцать" to 18, "девятнадцать" to 19, "двадцать" to 20,
-        "тридцать" to 30, "сорок" to 40, "пятьдесят" to 50, "шестьдесят" to 60
+        "тридцать" to 30, "сорок" to 40, "пятьдесят" to 50, "шестьдесят" to 60,
+        "семьдесят" to 70, "восемьдесят" to 80, "девяносто" to 90, "сто" to 100
     )
     private val wordNumber = numbers.keys.sortedByDescending(String::length).joinToString("|")
-    private val number = """(?:\d{1,5}|(?:двадцать|тридцать|сорок|пятьдесят)\s+(?:$wordNumber)|$wordNumber)"""
-    private val unit = """минут(?:а|у|ы)?|час(?:а|ов)?|день|дня|дней|сутки|суток"""
+    private val tens = numbers.filterValues { it in 20..90 }.keys.joinToString("|")
+    private val ones = numbers.filterValues { it in 1..9 }.keys.joinToString("|")
+    private val number = """(?:\d{1,5}|(?:$tens)\s+(?:$ones)|$wordNumber)"""
+    private val unit = """минут(?:а|у|ы)?|час(?:а|ов)?|день|дня|дней|сутки|суток|недел(?:ю|и|ь)|месяц(?:а|ев)?|год(?:а)?|лет"""
     private val portion = """(?:(?:$number)\s+)?(?:$unit)(?![\p{L}\d])"""
     private val units = Regex("""(?:($number)\s+)?($unit)(?![\p{L}\d])""")
     private val advance = Regex("""(?<![\p{L}])(?:заранее\s+|(?:напомни(?:ть)?|предупреди(?:ть)?)\s+)за\s+($portion(?:\s+(?:и\s+)?$portion)*)""")
@@ -51,21 +55,30 @@ internal object VoiceParser {
         fun match(pattern: Regex) = pattern.find(title.map { it.lowercaseChar() }.joinToString("").replace('ё', 'е'))
 
         val advanceMatch = match(advance)
-        val advanceMinutes = advanceMatch?.let { duration(it.groupValues[1]) } ?: 0L
+        val warning = advanceMatch?.let { interval(it.groupValues[1]) }
         if (advanceMatch != null) remove(advanceMatch)
 
-        val relativeMatch = match(relative)
-        val relativeMinutes = relativeMatch?.let { duration(it.groupValues[1]) }
-        if (relativeMatch != null && relativeMinutes != null && relativeMinutes > 0) {
-            remove(relativeMatch)
-            val dateTime = now.plusMinutes(relativeMinutes).withNano(0)
-            return Draft(clean(title), dateTime.toLocalDate(), dateTime.toLocalTime(), advanceMinutes)
+        fun result(date: LocalDate?, time: LocalTime?): Draft {
+            val event = (date ?: now.toLocalDate()).atTime(time ?: now.toLocalTime()).atZone(now.zone)
+            val advanceMinutes = warning?.let { Duration.between(it.shift(event, -1), event).toMinutes() } ?: 0L
+            return Draft(clean(title), date, time, advanceMinutes)
+        }
+
+        val relativeTime = match(relative)?.let { phrase ->
+            val offset = interval(phrase.groupValues[1])
+            val target = offset.shift(now, 1)
+            if (!target.isAfter(now)) return@let null
+            remove(phrase)
+            if (offset.months == 0L && offset.weeks == 0L) {
+                return result(target.toLocalDate(), target.toLocalTime().withNano(0))
+            }
+            target
         }
 
         val today = now.toLocalDate()
-        var date: LocalDate? = null
+        var date: LocalDate? = relativeTime?.toLocalDate()
         var saidToday = false
-        val dateMatch = match(calendarDate) ?: match(dottedDate)
+        val dateMatch = if (date == null) match(calendarDate) ?: match(dottedDate) else null
         if (dateMatch != null) {
             val day = dayOfMonth(dateMatch.groupValues[1])
             val monthValue = dateMatch.groupValues[2]
@@ -74,7 +87,7 @@ internal object VoiceParser {
             date = calendar(day, month, year, today)
             if (date != null) remove(dateMatch)
         }
-        if (dateMatch == null) {
+        if (date == null && dateMatch == null) {
             match(dateWords)?.let {
                 val days = when (it.groupValues[1]) {
                     "послезавтра" -> 2L
@@ -115,9 +128,9 @@ internal object VoiceParser {
                 }
             }
         } else if (date != null) {
-            time = defaultTime
+            time = relativeTime?.toLocalTime()?.withNano(0) ?: defaultTime
         }
-        return Draft(clean(title), date, time, advanceMinutes)
+        return result(date, time)
     }
 
     private fun clean(title: String) = title.replace(leadingCommand, "")
@@ -134,17 +147,31 @@ internal object VoiceParser {
         else -> ordinal.indexOf(value) + 1
     }
 
-    private fun duration(value: String): Long = when (value.trim()) {
-        "полчаса" -> 30
-        "полтора часа" -> 90
-        else -> units.findAll(value).sumOf { match ->
-            val count = match.groupValues[1].takeIf(String::isNotBlank)?.let(::numeric) ?: 1
-            val unitName = match.groupValues[2]
-            count.toLong() * when {
-                unitName.startsWith("мин") -> 1
-                unitName.startsWith("час") -> 60
-                else -> 1440
+    private data class Interval(val months: Long = 0, val weeks: Long = 0, val minutes: Long = 0) {
+        fun shift(base: ZonedDateTime, direction: Int): ZonedDateTime = base
+            .plusMonths(direction * months).plusWeeks(direction * weeks).plusMinutes(direction * minutes)
+    }
+
+    private fun interval(value: String): Interval = when (value.trim()) {
+        "полчаса" -> Interval(minutes = 30)
+        "полтора часа" -> Interval(minutes = 90)
+        else -> {
+            var months = 0L
+            var weeks = 0L
+            var minutes = 0L
+            for (part in units.findAll(value)) {
+                val count = part.groupValues[1].takeIf(String::isNotEmpty)?.let(::numeric)?.toLong() ?: 1L
+                val unit = part.groupValues[2]
+                when {
+                    unit.startsWith("год") || unit == "лет" -> months += count * 12
+                    unit.startsWith("месяц") -> months += count
+                    unit.startsWith("недел") -> weeks += count
+                    unit.startsWith("мин") -> minutes += count
+                    unit.startsWith("час") -> minutes += count * 60
+                    else -> minutes += count * 1440
+                }
             }
+            Interval(months, weeks, minutes)
         }
     }
 

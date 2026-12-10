@@ -57,4 +57,29 @@ class VoiceParserTest {
         assertNull(VoiceParser.parse("завтра позвонить", noon, null).time)
         assertNull(VoiceParser.parse("31 февраля 2027 в 10 позвонить", noon, default).date)
     }
+
+    @Test fun calendarIntervalsSupportSpokenAndNumericCounts() {
+        for ((words, date) in listOf(
+            "неделю" to noon.plusWeeks(1), "две недели" to noon.plusWeeks(2),
+            "5 недель" to noon.plusWeeks(5), "месяц" to noon.plusMonths(1),
+            "два месяца" to noon.plusMonths(2), "11 месяцев" to noon.plusMonths(11),
+            "год" to noon.plusYears(1), "три года" to noon.plusYears(3),
+            "25 лет" to noon.plusYears(25), "двадцать один год" to noon.plusYears(21),
+            "год и два месяца" to noon.plusMonths(14)
+        )) {
+            assertEquals(words, Draft("продлить полис", date.toLocalDate(), noon.toLocalTime()),
+                VoiceParser.parse("через $words продлить полис", noon, LocalTime.of(9, 0)))
+        }
+    }
+
+    @Test fun calendarOffsetsHandleMonthEndsLeapDaysAndClockChanges() {
+        val jan31 = ZonedDateTime.parse("2028-01-31T14:35+01:00[Europe/Madrid]")
+        val feb29 = jan31.plusMonths(1)
+        assertEquals(Draft("оплатить", feb29.toLocalDate(), LocalTime.of(9, 15)),
+            VoiceParser.parse("оплатить через месяц в 9:15", jan31, null))
+        assertEquals(LocalDate.of(2029, 2, 28), VoiceParser.parse("через год оплатить", feb29, null).date)
+        val march = ZonedDateTime.parse("2026-03-26T14:35+01:00[Europe/Madrid]")
+        assertEquals(Draft("встреча", march.toLocalDate().plusWeeks(1), LocalTime.of(14, 35), 7 * 1440L - 60),
+            VoiceParser.parse("через неделю встреча, напомни за неделю", march, null))
+    }
 }
