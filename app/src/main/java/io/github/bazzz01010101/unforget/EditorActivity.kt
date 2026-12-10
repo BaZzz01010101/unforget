@@ -9,6 +9,8 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.speech.RecognizerIntent
+import android.text.Editable
+import android.text.TextWatcher
 import android.text.InputType
 import android.view.View
 import android.view.WindowManager
@@ -32,12 +34,16 @@ open class EditorActivity : Activity() {
     private val reminderId get() = intent.getIntExtra(EXTRA_ID, 0)
     private var draft = Draft()
     private var awaitingSpeech = false
-    private var triedToSave = false
+    private var signalPoint = EditorPoint()
+    private val eventPoint get() = EditorPoint(draft.date, draft.time)
+    private lateinit var confirm: View
+    private val refresh = Runnable { updateFields() }
     private lateinit var titleField: EditText
     private lateinit var dateField: PickerField
     private lateinit var timeField: PickerField
     private lateinit var advanceField: PickerField
-    private lateinit var signalField: PickerField
+    private lateinit var signalDateField: PickerField
+    private lateinit var signalTimeField: PickerField
     private lateinit var summary: TextView
 
     override fun onCreate(state: Bundle?) {
@@ -62,7 +68,16 @@ open class EditorActivity : Activity() {
             val event = Instant.ofEpochMilli(existing.eventAt).atZone(zone)
             Draft(existing.title, proposed ?: event.toLocalDate(), event.toLocalTime(), existing.advanceMinutes)
         } else {
-            Draft(date = if (compact) null else LocalDate.now(zone))
+            Draft()
+        }
+        if (state != null) {
+            signalPoint = EditorPoint(state.getString("signalDate")?.let(LocalDate::parse),
+                state.getString("signalTime")?.let(LocalTime::parse))
+        } else if (existing != null && proposed == null && !existing.fired) {
+            val scheduled = Instant.ofEpochMilli(existing.nextAlertAt).atZone(zone)
+            signalPoint = EditorPoint(scheduled.toLocalDate(), scheduled.toLocalTime())
+        } else {
+            applyAdvance()
         }
         awaitingSpeech = compact && (state?.getBoolean("awaitingSpeech") ?: true)
         if (awaitingSpeech) {
@@ -103,10 +118,10 @@ open class EditorActivity : Activity() {
 
         body.fill(sectionHeader("Событие"))
         dateField = field("Дата") {
-            chooseDate(draft.date ?: LocalDate.now(zone)) { draft = draft.copy(date = it); updateFields() }
+            chooseDate(draft.date ?: LocalDate.now(zone)) { draft = draft.copy(date = it); eventEdited() }
         }
         timeField = field("Время") {
-            chooseTime(draft.time ?: LocalTime.now(zone)) { draft = draft.copy(time = it); updateFields() }
+            chooseTime(draft.time ?: LocalTime.now(zone)) { draft = draft.copy(date = draft.date ?: LocalDate.now(zone), time = it); eventEdited() }
         }
         body.fill(row().apply {
             addView(dateField.view, LinearLayout.LayoutParams(0, -2, 3f))
@@ -116,11 +131,25 @@ open class EditorActivity : Activity() {
 
         body.fill(sectionHeader("Напоминание"))
         advanceField = field("Заранее") { editAdvance() }
-        signalField = field("Сигнал") { editSignal() }
-        signalField.value.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        signalDateField = field("Дата сигнала") {
+            chooseDate(signalPoint.date ?: draft.date ?: LocalDate.now(zone)) {
+                signalPoint = signalPoint.copy(date = it)
+                signalEdited()
+            }
+        }
+        signalTimeField = field("Время сигнала") {
+            chooseTime(signalPoint.time ?: draft.time ?: LocalTime.now(zone)) {
+                signalPoint = EditorPoint(signalPoint.date ?: draft.date ?: LocalDate.now(zone), it)
+                signalEdited()
+            }
+        }
         body.fill(advanceField.view)
         body.gap(8)
-        body.fill(signalField.view)
+        body.fill(row().apply {
+            addView(signalDateField.view, LinearLayout.LayoutParams(0, -2, 3f))
+            gap(12)
+            addView(signalTimeField.view, LinearLayout.LayoutParams(0, -2, 2f))
+        })
         summary = label("", SIZE_SMALL, MUTED).apply {
             setPadding(dp(4), dp(8), dp(4), 0)
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
@@ -131,8 +160,14 @@ open class EditorActivity : Activity() {
             setPadding(dp(16), dp(12), dp(16), dp(16))
             weight(button("Отмена", ButtonStyle.OUTLINED) { finish() })
             gap(12)
-            weight(button("Сохранить", ButtonStyle.FILLED) { save() })
+            confirm = button("Сохранить", ButtonStyle.FILLED) { save() }
+            weight(confirm)
         }
+        titleField.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = updateFields()
+            override fun afterTextChanged(s: Editable?) = Unit
+        })
         updateFields()
 
         val heading = if (reminderId == 0) "Новое напоминание" else "Редактирование"
@@ -159,6 +194,8 @@ open class EditorActivity : Activity() {
 
     override fun onSaveInstanceState(state: Bundle) {
         state.putBoolean("awaitingSpeech", awaitingSpeech)
+        state.putString("signalDate", signalPoint.date?.toString())
+        state.putString("signalTime", signalPoint.time?.toString())
         if (::titleField.isInitialized) {
             state.putString("title", titleField.text.toString())
             state.putString("date", draft.date?.toString())
@@ -194,48 +231,61 @@ open class EditorActivity : Activity() {
                 awaitingSpeech = false
                 if (spoken != null) {
                     draft = VoiceParser.parse(spoken, ZonedDateTime.now(zone), Preferences(this).defaultTime)
+                    applyAdvance()
                 }
                 showForm()
             }
         }
     }
 
-    private fun event(): ZonedDateTime? {
-        val date = draft.date ?: return null
-        val time = draft.time ?: return null
-        val local = date.atTime(time)
-        return local.atZone(zone).takeIf { it.toLocalDateTime() == local }
+    private fun applyAdvance() {
+        val event = eventPoint.at(zone) ?: return
+        val signal = event.minusMinutes(draft.advanceMinutes)
+        signalPoint = EditorPoint(signal.toLocalDate(), signal.toLocalTime())
     }
 
-    private fun signal(event: ZonedDateTime) = event.toInstant().minus(Duration.ofMinutes(draft.advanceMinutes))
+    private fun eventEdited() {
+        if (signalPoint == EditorPoint()) applyAdvance()
+        else signalPoint = signalPoint.fillFrom(eventPoint)
+        updateFields()
+    }
+
+    private fun signalEdited() {
+        val filled = eventPoint.fillFrom(signalPoint)
+        draft = draft.copy(date = filled.date, time = filled.time)
+        updateFields()
+    }
 
     private fun updateFields() {
-        val date = draft.date
-        val time = draft.time
-        // A dash keeps empty values short enough for the narrow time field at large font sizes.
-        dateField.show(date?.let(Formats::date) ?: "—", if (date == null) MUTED else INK,
-            if (date == null) "Дата не задана" else null)
-        timeField.show(time?.format(CLOCK) ?: "—", if (time == null) MUTED else INK,
-            if (time == null) "Время не задано" else null)
-        advanceField.show(if (draft.advanceMinutes == 0L) "В момент события" else "За ${Formats.duration(draft.advanceMinutes)}")
-        val alert = event()?.let(::signal)
-        val missing = date == null || time == null
-        val passed = alert != null && !alert.isAfter(Instant.now())
-        signalField.show(alert?.let { Formats.dateTime(it.toEpochMilli()) } ?: "—",
-            when {
-                passed -> ALERT
-                alert == null -> MUTED
-                else -> INK
-            }, if (alert == null) "Сигнал не задан" else null)
-        val problem = when {
-            missing -> "Выбери дату и время события."
-            alert == null -> "Это местное время недоступно. Выбери другое."
-            passed -> "Сигнал уже прошёл. Измени время сигнала или события."
-            else -> null
-        }
+        val event = eventPoint.at(zone)
+        val signal = signalPoint.at(zone)
+        dateField.show(draft.date?.let(Formats::date) ?: "—")
+        timeField.show(draft.time?.format(CLOCK) ?: "—")
+        signalDateField.show(signalPoint.date?.let(Formats::date) ?: "—")
+        signalTimeField.show(signalPoint.time?.format(CLOCK) ?: "—")
+        val advance = if (event != null && signal != null) Duration.between(signal, event).toMinutes()
+            else draft.advanceMinutes
+        draft = draft.copy(advanceMinutes = advance)
+        advanceField.show(when {
+            signal != null && event != null && signal > event -> "—"
+            advance == 0L -> "В момент события"
+            else -> "За ${Formats.duration(advance)}"
+        })
+        val now = Instant.now()
+        val problem = timingHint(event, signal, now)
         summary.text = problem.orEmpty()
+        summary.setTextColor(if (event == null || signal == null) MUTED else ALERT)
         summary.visibility = if (problem == null) View.GONE else View.VISIBLE
-        summary.setTextColor(if (missing && !triedToSave) MUTED else ALERT)
+        confirm.available(problem == null && titleField.text.isNotBlank())
+        summary.removeCallbacks(refresh)
+        if (problem == null && signal != null) {
+            summary.postDelayed(refresh, Duration.between(now, signal).toMillis().coerceAtLeast(1L))
+        }
+    }
+
+    override fun onDestroy() {
+        if (::summary.isInitialized) summary.removeCallbacks(refresh)
+        super.onDestroy()
     }
 
     private fun chooseDate(initial: LocalDate, change: (LocalDate) -> Unit) {
@@ -257,64 +307,33 @@ open class EditorActivity : Activity() {
                 dialog.dismiss()
                 if (index < amounts.size) {
                     draft = draft.copy(advanceMinutes = amounts[index])
+                    applyAdvance()
                     updateFields()
                 } else {
-                    numberDialog("За сколько минут напомнить?", draft.advanceMinutes.coerceAtMost(525600).toInt(), 0..525600) {
+                    numberDialog("За сколько минут напомнить?", draft.advanceMinutes.coerceIn(0, 525600).toInt(), 0..525600) {
                         draft = draft.copy(advanceMinutes = it.toLong())
+                        applyAdvance()
                         updateFields()
                     }
                 }
             }.show()
     }
 
-    private fun editSignal() {
-        val event = event()
-        if (event == null) {
-            message("Сначала выбери дату и время события")
-            return
-        }
-        val initial = signal(event).atZone(zone)
-        chooseDate(maxOf(LocalDate.now(zone), initial.toLocalDate())) { day ->
-            chooseTime(initial.toLocalTime()) { time ->
-                val candidate = day.atTime(time).atZone(zone)
-                if (candidate.toLocalDateTime() != day.atTime(time) ||
-                    !candidate.toInstant().isAfter(Instant.now()) || candidate.isAfter(event)) {
-                    message("Выбери время в будущем, до события или в момент события")
-                } else {
-                    draft = draft.copy(advanceMinutes = Duration.between(candidate, event).toMinutes())
-                    updateFields()
-                }
-            }
-        }
-    }
-
     private fun save() {
+        updateFields()
+        if (!confirm.isEnabled) return
         val title = titleField.text.toString().trim()
-        if (title.isBlank()) {
-            titleField.error = "Введи название"
-            titleField.requestFocus()
-            return
-        }
-        val event = event()
-        if (event == null) {
-            triedToSave = true
-            updateFields()
-            return
-        }
-        val alert = signal(event)
+        val event = eventPoint.at(zone) ?: return
+        val alert = signalPoint.at(zone)?.toInstant() ?: return
         val current = store.find(reminderId)
         val sameSchedule = current != null && current.eventAt == event.toInstant().toEpochMilli() &&
-            current.advanceMinutes == draft.advanceMinutes
-        if (!sameSchedule && !alert.isAfter(Instant.now())) {
-            triedToSave = true
-            updateFields()
-            return
-        }
+            current.nextAlertAt == alert.toEpochMilli()
         if (current != null) {
             if (sameSchedule) {
                 store.rename(current.id, title)
             } else {
-                alarms.update(current.copy(title = title, advanceMinutes = draft.advanceMinutes).withEvent(event))
+                alarms.update(current.copy(title = title, advanceMinutes = draft.advanceMinutes).withEvent(event)
+                    .copy(nextAlertAt = alert.toEpochMilli()))
             }
         } else if (reminderId == 0) {
             alarms.schedule(store.insert(title, event.toInstant().toEpochMilli(), alert.toEpochMilli(), draft.advanceMinutes))
