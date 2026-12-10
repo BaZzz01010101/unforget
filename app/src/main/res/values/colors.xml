@@ -4,4 +4,5 @@
     <color name="surface">#FFFFFF</color>
     <color name="navy">#243245</color>
     <color name="accent">#17669A</color>
+    <color name="notification_action">@color/accent</color>
 </resources>

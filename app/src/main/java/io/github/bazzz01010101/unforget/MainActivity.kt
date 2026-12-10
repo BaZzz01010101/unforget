@@ -44,7 +44,7 @@ class MainActivity : Activity() {
             countdowns.forEach { (timer, label) -> label.text = description(timer) }
             val now = System.currentTimeMillis()
             signals.forEach { (reminder, view) -> updateSignal(reminder, view, now) }
-            handler.postDelayed(this, if (countdowns.isEmpty()) 5_000 else 1_000)
+            handler.postDelayed(this, 1_000)
         }
     }
     private val changes = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -57,7 +57,7 @@ class MainActivity : Activity() {
         val root = column().apply { setBackgroundColor(BG) }
         actions = toolbar()
         root.fill(actions)
-        list = column().apply { setPadding(dp(16), dp(4), dp(16), dp(96)) }
+        list = column().apply { setPadding(0, dp(4), 0, dp(96)) }
         val content = FrameLayout(this)
         content.addView(scroll(list), FrameLayout.LayoutParams(-1, -1))
         val microphone = ImageButton(this).apply {
@@ -126,7 +126,7 @@ class MainActivity : Activity() {
                 draw()
             })
             actions.addView(iconButton(R.drawable.ic_next_day, "Перенести на день вперёд") { moveSelected(records) }
-                .available(records.any { it.id in selected && !it.timer }))
+                .available(selected.isNotEmpty()))
             actions.addView(iconButton(R.drawable.ic_check, "Завершить") {
                 records.filter { it.id in selected }.forEach(alarms::finish)
                 selected.clear()
@@ -184,7 +184,7 @@ class MainActivity : Activity() {
     }
 
     private fun section(name: String, records: List<Reminder>) {
-        list.fill(sectionHeader(name))
+        list.fill(sectionHeader(name).apply { setPadding(dp(16), paddingTop, dp(16), paddingBottom) })
         records.forEach { reminder ->
             val chosen = reminder.id in selected
             val edge = when {
@@ -195,7 +195,7 @@ class MainActivity : Activity() {
             val card = row().apply {
                 minimumHeight = dp(72)
                 setPadding(dp(4), dp(8), dp(4), dp(8))
-                background = ripple(surface(if (chosen) PALE else SURFACE, 12, edge), null)
+                background = ripple(surface(if (chosen) PALE else SURFACE, 0, edge), null)
                 setOnClickListener { startActivity(AlertActivity.intent(this@MainActivity, reminder.id, fromList = true)) }
             }
             card.addView(CheckBox(this).apply {
@@ -224,11 +224,6 @@ class MainActivity : Activity() {
                 }
             }
             card.weight(summary)
-            if (reminder.timer) {
-                card.addView(iconButton(R.drawable.ic_close, "Отменить таймер", MUTED, onDark = false) {
-                    alarms.finish(reminder)
-                })
-            }
             list.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         }
     }
@@ -236,7 +231,7 @@ class MainActivity : Activity() {
     private fun updateSignal(reminder: Reminder, view: TextView, now: Long) {
         val remaining = reminder.nextAlertAt - now
         val text = when {
-            remaining in 1L until 60_000L -> "Сигнал меньше чем через минуту"
+            remaining in 1L until 60_000L -> "Сигнал через ${Formats.secondsLeft(remaining)} с"
             remaining in 60_000L until 3_600_000L -> {
                 val minutes = ((remaining + 59_999) / 60_000).coerceAtMost(59)
                 "Сигнал через $minutes мин"
@@ -251,14 +246,19 @@ class MainActivity : Activity() {
     private fun description(reminder: Reminder): String {
         if (reminder.fired) return if (reminder.timer) "Таймер сработал" else Formats.dateTime(reminder.eventAt)
         if (!reminder.timer) return Formats.dateTime(reminder.eventAt)
-        val seconds = ceil((reminder.nextAlertAt - System.currentTimeMillis()) / 1000.0).toLong().coerceAtLeast(0)
-        return if (seconds == 0L) "Таймер истёк" else "%02d:%02d:%02d".format(seconds / 3600, seconds / 60 % 60, seconds % 60)
+        val remaining = reminder.nextAlertAt - System.currentTimeMillis()
+        if (remaining in 1L until 60_000L) return "${Formats.secondsLeft(remaining)} с"
+        val seconds = ceil(remaining / 1000.0).toLong().coerceAtLeast(0)
+        return when (seconds) {
+            0L -> "Таймер истёк"
+            else -> "%02d:%02d:%02d".format(seconds / 3600, seconds / 60 % 60, seconds % 60)
+        }
     }
 
     private fun moveSelected(records: List<Reminder>) {
         val zone = ZoneId.systemDefault()
         val now = Instant.now()
-        val changes = records.filter { it.id in selected && !it.timer }.map {
+        val changes = records.filter { it.id in selected }.map {
             val current = Instant.ofEpochMilli(it.eventAt).atZone(zone).toLocalDate()
             it.moveToDay(current.plusDays(1), zone)
         }

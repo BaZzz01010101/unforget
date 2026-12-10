@@ -162,16 +162,13 @@ class AlertActivity : Activity() {
                     draw()
                 }
             }
-            !reminder.timer -> barAction(R.drawable.ic_next_day, "+1 день", "Перенести на день вперёд") { move(false) }
+            else -> barAction(R.drawable.ic_next_day, "+1 день", "Перенести на день вперёд") { move(false) }
         }
-        val cancelTimer = reminder.timer && !reminder.fired
-        barAction(if (cancelTimer) R.drawable.ic_close else R.drawable.ic_check,
-            if (cancelTimer) "Отменить" else "Завершить",
-            if (cancelTimer) "Отменить таймер" else "Завершить") {
+        barAction(R.drawable.ic_check, "Завершить") {
             current()?.let(alarms::finish)
             finish()
         }
-        if (!reminder.timer) barAction(R.drawable.ic_edit, "Изменить") {
+        barAction(R.drawable.ic_edit, "Изменить") {
             openEditor(EditorActivity.intent(this@AlertActivity, id = reminder.id))
         }
     }
@@ -203,10 +200,9 @@ class AlertActivity : Activity() {
     private fun unlockBar() = FrameLayout(this).apply {
         setBackgroundColor(DARK)
         setPadding(dp(16), dp(12), dp(16), dp(16))
-        val hint = label("‹   Смахни для действий   ›", SIZE_BODY, WHITE, medium = true).apply {
-            gravity = Gravity.CENTER
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
+        val hint = ImageView(this@AlertActivity).apply {
+            setImageResource(R.drawable.ic_swipe)
+            scaleType = ImageView.ScaleType.CENTER
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         val track = FrameLayout(this@AlertActivity).apply {
@@ -262,7 +258,7 @@ class AlertActivity : Activity() {
         isClickable = true
         val presets = column().apply {
             setPadding(0, dp(8), 0, dp(8))
-            if (!reminder.timer) fill(snoozeOption("Завтра") { closeSnooze(); move(true) })
+            fill(snoozeOption("Завтра") { closeSnooze(); move(true) })
             for (minutes in listOf(360L, 120L, 60L, 30L, 20L, 5L)) {
                 fill(snoozeOption(Formats.duration(minutes)) { delay(minutes) })
             }

@@ -8,7 +8,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.graphics.drawable.Icon
+import android.widget.RemoteViews
 import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.net.Uri
@@ -89,9 +89,15 @@ internal class ReminderAlarms(private val context: Context) {
             .putExtra(EXTRA_ID, reminder.id)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val page = PendingIntent.getActivity(context, reminder.id, details, FLAGS)
-        // Standard actions follow the system notification style, including dark mode and the lock screen.
-        fun action(icon: Int, title: String, operation: PendingIntent) =
-            Notification.Action.Builder(Icon.createWithResource(context, icon), title, operation).build()
+        val controls = RemoteViews(context.packageName, R.layout.notification_reminder).apply {
+            setTextViewText(R.id.notice_title, reminder.title)
+            setTextViewText(R.id.notice_time, Formats.dateTime(reminder.eventAt))
+            setTextViewText(R.id.notice_first, "+${Formats.duration(preferences.firstSnooze.toLong())}")
+            setTextViewText(R.id.notice_second, "+${Formats.duration(preferences.secondSnooze.toLong())}")
+            setOnClickPendingIntent(R.id.notice_finish, broadcast(reminder, ACTION_FINISH))
+            setOnClickPendingIntent(R.id.notice_first, broadcast(reminder, ACTION_FIRST, preferences.firstSnooze))
+            setOnClickPendingIntent(R.id.notice_second, broadcast(reminder, ACTION_SECOND, preferences.secondSnooze))
+        }
         val notice = Notification.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(ACCENT)
@@ -101,11 +107,9 @@ internal class ReminderAlarms(private val context: Context) {
             .setCategory(Notification.CATEGORY_ALARM)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setShowWhen(false)
-            .addAction(action(R.drawable.ic_snooze, "+${Formats.duration(preferences.firstSnooze.toLong())}",
-                broadcast(reminder, ACTION_FIRST, preferences.firstSnooze)))
-            .addAction(action(R.drawable.ic_snooze, "+${Formats.duration(preferences.secondSnooze.toLong())}",
-                broadcast(reminder, ACTION_SECOND, preferences.secondSnooze)))
-            .addAction(action(R.drawable.ic_check, "Готово", broadcast(reminder, ACTION_FINISH)))
+            .setStyle(Notification.DecoratedCustomViewStyle())
+            .setCustomHeadsUpContentView(controls)
+            .setCustomBigContentView(controls)
         if (Build.VERSION.SDK_INT < 34 || notifications.canUseFullScreenIntent()) {
             notice.setFullScreenIntent(page, true)
         }

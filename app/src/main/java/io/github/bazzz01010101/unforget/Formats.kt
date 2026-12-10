@@ -32,6 +32,8 @@ internal object Formats {
         }
     }
 
+    fun secondsLeft(millis: Long): Long = ((millis + 999) / 1000).coerceIn(1, 59)
+
     fun duration(minutes: Long): String {
         if (minutes == 0L) return "В момент события"
         if (minutes < 60) return "$minutes мин"
