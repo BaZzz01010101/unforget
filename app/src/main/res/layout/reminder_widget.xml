@@ -1,31 +1,39 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
     android:gravity="center"
     android:orientation="horizontal"
-    android:paddingHorizontal="0dp">
+    android:padding="4dp">
+
     <ImageView
         android:id="@+id/widget_voice"
         android:layout_width="0dp"
-        android:layout_height="48dp"
+        android:layout_height="match_parent"
         android:layout_weight="1"
+        android:background="@drawable/widget_button"
         android:contentDescription="@string/widget_voice"
-        android:scaleType="fitCenter"
-        android:src="@drawable/ic_widget_voice" />
+        android:scaleType="center"
+        android:src="@drawable/ic_voice" />
+
     <ImageView
         android:id="@+id/widget_open"
         android:layout_width="0dp"
-        android:layout_height="48dp"
+        android:layout_height="match_parent"
         android:layout_weight="1"
+        android:background="@drawable/widget_button"
         android:contentDescription="@string/widget_open"
-        android:scaleType="fitCenter"
-        android:src="@drawable/ic_launcher" />
+        android:scaleType="center"
+        android:src="@drawable/ic_tasks" />
+
     <ImageView
         android:id="@+id/widget_timer"
         android:layout_width="0dp"
-        android:layout_height="48dp"
+        android:layout_height="match_parent"
         android:layout_weight="1"
+        android:background="@drawable/widget_button"
         android:contentDescription="@string/widget_timer"
-        android:scaleType="fitCenter"
-        android:src="@drawable/ic_widget_timer" />
+        android:scaleType="center"
+        android:src="@drawable/ic_timer" />
 </LinearLayout>

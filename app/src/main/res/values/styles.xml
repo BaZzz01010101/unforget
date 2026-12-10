@@ -1,19 +1,62 @@
 <resources>
-    <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
-        <item name="android:fontFamily">sans</item>
-        <item name="android:windowBackground">#F3F0EB</item>
-        <item name="android:colorAccent">#17669A</item>
-        <item name="android:statusBarColor">#243245</item>
-        <item name="android:navigationBarColor">#243245</item>
+    <!-- DeviceDefault keeps the system pickers and dialogs familiar. The surfaces are pinned to the
+         app palette, because the dynamic system ones are tinted by the wallpaper (often lavender). -->
+    <style name="AppTheme" parent="android:style/Theme.DeviceDefault.Light.NoActionBar">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:windowBackground">@color/paper</item>
+        <item name="android:colorBackground">@color/surface</item>
+        <item name="android:colorBackgroundFloating">@color/surface</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:colorPrimary">@color/accent</item>
+        <item name="android:popupMenuStyle">@style/AppPopupMenu</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
         <item name="android:windowLightStatusBar">false</item>
+        <item name="android:alertDialogTheme">@style/AppDialog</item>
+        <item name="android:datePickerDialogTheme">@style/AppDialog</item>
+        <item name="android:timePickerDialogTheme">@style/AppDialog</item>
     </style>
-    <style name="PopupTheme" parent="android:style/Theme.Material.Light.Dialog.NoActionBar">
-        <item name="android:fontFamily">sans</item>
-        <item name="android:colorAccent">#17669A</item>
-        <item name="android:windowSoftInputMode">adjustResize|stateAlwaysHidden</item>
+
+    <style name="AppPopupMenu" parent="android:style/Widget.DeviceDefault.Light.PopupMenu">
+        <item name="android:popupBackground">@drawable/menu_background</item>
     </style>
-    <style name="VoicePopupTheme" parent="PopupTheme">
+
+    <!-- Same white sheet and corner radius as the app's own popups. -->
+    <style name="AppDialog" parent="android:style/Theme.DeviceDefault.Light.Dialog.Alert">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:colorBackground">@color/surface</item>
+        <item name="android:colorBackgroundFloating">@color/surface</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:colorPrimary">@color/accent</item>
+        <item name="android:dialogCornerRadius">24dp</item>
+        <item name="android:buttonBarButtonStyle">@style/AppDialogButton</item>
+        <item name="android:buttonBarPositiveButtonStyle">@style/AppDialogButton</item>
+        <item name="android:buttonBarNegativeButtonStyle">@style/AppDialogButton</item>
+        <item name="android:buttonBarNeutralButtonStyle">@style/AppDialogButton</item>
+    </style>
+
+    <style name="AppDialogButton" parent="android:style/Widget.DeviceDefault.Button.Borderless.Colored">
+        <item name="android:textAllCaps">false</item>
+    </style>
+
+    <!-- Popups draw their own rounded sheet, so the window itself stays transparent. -->
+    <style name="PopupTheme" parent="android:style/Theme.DeviceDefault.Light.Dialog.NoActionBar">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:colorBackground">@color/surface</item>
+        <item name="android:colorBackgroundFloating">@color/surface</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:colorPrimary">@color/accent</item>
+        <item name="android:popupMenuStyle">@style/AppPopupMenu</item>
         <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowSoftInputMode">adjustResize|stateAlwaysHidden</item>
+        <item name="android:alertDialogTheme">@style/AppDialog</item>
+        <item name="android:datePickerDialogTheme">@style/AppDialog</item>
+        <item name="android:timePickerDialogTheme">@style/AppDialog</item>
+    </style>
+
+    <style name="VoicePopupTheme" parent="PopupTheme">
         <item name="android:backgroundDimEnabled">false</item>
     </style>
 </resources>

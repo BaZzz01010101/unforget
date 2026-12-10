@@ -1,0 +1,7 @@
+<resources>
+    <!-- Keep in step with the palette in Ui.kt. -->
+    <color name="paper">#F3F0EB</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="navy">#243245</color>
+    <color name="accent">#17669A</color>
+</resources>

@@ -10,6 +10,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.text.InputType
+import android.view.View
 import android.view.WindowManager
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -21,7 +22,6 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 open class EditorActivity : Activity() {
     protected open val compact = false
@@ -32,10 +32,12 @@ open class EditorActivity : Activity() {
     private val reminderId get() = intent.getIntExtra(EXTRA_ID, 0)
     private var draft = Draft()
     private var awaitingSpeech = false
+    private var triedToSave = false
     private lateinit var titleField: EditText
-    private lateinit var dateButton: TextView
-    private lateinit var timeButton: TextView
-    private lateinit var advanceButton: TextView
+    private lateinit var dateField: PickerField
+    private lateinit var timeField: PickerField
+    private lateinit var advanceField: PickerField
+    private lateinit var signalField: PickerField
     private lateinit var summary: TextView
 
     override fun onCreate(state: Bundle?) {
@@ -76,72 +78,81 @@ open class EditorActivity : Activity() {
     private fun showForm() {
         val body = column().apply {
             isFocusableInTouchMode = true
-            setPadding(dp(16), dp(13), dp(16), dp(10))
+            setPadding(dp(16), dp(if (compact) 4 else 16), dp(16), dp(8))
         }
         titleField = EditText(this).apply {
-            hint = "Название задачи"
+            hint = "Что напомнить?"
             setText(draft.title)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_MULTI_LINE
             maxLines = 4
+            textSize = SIZE_LARGE
+            setTextColor(INK)
+            setHintTextColor(MUTED)
+            background = null
+            setPadding(dp(16), dp(14), dp(4), dp(14))
         }
-        body.fill(row().apply {
+        val titleBox = row().apply {
+            background = fieldBackground(focused = false)
             weight(titleField)
-            addView(toolbarAction(R.drawable.ic_voice, "Продиктовать только название") {
+            addView(iconButton(R.drawable.ic_voice, "Продиктовать только название", ACCENT, onDark = false) {
                 speak(TITLE_SPEECH)
-            }.apply {
-                setColorFilter(ACCENT)
-                background = ripple(PALE, 5)
             })
-        })
-        dateButton = button("") {
+        }
+        titleField.setOnFocusChangeListener { _, focused -> titleBox.background = fieldBackground(focused) }
+        body.fill(titleBox)
+
+        body.fill(sectionHeader("Событие"))
+        dateField = field("Дата") {
             chooseDate(draft.date ?: LocalDate.now(zone)) { draft = draft.copy(date = it); updateFields() }
         }
-        timeButton = button("") {
+        timeField = field("Время") {
             chooseTime(draft.time ?: LocalTime.now(zone)) { draft = draft.copy(time = it); updateFields() }
         }
-        body.fill(label("Событие", 14f, MUTED, true).apply {
-            setPadding(0, dp(14), 0, dp(5))
-        })
         body.fill(row().apply {
-            weight(dateButton)
-            addView(android.view.View(this@EditorActivity), LinearLayout.LayoutParams(dp(8), 1))
-            weight(timeButton)
+            addView(dateField.view, LinearLayout.LayoutParams(0, -2, 3f))
+            gap(12)
+            addView(timeField.view, LinearLayout.LayoutParams(0, -2, 2f))
         })
-        advanceButton = button("") { editAdvance() }
-        body.fill(label("Напоминание", 14f, MUTED, true).apply {
-            setPadding(0, dp(14), 0, dp(5))
-        })
-        body.fill(advanceButton)
-        summary = label("", 15f, MUTED).apply {
-            setPadding(dp(4), dp(8), dp(4), dp(7))
-            accessibilityLiveRegion = android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE
+
+        body.fill(sectionHeader("Напоминание"))
+        advanceField = field("Заранее") { editAdvance() }
+        signalField = field("Сигнал") { editSignal() }
+        signalField.value.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        body.fill(advanceField.view)
+        body.gap(8)
+        body.fill(signalField.view)
+        summary = label("", SIZE_SMALL, MUTED).apply {
+            setPadding(dp(4), dp(8), dp(4), 0)
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
         body.fill(summary)
-        body.fill(button("Изменить время сигнала") { editSignal() })
+
         val footer = row().apply {
-            setBackgroundColor(if (compact) WHITE else BG)
-            setPadding(dp(16), dp(7), dp(16), dp(10))
-            weight(button("Отмена") { finish() })
-            addView(android.view.View(this@EditorActivity), LinearLayout.LayoutParams(dp(8), 1))
-            weight(button("Сохранить", true) { save() })
+            setPadding(dp(16), dp(12), dp(16), dp(16))
+            weight(button("Отмена", ButtonStyle.OUTLINED) { finish() })
+            gap(12)
+            weight(button("Сохранить", ButtonStyle.FILLED) { save() })
         }
         updateFields()
 
-        val root = column().apply {
-            setBackgroundColor(if (compact) WHITE else BG)
-            fill(toolbar(if (reminderId == 0) "Новое напоминание" else "Редактирование"))
-            if (compact) fill(scroll(body))
-            else addView(scroll(body), LinearLayout.LayoutParams(-1, 0, 1f))
-            fill(footer)
-        }
+        val heading = if (reminderId == 0) "Новое напоминание" else "Редактирование"
         if (compact) {
             window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
             window.setDimAmount(0.45f)
-            setContentView(root)
-            window.setLayout(minOf(windowManager.currentWindowMetrics.bounds.width() - dp(22), dp(550)),
-                WindowManager.LayoutParams.WRAP_CONTENT)
+            popup(column().apply {
+                fill(popupTitle(heading))
+                // The weight lets the form shrink and scroll, so the buttons stay on screen.
+                addView(scroll(body), LinearLayout.LayoutParams(-1, -2, 1f))
+                fill(footer)
+            }, maxWidth = 560)
         } else {
-            page(root)
+            page(column().apply {
+                setBackgroundColor(BG)
+                fill(toolbar(heading))
+                addView(scroll(body), LinearLayout.LayoutParams(-1, 0, 1f))
+                addDivider()
+                fill(footer)
+            })
         }
         body.requestFocus()
     }
@@ -162,7 +173,7 @@ open class EditorActivity : Activity() {
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
             .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-            .putExtra(RecognizerIntent.EXTRA_PROMPT, if (request == FULL_SPEECH) "Что и когда напомнить?" else "Название задачи")
+            .putExtra(RecognizerIntent.EXTRA_PROMPT, if (request == FULL_SPEECH) "Что и когда напомнить?" else "Что напомнить?")
         return try {
             startActivityForResult(intent, request)
             true
@@ -199,20 +210,32 @@ open class EditorActivity : Activity() {
     private fun signal(event: ZonedDateTime) = event.toInstant().minus(Duration.ofMinutes(draft.advanceMinutes))
 
     private fun updateFields() {
-        dateButton.text = draft.date?.format(DATE) ?: "Дата не задана"
-        timeButton.text = draft.time?.format(CLOCK) ?: "Время не задано"
-        advanceButton.text = if (draft.advanceMinutes == 0L) "Напомнить в момент события"
-            else "Напомнить за ${Formats.duration(draft.advanceMinutes)}"
-        val event = event()
-        val alert = event?.let(::signal)
-        val missing = draft.date == null || draft.time == null
-        summary.text = when {
+        val date = draft.date
+        val time = draft.time
+        // A dash keeps empty values short enough for the narrow time field at large font sizes.
+        dateField.show(date?.let(Formats::date) ?: "—", if (date == null) MUTED else INK,
+            if (date == null) "Дата не задана" else null)
+        timeField.show(time?.format(CLOCK) ?: "—", if (time == null) MUTED else INK,
+            if (time == null) "Время не задано" else null)
+        advanceField.show(if (draft.advanceMinutes == 0L) "В момент события" else "За ${Formats.duration(draft.advanceMinutes)}")
+        val alert = event()?.let(::signal)
+        val missing = date == null || time == null
+        val passed = alert != null && !alert.isAfter(Instant.now())
+        signalField.show(alert?.let { Formats.dateTime(it.toEpochMilli()) } ?: "—",
+            when {
+                passed -> ALERT
+                alert == null -> MUTED
+                else -> INK
+            }, if (alert == null) "Сигнал не задан" else null)
+        val problem = when {
             missing -> "Выбери дату и время события."
             alert == null -> "Это местное время недоступно. Выбери другое."
-            !alert.isAfter(Instant.now()) -> "Сигнал ${Formats.dateTime(alert.toEpochMilli())} уже прошёл. Измени время сигнала или события."
-            else -> "Сигнал · ${Formats.dateTime(alert.toEpochMilli())}"
+            passed -> "Сигнал уже прошёл. Измени время сигнала или события."
+            else -> null
         }
-        summary.setTextColor(if (!missing && (alert == null || !alert.isAfter(Instant.now()))) 0xff9f321f.toInt() else MUTED)
+        summary.text = problem.orEmpty()
+        summary.visibility = if (problem == null) View.GONE else View.VISIBLE
+        summary.setTextColor(if (missing && !triedToSave) MUTED else ALERT)
     }
 
     private fun chooseDate(initial: LocalDate, change: (LocalDate) -> Unit) {
@@ -227,9 +250,11 @@ open class EditorActivity : Activity() {
 
     private fun editAdvance() {
         val amounts = listOf(0L, 15, 30, 60, 120, 1440)
-        val labels = amounts.map(Formats::duration) + "Свой интервал"
-        AlertDialog.Builder(this).setTitle("Предварительное напоминание")
-            .setItems(labels.toTypedArray()) { _, index ->
+        val labels = listOf("В момент события") + amounts.drop(1).map { "За ${Formats.duration(it)}" } + "Свой интервал…"
+        val current = amounts.indexOf(draft.advanceMinutes).takeIf { it >= 0 } ?: amounts.size
+        AlertDialog.Builder(this).setTitle("Напомнить заранее")
+            .setSingleChoiceItems(labels.toTypedArray(), current) { dialog, index ->
+                dialog.dismiss()
                 if (index < amounts.size) {
                     draft = draft.copy(advanceMinutes = amounts[index])
                     updateFields()
@@ -267,10 +292,12 @@ open class EditorActivity : Activity() {
         val title = titleField.text.toString().trim()
         if (title.isBlank()) {
             titleField.error = "Введи название"
+            titleField.requestFocus()
             return
         }
         val event = event()
         if (event == null) {
+            triedToSave = true
             updateFields()
             return
         }
@@ -279,6 +306,7 @@ open class EditorActivity : Activity() {
         val sameSchedule = current != null && current.eventAt == event.toInstant().toEpochMilli() &&
             current.advanceMinutes == draft.advanceMinutes
         if (!sameSchedule && !alert.isAfter(Instant.now())) {
+            triedToSave = true
             updateFields()
             return
         }
@@ -297,7 +325,6 @@ open class EditorActivity : Activity() {
     companion object {
         private const val FULL_SPEECH = 1
         private const val TITLE_SPEECH = 2
-        private val DATE = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.forLanguageTag("ru"))
         private val CLOCK = DateTimeFormatter.ofPattern("HH:mm")
 
         internal fun intent(context: Context, voice: Boolean = false, id: Int = 0, proposedDate: LocalDate? = null) =

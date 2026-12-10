@@ -4,16 +4,24 @@ import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.NotificationManager
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.text.TextUtils
 import android.view.Gravity
+import android.view.View
 import android.widget.CheckBox
+import android.widget.FrameLayout
+import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.TextView
@@ -47,19 +55,22 @@ class MainActivity : Activity() {
         super.onCreate(state)
         state?.getIntegerArrayList("selected")?.let(selected::addAll)
         val root = column().apply { setBackgroundColor(BG) }
-        actions = toolbar("Unforget")
+        actions = toolbar()
         root.fill(actions)
-        list = column().apply { setPadding(dp(9), dp(4), dp(9), dp(82)) }
-        val content = android.widget.FrameLayout(this)
-        content.addView(scroll(list), android.widget.FrameLayout.LayoutParams(-1, -1))
-        val microphone = toolbarAction(R.drawable.ic_voice, "Диктовать напоминание") {
-            startActivity(EditorActivity.intent(this, voice = true))
-        }.apply {
-            background = ripple(ACCENT, 18)
-            elevation = dp(3).toFloat()
+        list = column().apply { setPadding(dp(16), dp(4), dp(16), dp(96)) }
+        val content = FrameLayout(this)
+        content.addView(scroll(list), FrameLayout.LayoutParams(-1, -1))
+        val microphone = ImageButton(this).apply {
+            setImageResource(R.drawable.ic_voice)
+            imageTintList = ColorStateList.valueOf(WHITE)
+            scaleType = ImageView.ScaleType.CENTER
+            contentDescription = "Продиктовать напоминание"
+            tooltipText = contentDescription
+            background = ripple(surface(ACCENT, 16), null, onDark = true)
+            elevation = dp(6).toFloat()
+            setOnClickListener { startActivity(EditorActivity.intent(this@MainActivity, voice = true)) }
         }
-        content.addView(microphone, android.widget.FrameLayout.LayoutParams(dp(54), dp(54),
-            Gravity.BOTTOM or Gravity.END).apply {
+        content.addView(microphone, FrameLayout.LayoutParams(dp(56), dp(56), Gravity.BOTTOM or Gravity.END).apply {
             rightMargin = dp(16)
             bottomMargin = dp(16)
         })
@@ -95,17 +106,13 @@ class MainActivity : Activity() {
         val records = store.all()
         selected.retainAll(records.map { it.id }.toSet())
         actions.removeAllViews()
-        val heading = if (selected.isEmpty()) "Unforget" else "Выбрано: ${selected.size}"
-        actions.addView(label(heading, if (selected.isEmpty()) 22f else 15f, WHITE, true).apply {
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
-        }, LinearLayout.LayoutParams(0, -2, 1f))
         if (selected.isEmpty()) {
-            actions.addView(toolbarAction(R.drawable.ic_add, "Новая задача") { startActivity(EditorActivity.intent(this)) })
-            actions.addView(toolbarAction(R.drawable.ic_notification, "Быстрый таймер") {
+            actions.toolbarTitle("Unforget")
+            actions.addView(iconButton(R.drawable.ic_add, "Новое напоминание") { startActivity(EditorActivity.intent(this)) })
+            actions.addView(iconButton(R.drawable.ic_timer, "Быстрый таймер") {
                 startActivity(Intent(this, QuickTimersActivity::class.java))
             })
-            val menu = toolbarAction(R.drawable.ic_menu, "Меню") {}
+            val menu = iconButton(R.drawable.ic_menu, "Меню") {}
             menu.setOnClickListener {
                 PopupMenu(this, menu).apply {
                     menuItems(this)
@@ -114,28 +121,29 @@ class MainActivity : Activity() {
             }
             actions.addView(menu)
         } else {
-            actions.addView(button("+1 день") { moveSelected(records) }.apply {
-                isEnabled = records.any { it.id in selected && !it.timer }
+            actions.toolbarTitle("Выбрано: ${selected.size}", iconButton(R.drawable.ic_close, "Снять выделение") {
+                selected.clear()
+                draw()
             })
-            actions.addView(button("⚑ Завершить") {
+            actions.addView(iconButton(R.drawable.ic_next_day, "Перенести на день вперёд") { moveSelected(records) }
+                .available(records.any { it.id in selected && !it.timer }))
+            actions.addView(iconButton(R.drawable.ic_check, "Завершить") {
                 records.filter { it.id in selected }.forEach(alarms::finish)
                 selected.clear()
                 draw()
             })
-            actions.addView(toolbarAction(R.drawable.ic_close, "Снять выделение") { selected.clear(); draw() })
         }
         list.removeAllViews()
         countdowns.clear()
         signals.clear()
-        val notifications = getSystemService(NotificationManager::class.java)
-        val fullScreenAccess = Build.VERSION.SDK_INT < 34 || notifications.canUseFullScreenIntent()
-        if (!alarms.hasExactAccess() || !notifications.areNotificationsEnabled() || !fullScreenAccess) {
-            list.fill(button("Настроить доставку напоминаний") { permissions() })
+        val missing = missingDelivery()
+        if (missing.isNotEmpty()) {
+            list.addView(notice("Напоминания могут не прийти", "Нет доступа: ${missing.joinToString()}", "Настроить") {
+                permissions()
+            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
         }
         if (records.isEmpty()) {
-            list.fill(label("Пока нет напоминаний", 19f, MUTED).apply {
-                setPadding(dp(5), dp(20), 0, 0)
-            })
+            list.fill(emptyState())
             return
         }
         val zone = ZoneId.systemDefault()
@@ -147,53 +155,96 @@ class MainActivity : Activity() {
         if (later.isNotEmpty()) section("Позже", later)
     }
 
+    private fun missingDelivery(): List<String> {
+        val notifications = getSystemService(NotificationManager::class.java)
+        return buildList {
+            if (!notifications.areNotificationsEnabled()) add("уведомления")
+            if (!alarms.hasExactAccess()) add("точные сигналы")
+            if (Build.VERSION.SDK_INT >= 34 && !notifications.canUseFullScreenIntent()) add("полноэкранные сигналы")
+        }
+    }
+
+    private fun emptyState() = column().apply {
+        gravity = Gravity.CENTER_HORIZONTAL
+        setPadding(dp(24), dp(72), dp(24), dp(24))
+        addView(ImageView(this@MainActivity).apply {
+            setImageResource(R.drawable.ic_notification)
+            imageTintList = ColorStateList.valueOf(FIELD_EDGE)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }, LinearLayout.LayoutParams(dp(56), dp(56)))
+        fill(label("Пока нет напоминаний", SIZE_LARGE, INK, medium = true).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(16), 0, 0)
+        })
+        fill(label("Нажми +, чтобы добавить напоминание, или продиктуй его кнопкой с микрофоном.", SIZE_BODY, MUTED).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(8), 0, 0)
+        })
+    }
+
     private fun section(name: String, records: List<Reminder>) {
-        list.fill(label(name, 13f, MUTED, true).apply { setPadding(dp(5), dp(10), 0, dp(5)) })
+        list.fill(sectionHeader(name))
         records.forEach { reminder ->
-            val card = row().apply {
-                setPadding(dp(4), dp(6), dp(8), dp(6))
-                background = surface(if (reminder.id in selected) PALE else WHITE)
+            val chosen = reminder.id in selected
+            val edge = when {
+                chosen -> ACCENT
+                reminder.fired -> ALERT
+                else -> OUTLINE
             }
-            val checkbox = CheckBox(this).apply {
-                isChecked = reminder.id in selected
+            val card = row().apply {
+                minimumHeight = dp(72)
+                setPadding(dp(4), dp(8), dp(4), dp(8))
+                background = ripple(surface(if (chosen) PALE else SURFACE, 12, edge), null)
+                setOnClickListener { startActivity(AlertActivity.intent(this@MainActivity, reminder.id, fromList = true)) }
+            }
+            card.addView(CheckBox(this).apply {
+                isChecked = chosen
                 contentDescription = "Выбрать: ${reminder.title}"
                 setOnCheckedChangeListener { _, checked ->
                     if (checked) selected.add(reminder.id) else selected.remove(reminder.id)
                     draw()
                 }
-            }
-            card.addView(checkbox, LinearLayout.LayoutParams(dp(44), dp(48)))
+            }, LinearLayout.LayoutParams(dp(48), dp(48)))
             val summary = column().apply {
-                fill(label(reminder.title, 18f, INK))
-                val timing = label(description(reminder), 14f, MUTED)
+                setPadding(dp(4), 0, dp(8), 0)
+                fill(label(reminder.title, SIZE_LARGE, INK).apply {
+                    maxLines = 2
+                    ellipsize = TextUtils.TruncateAt.END
+                })
+                val timing = label(description(reminder), SIZE_BODY, if (reminder.fired) ALERT else MUTED,
+                    medium = reminder.fired).apply { setPadding(0, dp(2), 0, 0) }
                 fill(timing)
                 if (reminder.timer && !reminder.fired) countdowns[reminder] = timing
                 if (!reminder.timer) {
-                    val signal = label("", 13f, ACCENT)
+                    val signal = label("", SIZE_SMALL, MUTED).apply { setPadding(0, dp(2), 0, 0) }
                     signals[reminder] = signal
                     updateSignal(reminder, signal, System.currentTimeMillis())
                     fill(signal)
                 }
-                setOnClickListener { startActivity(AlertActivity.intent(this@MainActivity, reminder.id, fromList = true)) }
             }
             card.weight(summary)
-            if (reminder.timer) card.addView(button("Отмена") { alarms.finish(reminder) })
-            list.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(3) })
+            if (reminder.timer) {
+                card.addView(iconButton(R.drawable.ic_close, "Отменить таймер", MUTED, onDark = false) {
+                    alarms.finish(reminder)
+                })
+            }
+            list.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         }
     }
 
     private fun updateSignal(reminder: Reminder, view: TextView, now: Long) {
         val remaining = reminder.nextAlertAt - now
         val text = when {
-            remaining in 1L until 60_000L -> "Следующий сигнал меньше чем через минуту"
+            remaining in 1L until 60_000L -> "Сигнал меньше чем через минуту"
             remaining in 60_000L until 3_600_000L -> {
                 val minutes = ((remaining + 59_999) / 60_000).coerceAtMost(59)
-                "Следующий сигнал через $minutes мин"
+                "Сигнал через $minutes мин"
             }
-            reminder.nextAlertAt != reminder.eventAt -> "Следующий сигнал · ${Formats.dateTime(reminder.nextAlertAt)}"
+            reminder.nextAlertAt != reminder.eventAt -> "Сигнал · ${Formats.dateTime(reminder.nextAlertAt)}"
             else -> null
         }
-        view.visibility = if (text == null) android.view.View.GONE else android.view.View.VISIBLE
+        view.visibility = if (text == null) View.GONE else View.VISIBLE
         if (text != null && view.text != text) view.text = text
     }
 
@@ -221,7 +272,9 @@ class MainActivity : Activity() {
             if (it.nextAlertAt <= now.toEpochMilli()) missed++
             else if (alarms.update(it)) selected.remove(it.id)
         }
-        if (missed > 0) message("У ${missed} задач сигнал уже прошёл. Измени время по одной.")
+        if (missed > 0) {
+            message("Сигнал уже прошёл у ${Formats.count(missed, "напоминания", "напоминаний", "напоминаний")}. Измени их по одному.")
+        }
         draw()
     }
 
@@ -235,25 +288,37 @@ class MainActivity : Activity() {
 
     private fun permissions() {
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
-            android.content.pm.PackageManager.PERMISSION_GRANTED && !getPreferences(MODE_PRIVATE).getBoolean("asked", false)) {
+            PackageManager.PERMISSION_GRANTED && !getPreferences(MODE_PRIVATE).getBoolean("asked", false)) {
             getPreferences(MODE_PRIVATE).edit().putBoolean("asked", true).apply()
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
             return
         }
         val packageUri = Uri.parse("package:$packageName")
         val notifications = getSystemService(NotificationManager::class.java)
-        val options = mutableListOf("Уведомления" to Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+        val options = mutableListOf(Triple("Уведомления", notifications.areNotificationsEnabled(),
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)))
         if (Build.VERSION.SDK_INT >= 31) {
-            options += "Точные напоминания" to Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, packageUri)
+            options += Triple("Точные сигналы", alarms.hasExactAccess(),
+                Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, packageUri))
         }
-        if (Build.VERSION.SDK_INT >= 34 && !notifications.canUseFullScreenIntent()) {
-            options += "Полноэкранные напоминания" to Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, packageUri)
+        if (Build.VERSION.SDK_INT >= 34) {
+            options += Triple("Полноэкранные сигналы", notifications.canUseFullScreenIntent(),
+                Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, packageUri))
         }
-        AlertDialog.Builder(this).setTitle("Доставка напоминаний")
-            .setItems(options.map { it.first }.toTypedArray()) { _, index ->
-                try { startActivity(options[index].second) } catch (_: android.content.ActivityNotFoundException) {
+        val content = column().apply { setPadding(0, dp(8), 0, 0) }
+        val dialog = AlertDialog.Builder(this).setTitle("Доставка напоминаний").setView(content)
+            .setNegativeButton("Закрыть", null).create()
+        for ((name, granted, settings) in options) {
+            val line = line(name, if (granted) "Включено" else "Выключено") {
+                dialog.dismiss()
+                try { startActivity(settings) } catch (_: ActivityNotFoundException) {
                     message("Настройка недоступна на этом устройстве")
                 }
-            }.setNegativeButton("Закрыть", null).show()
+            }
+            line.view.setPadding(dp(24), dp(10), dp(24), dp(10))
+            line.valueColor(if (granted) MUTED else ALERT)
+            content.fill(line.view)
+        }
+        dialog.show()
     }
 }

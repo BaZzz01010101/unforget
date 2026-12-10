@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">Unforget</string>
     <string name="widget_voice">Продиктовать напоминание</string>
-    <string name="widget_open">Открыть Unforget</string>
+    <string name="widget_open">Открыть список напоминаний</string>
     <string name="widget_timer">Быстрый таймер</string>
-    <string name="notification_finish">Завершить</string>
+    <string name="widget_description">Диктовка, список напоминаний и быстрый таймер</string>
 </resources>
