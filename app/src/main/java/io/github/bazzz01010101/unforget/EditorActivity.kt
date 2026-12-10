@@ -338,6 +338,7 @@ open class EditorActivity : Activity() {
         } else if (reminderId == 0) {
             alarms.schedule(store.insert(title, event.toInstant().toEpochMilli(), alert.toEpochMilli(), draft.advanceMinutes))
         }
+        setResult(RESULT_OK)
         finish()
     }
 

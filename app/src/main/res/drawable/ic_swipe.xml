@@ -1,6 +1,41 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="106dp" android:height="24dp"
-    android:viewportWidth="106" android:viewportHeight="24">
-    <path android:pathData="M22,6l-6,6 6,6 M30,6l-6,6 6,6 M76,6l6,6 -6,6 M84,6l6,6 -6,6"
-        android:strokeColor="#B6D7E8" android:strokeLineCap="round" android:strokeLineJoin="round" android:strokeWidth="2" android:fillColor="@android:color/transparent"/>
-    <path android:fillColor="#EDF8FF" android:pathData="M46,9h14a3,3 0,0 1,0 6H46a3,3 0,0 1,0 -6z"/>
-</vector>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector android:width="106dp" android:height="24dp"
+            android:viewportWidth="106" android:viewportHeight="24">
+            <group android:name="left">
+                <path android:pathData="M22,6l-6,6 6,6 M30,6l-6,6 6,6" android:strokeColor="#B6D7E8"
+                    android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round" />
+            </group>
+            <group android:name="right">
+                <path android:pathData="M76,6l6,6 -6,6 M84,6l6,6 -6,6" android:strokeColor="#B6D7E8"
+                    android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round" />
+            </group>
+            <group android:name="handle" android:pivotX="53">
+                <path android:pathData="M46,12h14" android:strokeColor="#EDF8FF"
+                    android:strokeWidth="6" android:strokeLineCap="round" android:strokeLineJoin="round" />
+            </group>
+        </vector>
+    </aapt:attr>
+    <target android:name="left">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="translateX" android:valueFrom="0" android:valueTo="-9"
+                android:valueType="floatType" android:duration="1050" android:repeatMode="reverse"
+                android:repeatCount="-1" android:interpolator="@android:interpolator/fast_out_slow_in" />
+        </aapt:attr>
+    </target>
+    <target android:name="right">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="translateX" android:valueFrom="0" android:valueTo="9"
+                android:valueType="floatType" android:duration="1050" android:repeatMode="reverse"
+                android:repeatCount="-1" android:interpolator="@android:interpolator/fast_out_slow_in" />
+        </aapt:attr>
+    </target>
+    <target android:name="handle">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="scaleX" android:valueFrom="1" android:valueTo="1.85"
+                android:valueType="floatType" android:duration="1050" android:repeatMode="reverse"
+                android:repeatCount="-1" android:interpolator="@android:interpolator/fast_out_slow_in" />
+        </aapt:attr>
+    </target>
+</animated-vector>

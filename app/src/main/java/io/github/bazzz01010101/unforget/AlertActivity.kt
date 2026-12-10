@@ -1,6 +1,6 @@
 package io.github.bazzz01010101.unforget
 
-import android.animation.ObjectAnimator
+import android.graphics.drawable.AnimatedVectorDrawable
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.Activity
@@ -213,19 +213,16 @@ class AlertActivity : Activity() {
             scaleType = ImageView.ScaleType.CENTER
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
-        val pulse = ObjectAnimator.ofFloat(hint, View.ALPHA, 1f, 0.58f, 1f).apply {
-            duration = 1800
-            repeatCount = ValueAnimator.INFINITE
-        }
+        val motion = hint.drawable as AnimatedVectorDrawable
         hint.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(view: View) {
-                if (ValueAnimator.areAnimatorsEnabled()) pulse.start()
+                if (ValueAnimator.areAnimatorsEnabled()) motion.start()
             }
-            override fun onViewDetachedFromWindow(view: View) = pulse.cancel()
+            override fun onViewDetachedFromWindow(view: View) = motion.stop()
         })
         fun returnToCenter() {
             hint.animate().translationX(0f).withEndAction {
-                if (hint.isAttachedToWindow && ValueAnimator.areAnimatorsEnabled()) pulse.start()
+                if (hint.isAttachedToWindow && ValueAnimator.areAnimatorsEnabled()) motion.start()
             }.start()
         }
         val track = FrameLayout(this@AlertActivity).apply {
@@ -238,8 +235,7 @@ class AlertActivity : Activity() {
             setOnTouchListener { view, event ->
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
-                        pulse.cancel()
-                        hint.alpha = 1f
+                        motion.stop()
                         hint.animate().cancel()
                         startX = event.x
                         startY = event.y
@@ -368,15 +364,26 @@ class AlertActivity : Activity() {
     private fun openEditor(editor: Intent) {
         val keyguard = getSystemService(KeyguardManager::class.java)
         if (!keyguard.isKeyguardLocked) {
-            startActivity(editor)
+            startActivityForResult(editor, EDIT_REMINDER)
             return
         }
         keyguard.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
-            override fun onDismissSucceeded() { startActivity(editor) }
+            override fun onDismissSucceeded() { startActivityForResult(editor, EDIT_REMINDER) }
         })
     }
 
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == EDIT_REMINDER && resultCode == RESULT_OK) {
+            startActivity(Intent(this, MainActivity::class.java).addFlags(
+                Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            ))
+            finish()
+        }
+    }
+
     companion object {
+        private const val EDIT_REMINDER = 1
         private const val SCRIM = 0x66000000
 
         internal fun intent(context: Context, id: Int, fromList: Boolean = false) =
