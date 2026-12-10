@@ -26,8 +26,10 @@ internal object VoiceParser {
     private val portion = """(?:(?:$number)\s+)?(?:$unit)(?![\p{L}\d])"""
     private val units = Regex("""(?:($number)\s+)?($unit)(?![\p{L}\d])""")
     private val advance = Regex("""(?<![\p{L}])(?:заранее\s+|(?:напомни(?:ть)?|предупреди(?:ть)?)\s+)за\s+($portion(?:\s+(?:и\s+)?$portion)*)""")
-    private val relative = Regex("""(?<![\p{L}])через\s+(полчаса|полтора\s+часа|$portion(?:\s+(?:и\s+)?$portion)*)(?![\p{L}])""")
-    private val dateWords = Regex("""(?<![\p{L}])(послезавтра|завтра|сегодня)(?![\p{L}])""")
+    private const val dayPart = "утром|ночью"
+    private const val timeSuffix = "утра|утром|ночи|ночью|дня|вечера"
+    private val relative = Regex("""(?<![\p{L}])через\s+(полчаса|полтора\s+часа|$portion(?:\s+(?:и\s+)?$portion)*)(?:\s+($dayPart))?(?![\p{L}])""")
+    private val dateWords = Regex("""(?<![\p{L}])(послезавтра|завтра|сегодня)(?:\s+($dayPart))?(?![\p{L}])""")
     private val months = listOf("января", "февраля", "марта", "апреля", "мая", "июня", "июля",
         "августа", "сентября", "октября", "ноября", "декабря")
     private val monthNames = months.joinToString("|")
@@ -43,8 +45,9 @@ internal object VoiceParser {
     private val weekdays = listOf("понедельник", "вторник", "среду", "четверг", "пятницу", "субботу", "воскресенье")
     private val weekdayNames = weekdays.joinToString("|")
     private val weekday = Regex("""(?<![\p{L}])в\s+($weekdayNames)(?![\p{L}])""")
-    private val clock = Regex("""(?<![\p{L}\d])(?:в|на)\s+($number)(?::(\d{2})|\s+(?:час(?:а|ов)?)(?![\p{L}]))?(?:\s+(утра|дня|вечера|ночи))?(?![\p{L}\d:])""")
-    private val explicitClock = Regex("""(?<![\p{L}\d])(\d{1,2}):(\d{2})(?![\p{L}\d:])""")
+    private val clock = Regex("""(?<![\p{L}\d])(?:($dayPart)\s+)?(?:в|на)\s+($number)(?::(\d{2})|\s+(?:час(?:а|ов)?)(?![\p{L}]))?(?:\s+($timeSuffix))?(?![\p{L}\d:])""")
+    private val explicitClock = Regex("""(?<![\p{L}\d])(?:($dayPart)\s+)?(\d{1,2}):(\d{2})(?:\s+($timeSuffix))?(?![\p{L}\d:])""")
+    private val separateDayPart = Regex("""(?:^\s*(?:напомни(?:ть)?(?:\s+мне)?\s+)?($dayPart)\b|\b($dayPart)\s*[.!?]?$)""")
     private val leadingCommand = Regex("""^\s*напомни(?:ть)?(?:\s+мне)?(?=[\s,:]|$)""", RegexOption.IGNORE_CASE)
 
     fun parse(input: String, now: ZonedDateTime, defaultTime: LocalTime?): Draft {
@@ -58,16 +61,20 @@ internal object VoiceParser {
         val warning = advanceMatch?.let { interval(it.groupValues[1]) }
         if (advanceMatch != null) remove(advanceMatch)
 
+        var period = ""
         fun result(date: LocalDate?, time: LocalTime?): Draft {
             val event = (date ?: now.toLocalDate()).atTime(time ?: now.toLocalTime()).atZone(now.zone)
             val advanceMinutes = warning?.let { Duration.between(it.shift(event, -1), event).toMinutes() } ?: 0L
-            return Draft(clean(title), date, time, advanceMinutes)
+            val checkMorning = time != null && time > LocalTime.MIDNIGHT && time <= LocalTime.of(8, 0) &&
+                period !in setOf("утра", "утром", "ночи", "ночью")
+            return Draft(clean(title), date, time, advanceMinutes, checkMorning)
         }
 
         val relativeTime = match(relative)?.let { phrase ->
             val offset = interval(phrase.groupValues[1])
             val target = offset.shift(now, 1)
             if (!target.isAfter(now)) return@let null
+            period = phrase.groupValues[2]
             remove(phrase)
             if (offset.months == 0L && offset.weeks == 0L) {
                 return result(target.toLocalDate(), target.toLocalTime().withNano(0))
@@ -94,6 +101,7 @@ internal object VoiceParser {
                     "завтра" -> 1L
                     else -> 0L
                 }
+                period = it.groupValues[2]
                 saidToday = it.groupValues[1] == "сегодня"
                 date = today.plusDays(days)
                 remove(it)
@@ -108,16 +116,20 @@ internal object VoiceParser {
         val clockMatch = match(clock) ?: match(explicitClock)
         var time: LocalTime? = null
         if (clockMatch != null) {
-            val originalHour = numeric(clockMatch.groupValues[1])
-            val minute = clockMatch.groupValues[2].toIntOrNull() ?: 0
-            val period = clockMatch.groupValues.getOrElse(3) { "" }
-            val hour = when (period) {
-                "утра", "ночи" -> if (originalHour == 12) 0 else originalHour
-                "вечера", "дня" -> if (originalHour in 1..11) originalHour + 12 else originalHour
-                else -> originalHour
-            }
-            if (hour in 0..23 && minute in 0..59) {
+            val originalHour = numeric(clockMatch.groupValues[2])
+            val minute = clockMatch.groupValues[3].toIntOrNull() ?: 0
+            period = clockMatch.groupValues[4].ifEmpty { clockMatch.groupValues[1].ifEmpty { period } }
+            if (originalHour in 0..23 && minute in 0..59) {
                 remove(clockMatch)
+                if (period.isEmpty()) match(separateDayPart)?.let {
+                    period = it.groupValues[1].ifEmpty { it.groupValues[2] }
+                    remove(it)
+                }
+                val hour = when (period) {
+                    "утра", "утром", "ночи", "ночью" -> if (originalHour == 12) 0 else originalHour
+                    "вечера", "дня" -> if (originalHour in 1..11) originalHour + 12 else originalHour
+                    else -> originalHour
+                }
                 time = LocalTime.of(hour, minute)
                 if (dateMatch == null && (date == null || saidToday)) {
                     val next = nextTime(hour, minute, period.isNotEmpty(), now)

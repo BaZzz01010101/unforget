@@ -5,4 +5,5 @@
     <string name="widget_timer">Быстрый таймер</string>
     <string name="widget_description">Диктовка, список напоминаний и быстрый таймер</string>
     <string name="notification_finish">Завершить</string>
+    <string name="check_morning">Выбрано %1$s. Возможно, %2$s?</string>
 </resources>

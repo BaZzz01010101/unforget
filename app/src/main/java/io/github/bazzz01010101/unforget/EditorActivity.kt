@@ -44,6 +44,7 @@ open class EditorActivity : Activity() {
     private lateinit var advanceField: PickerField
     private lateinit var signalDateField: PickerField
     private lateinit var signalTimeField: PickerField
+    private lateinit var morningHint: TextView
     private lateinit var summary: TextView
 
     override fun onCreate(state: Bundle?) {
@@ -63,7 +64,7 @@ open class EditorActivity : Activity() {
         val proposed = intent.getStringExtra("date")?.let(LocalDate::parse)
         draft = if (state != null) {
             Draft(state.getString("title").orEmpty(), state.getString("date")?.let(LocalDate::parse),
-                state.getString("time")?.let(LocalTime::parse), state.getLong("advance"))
+                state.getString("time")?.let(LocalTime::parse), state.getLong("advance"), state.getBoolean("checkMorning"))
         } else if (existing != null) {
             val event = Instant.ofEpochMilli(existing.eventAt).atZone(zone)
             Draft(existing.title, proposed ?: event.toLocalDate(), event.toLocalTime(), existing.advanceMinutes)
@@ -121,13 +122,19 @@ open class EditorActivity : Activity() {
             chooseDate(draft.date ?: LocalDate.now(zone)) { draft = draft.copy(date = it); eventEdited() }
         }
         timeField = field("Время") {
-            chooseTime(draft.time ?: LocalTime.now(zone)) { draft = draft.copy(date = draft.date ?: LocalDate.now(zone), time = it); eventEdited() }
+            chooseTime(draft.time ?: LocalTime.now(zone)) { draft = draft.copy(date = draft.date ?: LocalDate.now(zone), time = it, checkMorning = false); eventEdited() }
         }
         body.fill(row().apply {
             addView(dateField.view, LinearLayout.LayoutParams(0, -2, 3f))
             gap(12)
             addView(timeField.view, LinearLayout.LayoutParams(0, -2, 2f))
         })
+
+        morningHint = label("", SIZE_SMALL, MUTED).apply {
+            setPadding(dp(4), dp(6), dp(4), 0)
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        body.fill(morningHint)
 
         body.fill(sectionHeader("Напоминание"))
         advanceField = field("Заранее") { editAdvance() }
@@ -200,6 +207,7 @@ open class EditorActivity : Activity() {
             state.putString("title", titleField.text.toString())
             state.putString("date", draft.date?.toString())
             state.putString("time", draft.time?.toString())
+            state.putBoolean("checkMorning", draft.checkMorning)
             state.putLong("advance", draft.advanceMinutes)
         }
         super.onSaveInstanceState(state)
@@ -259,6 +267,9 @@ open class EditorActivity : Activity() {
     private fun updateFields() {
         val event = eventPoint.at(zone)
         val signal = signalPoint.at(zone)
+        val early = draft.time?.takeIf { compact && draft.checkMorning }
+        morningHint.visibility = if (early == null) View.GONE else View.VISIBLE
+        if (early != null) morningHint.text = getString(R.string.check_morning, early.format(CLOCK), early.plusHours(12).format(CLOCK))
         dateField.show(draft.date?.let(Formats::date) ?: "—")
         timeField.show(draft.time?.format(CLOCK) ?: "—")
         signalDateField.show(signalPoint.date?.let(Formats::date) ?: "—")

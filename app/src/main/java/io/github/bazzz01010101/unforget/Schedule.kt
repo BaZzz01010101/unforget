@@ -41,7 +41,8 @@ internal data class Draft(
     val title: String = "",
     val date: LocalDate? = null,
     val time: LocalTime? = null,
-    val advanceMinutes: Long = 0
+    val advanceMinutes: Long = 0,
+    val checkMorning: Boolean = false
 )
 
 internal object TimerScale {

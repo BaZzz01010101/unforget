@@ -37,7 +37,7 @@ class VoiceParserTest {
 
     @Test fun explicitDayUsesTheSpokenHourWithoutEveningGuess() {
         val draft = VoiceParser.parse("завтра в шесть зайти домой", noon, null)
-        assertEquals(Draft("зайти домой", noon.toLocalDate().plusDays(1), LocalTime.of(6, 0)), draft)
+        assertEquals(Draft("зайти домой", noon.toLocalDate().plusDays(1), LocalTime.of(6, 0), checkMorning = true), draft)
         assertEquals(LocalTime.of(21, 0), VoiceParser.parse("Позвонить в 9 вечера", noon, null).time)
         assertEquals(LocalDate.of(2026, 12, 10), VoiceParser.parse("В четверг в 13 часов встреча", noon, null).date)
     }
@@ -81,5 +81,28 @@ class VoiceParserTest {
         val march = ZonedDateTime.parse("2026-03-26T14:35+01:00[Europe/Madrid]")
         assertEquals(Draft("встреча", march.toLocalDate().plusWeeks(1), LocalTime.of(14, 35), 7 * 1440L - 60),
             VoiceParser.parse("через неделю встреча, напомни за неделю", march, null))
+    }
+
+    @Test fun earlyVoiceTimeNeedsReviewOnlyWhenItsPeriodWasImplicit() {
+        for (clock in listOf("0:01", "семь", "08:00")) {
+            assertTrue(clock, VoiceParser.parse("завтра в $clock позвонить", noon, null).checkMorning)
+        }
+        for (phrase in listOf("завтра в 0:00", "завтра в 8:01", "завтра в 7 вечера",
+            "завтра в семь утра", "завтра в семь часов утра", "завтра в два ночи",
+            "завтра утром в семь", "утром в семь", "завтра 07:10 утра", "завтра в 7 утром")) {
+            val parsed = VoiceParser.parse("$phrase позвонить", noon, null)
+            assertFalse(phrase, parsed.checkMorning)
+            assertEquals(phrase, "позвонить", parsed.title)
+        }
+        for (phrase in listOf("утром позвонить в семь", "позвонить в семь утром", "позвонить завтра в семь утром")) {
+            val parsed = VoiceParser.parse(phrase, noon, null)
+            assertFalse(phrase, parsed.checkMorning)
+            assertEquals(phrase, LocalTime.of(7, 0), parsed.time)
+            assertEquals(phrase, "позвонить", parsed.title)
+        }
+        assertTrue(VoiceParser.parse("завтра в 7 приготовить завтрак на утро", noon, null).checkMorning)
+        assertTrue(VoiceParser.parse("через 15 минут позвонить", noon.withHour(6), null).checkMorning)
+        assertTrue(VoiceParser.parse("завтра позвонить", noon, LocalTime.of(7, 30)).checkMorning)
+        assertFalse(VoiceParser.parse("завтра утром позвонить", noon, LocalTime.of(7, 30)).checkMorning)
     }
 }
