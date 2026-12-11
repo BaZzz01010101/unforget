@@ -10,11 +10,8 @@ import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
-import android.text.Editable
-import android.text.InputFilter
 import android.text.InputType
 import android.text.TextUtils
-import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
@@ -362,7 +359,8 @@ internal fun Context.numberInput(initial: Int, sidePadding: Int = 16) = EditText
     setOnFocusChangeListener { _, focused -> background = fieldBackground(focused) }
 }
 
-internal fun Activity.numberDialog(title: String, initial: Int, range: IntRange, save: (Int) -> Unit) {
+internal fun Activity.numberDialog(title: String, initial: Int, range: IntRange,
+    validate: (Int) -> String? = { null }, save: (Int) -> Unit) {
     val input = numberInput(initial).apply { selectAll() }
     val content = column().apply { setPadding(dp(24), dp(12), dp(24), 0); fill(input) }
     val dialog = AlertDialog.Builder(this).setTitle(title).setView(content)
@@ -373,12 +371,38 @@ internal fun Activity.numberDialog(title: String, initial: Int, range: IntRange,
             if (value == null || value !in range) {
                 input.error = "Допустимый диапазон: ${range.first}–${range.last}"
             } else {
-                save(value)
-                dialog.dismiss()
+                val hint = validate(value)
+                if (hint != null) input.error = hint else {
+                    save(value)
+                    dialog.dismiss()
+                }
             }
         }
     }
     dialog.show()
+}
+
+/** Two fixed columns keep the boundary between the duration fields stationary. */
+internal class DurationReadout(context: Context, size: Float, color: Int) : LinearLayout(context) {
+    private val left = context.label("", size, color, medium = true)
+    private val right = context.label("", size, color, medium = true)
+    init {
+        gravity = Gravity.CENTER_VERTICAL
+        left.gravity = Gravity.END
+        for (part in listOf(left, right)) {
+            part.isSingleLine = true
+            part.fontFeatureSettings = "tnum"
+            part.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            addView(part, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        }
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+    }
+    fun display(minutes: Int) {
+        val (before, after) = Formats.durationParts(minutes)
+        left.text = before
+        right.text = after
+        contentDescription = before + after
+    }
 }
 
 internal fun Activity.showDurationPicker(
@@ -390,53 +414,39 @@ internal fun Activity.showDurationPicker(
     action: (Int) -> Unit
 ) {
     val steps = TimerScale.stops(range, positions)
-    val start = initial.coerceIn(range)
-    fun position(value: Int) = steps.indices.minBy { kotlin.math.abs(steps[it] - value) }
-    fun digits(length: Int, description: String) = EditText(this).apply {
-        inputType = InputType.TYPE_CLASS_NUMBER
-        filters = arrayOf(InputFilter.LengthFilter(length))
-        setSingleLine()
-        minHeight = dp(48)
-        setPadding(0, 0, 0, 0)
-        background = null
-        gravity = Gravity.END or Gravity.CENTER_VERTICAL
-        textSize = SIZE_HEADLINE
-        typeface = MEDIUM
-        fontFeatureSettings = "tnum"
-        setWidth(maxOf(dp(48), kotlin.math.ceil(paint.measureText("8".repeat(length))).toInt() + dp(2)))
-        setTextColor(ACCENT)
-        contentDescription = description
-        setSelectAllOnFocus(true)
+    var selected = initial.coerceIn(range)
+    val readout = DurationReadout(this, SIZE_HEADLINE, ACCENT).apply {
+        minimumHeight = dp(48)
+        display(selected)
     }
-    val hours = digits((range.last / 60).toString().length, "Часы")
-    val minutes = digits(2, "Минуты")
-    fun display(value: Int) {
-        hours.setText(String.format(java.util.Locale.ROOT, "%d", value / 60))
-        minutes.setText(String.format(java.util.Locale.ROOT, "%02d", value % 60))
-    }
-    fun entered(): Int? {
-        val h = hours.text.toString().toIntOrNull() ?: return null
-        val m = minutes.text.toString().toIntOrNull() ?: return null
-        return (h * 60L + m).takeIf { m in 0..59 && it in range.first.toLong()..range.last.toLong() }?.toInt()
-    }
-    display(start)
     val slider = SeekBar(this).apply {
         max = steps.lastIndex
-        progress = position(start)
-        stateDescription = Formats.duration(start.toLong())
         minHeight = dp(48)
         contentDescription = "Длительность"
     }
+    fun select(value: Int) {
+        selected = value
+        readout.display(value)
+        slider.stateDescription = readout.contentDescription
+        slider.progress = steps.indices.minBy { kotlin.math.abs(steps[it] - value) }
+    }
+    select(selected)
+    readout.tooltipText = "Ввести длительность"
+    readout.setOnClickListener {
+        numberDialog("Длительность в минутах", selected, range, validate = {
+            if (it >= 1440 && it % 60 != 0) "От суток укажи целое число часов" else null
+        }, save = ::select)
+    }
+    slider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+        override fun onProgressChanged(view: SeekBar, progress: Int, fromUser: Boolean) {
+            if (fromUser) select(steps[progress])
+        }
+        override fun onStartTrackingTouch(view: SeekBar) = Unit
+        override fun onStopTrackingTouch(view: SeekBar) = Unit
+    })
     val content = column().apply {
         setPadding(dp(16), dp(12), dp(16), 0)
-        isFocusableInTouchMode = true
-        fill(row().apply {
-            gravity = Gravity.CENTER
-            addView(hours)
-            addView(label(" ч", SIZE_LARGE, ACCENT))
-            addView(minutes)
-            addView(label(" мин", SIZE_LARGE, ACCENT))
-        })
+        fill(readout)
         fill(slider)
         fill(row().apply {
             setPadding(dp(16), 0, dp(16), 0)
@@ -446,38 +456,6 @@ internal fun Activity.showDurationPicker(
     }
     val dialog = AlertDialog.Builder(this).setTitle(title).setView(content)
         .setNegativeButton("Отмена", null)
-        .setPositiveButton(positive) { _, _ -> entered()?.let(action) }.create()
-    content.requestFocus()
-    dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
-    dialog.show()
+        .setPositiveButton(positive) { _, _ -> action(selected) }.show()
     sizePopup(dialog)
-    val confirm = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-    var movingSlider = false
-    val watcher = object : TextWatcher {
-        override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) = Unit
-        override fun onTextChanged(text: CharSequence?, start: Int, before: Int, count: Int) = Unit
-        override fun afterTextChanged(text: Editable?) {
-            if (movingSlider) return
-            val value = entered()
-            confirm.isEnabled = value != null
-            if (value != null) {
-                slider.progress = position(value)
-                slider.stateDescription = Formats.duration(value.toLong())
-            }
-        }
-    }
-    hours.addTextChangedListener(watcher)
-    minutes.addTextChangedListener(watcher)
-    slider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-        override fun onProgressChanged(view: SeekBar, progress: Int, fromUser: Boolean) {
-            if (!fromUser) return
-            movingSlider = true
-            display(steps[progress])
-            view.stateDescription = Formats.duration(steps[progress].toLong())
-            movingSlider = false
-            confirm.isEnabled = true
-        }
-        override fun onStartTrackingTouch(view: SeekBar) = Unit
-        override fun onStopTrackingTouch(view: SeekBar) = Unit
-    })
 }

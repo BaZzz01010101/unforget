@@ -16,6 +16,7 @@ import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.PopupWindow
 import android.widget.PopupMenu
 import android.widget.TextView
 import java.time.Instant
@@ -121,8 +122,9 @@ class MainActivity : Activity() {
                 selected.clear()
                 draw()
             })
-            actions.addView(iconButton(R.drawable.ic_next_day, "Перенести на день вперёд") { moveSelected(records) }
-                .available(selected.isNotEmpty()))
+            val move = iconButton(R.drawable.ic_next_day, "Перенести") {}
+            move.setOnClickListener { showMovePanel(move) }
+            actions.addView(move)
             actions.addView(iconButton(R.drawable.ic_check, "Завершить") {
                 records.filter { it.id in selected }.forEach(alarms::finish)
                 selected.clear()
@@ -229,7 +231,8 @@ class MainActivity : Activity() {
 
     private fun description(reminder: Reminder): String {
         if (reminder.fired) return if (reminder.timer) "Таймер сработал" else Formats.dateTime(reminder.eventAt)
-        if (!reminder.timer) return Formats.dateTime(reminder.eventAt)
+        if (!reminder.timer) return listOfNotNull(Formats.dateTime(reminder.eventAt),
+            reminder.recurrence.takeUnless { it == Recurrence.ONCE }?.label).joinToString(" · ")
         val remaining = reminder.nextAlertAt - System.currentTimeMillis()
         if (remaining in 1L until 60_000L) return "${Formats.secondsLeft(remaining)} с"
         val seconds = ceil(remaining / 1000.0).toLong().coerceAtLeast(0)
@@ -239,16 +242,33 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun moveSelected(records: List<Reminder>) {
+    private fun showMovePanel(anchor: View) {
+        val bounds = windowManager.currentWindowMetrics.bounds
+        val popup = PopupWindow(this)
+        popup.contentView = intervalPanel(IntervalMode.MOVE, 1440) { minutes ->
+            popup.dismiss()
+            moveSelected(store.all(), minutes)
+        }
+        popup.width = minOf(dp(320), bounds.width() - dp(16))
+        val point = IntArray(2)
+        anchor.getLocationOnScreen(point)
+        popup.height = minOf(dp(420), (bounds.bottom - point[1] - anchor.height - dp(40)).coerceAtLeast(dp(96)))
+        popup.isFocusable = true
+        popup.isOutsideTouchable = true
+        popup.setBackgroundDrawable(surface(DARK_RAISED, 16))
+        popup.elevation = dp(8).toFloat()
+        popup.showAsDropDown(anchor, 0, 0, Gravity.END)
+    }
+
+    private fun moveSelected(records: List<Reminder>, minutes: Int) {
         val zone = ZoneId.systemDefault()
         val now = Instant.now()
         val changes = records.filter { it.id in selected }.map {
-            val current = Instant.ofEpochMilli(it.eventAt).atZone(zone).toLocalDate()
-            it.moveToDay(current.plusDays(1), zone)
+            it.movedBy(minutes, zone)
         }
         if (changes.size == 1 && changes.single().nextAlertAt <= now.toEpochMilli()) {
             val moved = changes.single()
-            startActivity(EditorActivity.intent(this, id = moved.id, proposedDate = Instant.ofEpochMilli(moved.eventAt).atZone(zone).toLocalDate()))
+            startActivity(EditorActivity.intent(this, id = moved.id, proposedEvent = Instant.ofEpochMilli(moved.eventAt).atZone(zone).toLocalDateTime()))
             return
         }
         var missed = 0

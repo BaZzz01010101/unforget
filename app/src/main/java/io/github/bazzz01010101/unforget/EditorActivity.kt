@@ -41,6 +41,7 @@ open class EditorActivity : Activity() {
     private lateinit var titleField: EditText
     private lateinit var dateField: PickerField
     private lateinit var timeField: PickerField
+    private lateinit var repeatField: PickerField
     private lateinit var advanceField: PickerField
     private lateinit var signalDateField: PickerField
     private lateinit var signalTimeField: PickerField
@@ -61,13 +62,15 @@ open class EditorActivity : Activity() {
             finish()
             return
         }
-        val proposed = intent.getStringExtra("date")?.let(LocalDate::parse)
+        val proposed = intent.getStringExtra("proposedEvent")?.let(java.time.LocalDateTime::parse)
         draft = if (state != null) {
             Draft(state.getString("title").orEmpty(), state.getString("date")?.let(LocalDate::parse),
-                state.getString("time")?.let(LocalTime::parse), state.getLong("advance"), state.getBoolean("checkMorning"))
+                state.getString("time")?.let(LocalTime::parse), state.getLong("advance"), state.getBoolean("checkMorning"),
+                Recurrence.decode(state.getString("recurrence")), state.getString("anchorDate")?.let(LocalDate::parse))
         } else if (existing != null) {
             val event = Instant.ofEpochMilli(existing.eventAt).atZone(zone)
-            Draft(existing.title, proposed ?: event.toLocalDate(), event.toLocalTime(), existing.advanceMinutes)
+            Draft(existing.title, proposed?.toLocalDate() ?: event.toLocalDate(), proposed?.toLocalTime() ?: event.toLocalTime(),
+                existing.advanceMinutes, recurrence = existing.recurrence, anchorDate = existing.seriesAnchor?.toLocalDate())
         } else {
             Draft()
         }
@@ -119,7 +122,10 @@ open class EditorActivity : Activity() {
 
         body.fill(sectionHeader("Событие"))
         dateField = field("Дата") {
-            chooseDate(draft.date ?: LocalDate.now(zone)) { draft = draft.copy(date = it); eventEdited() }
+            chooseDate(draft.date ?: LocalDate.now(zone)) { picked ->
+                draft = draft.copy(date = draft.recurrence.onOrAfter(picked, picked), anchorDate = picked)
+                eventEdited()
+            }
         }
         timeField = field("Время") {
             chooseTime(draft.time ?: LocalTime.now(zone)) { draft = draft.copy(date = draft.date ?: LocalDate.now(zone), time = it, checkMorning = false); eventEdited() }
@@ -135,6 +141,23 @@ open class EditorActivity : Activity() {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
         body.fill(morningHint)
+        repeatField = field("Повторять") {
+            val rules = Recurrence.entries
+            AlertDialog.Builder(this).setTitle("Повторять")
+                .setSingleChoiceItems(rules.map { it.label }.toTypedArray(), draft.recurrence.ordinal) { dialog, index ->
+                    val rule = rules[index]
+                    if (rule != draft.recurrence) {
+                        val base = draft.date ?: LocalDate.now(zone)
+                        draft = draft.copy(recurrence = rule, anchorDate = base,
+                            date = if (rule == Recurrence.ONCE) draft.date else rule.onOrAfter(base, base))
+                        applyAdvance()
+                        updateFields()
+                    }
+                    dialog.dismiss()
+                }.show()
+        }
+        body.gap(8)
+        body.fill(repeatField.view)
 
         body.fill(sectionHeader("Напоминание"))
         advanceField = field("Заранее") { editAdvance() }
@@ -208,6 +231,8 @@ open class EditorActivity : Activity() {
             state.putString("date", draft.date?.toString())
             state.putString("time", draft.time?.toString())
             state.putBoolean("checkMorning", draft.checkMorning)
+            state.putString("recurrence", draft.recurrence.name)
+            state.putString("anchorDate", draft.anchorDate?.toString())
             state.putLong("advance", draft.advanceMinutes)
         }
         super.onSaveInstanceState(state)
@@ -270,6 +295,7 @@ open class EditorActivity : Activity() {
         val early = draft.time?.takeIf { compact && draft.checkMorning }
         morningHint.visibility = if (early == null) View.GONE else View.VISIBLE
         if (early != null) morningHint.text = getString(R.string.check_morning, early.format(CLOCK), early.plusHours(12).format(CLOCK))
+        repeatField.show(draft.recurrence.label)
         dateField.show(draft.date?.let(Formats::date) ?: "—")
         timeField.show(draft.time?.format(CLOCK) ?: "—")
         signalDateField.show(signalPoint.date?.let(Formats::date) ?: "—")
@@ -283,7 +309,11 @@ open class EditorActivity : Activity() {
             else -> "За ${Formats.duration(advance)}"
         })
         val now = Instant.now()
-        val problem = timingHint(event, signal, now)
+        val legacy = if (advance <= MAX_ADVANCE_MINUTES) null else store.find(reminderId)?.takeIf {
+            it.advanceMinutes == advance && it.nextAlertAt == signal?.toInstant()?.toEpochMilli()
+        }
+        val problem = timingHint(event, signal, now) ?: if (advance > MAX_ADVANCE_MINUTES && legacy == null)
+            "Максимум за 7 дней" else null
         summary.text = problem.orEmpty()
         summary.setTextColor(if (event == null || signal == null) MUTED else ALERT)
         summary.visibility = if (problem == null) View.GONE else View.VISIBLE
@@ -321,7 +351,7 @@ open class EditorActivity : Activity() {
                     applyAdvance()
                     updateFields()
                 } else {
-                    showDurationPicker("Напомнить заранее", draft.advanceMinutes.coerceIn(0, 525600).toInt(), "Выбрать", 0..525600, 80) {
+                    showDurationPicker("Напомнить заранее", draft.advanceMinutes.coerceIn(0, MAX_ADVANCE_MINUTES.toLong()).toInt(), "Выбрать", 0..MAX_ADVANCE_MINUTES, 80) {
                         draft = draft.copy(advanceMinutes = it.toLong())
                         applyAdvance()
                         updateFields()
@@ -337,17 +367,25 @@ open class EditorActivity : Activity() {
         val event = eventPoint.at(zone) ?: return
         val alert = signalPoint.at(zone)?.toInstant() ?: return
         val current = store.find(reminderId)
+        val anchor = if (draft.recurrence == Recurrence.ONCE) null else {
+            val previousEvent = current?.let { Instant.ofEpochMilli(it.eventAt).atZone(zone).toLocalTime() }
+            val time = if (current?.recurrence == draft.recurrence && previousEvent == event.toLocalTime())
+                current.seriesAnchor?.toLocalTime() ?: event.toLocalTime() else event.toLocalTime()
+            (draft.anchorDate ?: event.toLocalDate()).atTime(time)
+        }
         val sameSchedule = current != null && current.eventAt == event.toInstant().toEpochMilli() &&
-            current.nextAlertAt == alert.toEpochMilli()
+            current.nextAlertAt == alert.toEpochMilli() && current.recurrence == draft.recurrence && current.seriesAnchor == anchor
         if (current != null) {
             if (sameSchedule) {
                 store.rename(current.id, title)
             } else {
-                alarms.update(current.copy(title = title, advanceMinutes = draft.advanceMinutes).withEvent(event)
-                    .copy(nextAlertAt = alert.toEpochMilli()))
+                val updated = current.copy(title = title, advanceMinutes = draft.advanceMinutes,
+                    recurrence = draft.recurrence, seriesAnchor = anchor).withEvent(event)
+                if (!alarms.update(updated.copy(nextAlertAt = alert.toEpochMilli()))) return
             }
         } else if (reminderId == 0) {
-            alarms.schedule(store.insert(title, event.toInstant().toEpochMilli(), alert.toEpochMilli(), draft.advanceMinutes))
+            alarms.schedule(store.insert(title, event.toInstant().toEpochMilli(), alert.toEpochMilli(), draft.advanceMinutes,
+                recurrence = draft.recurrence, seriesAnchor = anchor))
         }
         setResult(RESULT_OK)
         finish()
@@ -358,10 +396,10 @@ open class EditorActivity : Activity() {
         private const val TITLE_SPEECH = 2
         private val CLOCK = DateTimeFormatter.ofPattern("HH:mm")
 
-        internal fun intent(context: Context, voice: Boolean = false, id: Int = 0, proposedDate: LocalDate? = null) =
+        internal fun intent(context: Context, voice: Boolean = false, id: Int = 0, proposedEvent: java.time.LocalDateTime? = null) =
             Intent(context, if (voice) VoiceEditorActivity::class.java else EditorActivity::class.java)
                 .putExtra(EXTRA_ID, id)
-                .putExtra("date", proposedDate?.toString())
+                .putExtra("proposedEvent", proposedEvent?.toString())
     }
 }
 

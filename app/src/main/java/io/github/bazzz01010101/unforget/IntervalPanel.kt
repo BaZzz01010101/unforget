@@ -1,0 +1,95 @@
+package io.github.bazzz01010101.unforget
+
+import android.content.Context
+import android.content.res.ColorStateList
+import android.view.Gravity
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.SeekBar
+
+internal enum class IntervalMode(val heading: String, val presets: List<Int>) {
+    SNOOZE("Отложить", listOf(5, 10, 20, 30, 60, 120, 360)),
+    MOVE("Перенести", listOf(480, 720, 1440, 2880, 4320, 10080))
+}
+
+internal fun Context.intervalPanel(
+    mode: IntervalMode, initial: Int, onSlide: (Int) -> Unit = {},
+    onTomorrow: () -> Unit = {}, choose: (Int) -> Unit
+): View = column().apply {
+    background = surface(DARK_RAISED, 16)
+    clipToOutline = true
+    isClickable = true
+    fill(popupTitle(mode.heading).apply { setTextColor(WHITE) })
+    val body = row()
+    addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
+    fun option(title: String, action: () -> Unit) = label(title, SIZE_BODY, WHITE).apply {
+        minHeight = dp(48)
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(16), 0, dp(4), 0)
+        background = listPress(onDark = true)
+        setOnClickListener { action() }
+    }
+    val presets = column().apply {
+        for (minutes in mode.presets) {
+            val text = when {
+                minutes % 1440 == 0 -> Formats.count(minutes / 1440, "день", "дня", "дней")
+                minutes % 60 == 0 -> Formats.count(minutes / 60, "час", "часа", "часов")
+                else -> Formats.count(minutes, "минуту", "минуты", "минут")
+            }
+            fill(option("На $text") { choose(minutes) })
+        }
+        if (mode == IntervalMode.SNOOZE) fill(option("На завтра", onTomorrow))
+    }
+    body.addView(scroll(presets), LinearLayout.LayoutParams(0, -1, 1f))
+    body.addView(divider(onDark = true), LinearLayout.LayoutParams(dp(1), -1))
+    val shortScale = TimerScale.stops(1..720, 40)
+    val scale = if (mode == IntervalMode.MOVE) shortScale + (780..10080 step 60) else shortScale
+    var selected = scale.minBy { kotlin.math.abs(it - initial) }
+    val value = DurationReadout(this@intervalPanel, SIZE_BODY, ACCENT_ON_DARK).apply { display(selected) }
+    val slider = SeekBar(this@intervalPanel).apply {
+        max = scale.lastIndex
+        progress = scale.indexOf(selected)
+        rotation = -90f
+        thumbTintList = ColorStateList.valueOf(ACCENT_ON_DARK)
+        progressTintList = thumbTintList
+        progressBackgroundTintList = ColorStateList.valueOf(ON_DARK_MUTED)
+        contentDescription = "Свой интервал"
+        stateDescription = value.contentDescription
+        setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(view: SeekBar, progress: Int, fromUser: Boolean) {
+                selected = scale[progress]
+                value.display(selected)
+                view.stateDescription = value.contentDescription
+                onSlide(selected)
+            }
+            override fun onStartTrackingTouch(view: SeekBar) = Unit
+            override fun onStopTrackingTouch(view: SeekBar) = Unit
+        })
+    }
+    body.addView(column().apply {
+        gravity = Gravity.CENTER_HORIZONTAL
+        setPadding(0, dp(8), 0, dp(8))
+        fill(value)
+        addView(object : FrameLayout(this@intervalPanel) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                val width = MeasureSpec.getSize(widthMeasureSpec)
+                val height = MeasureSpec.getSize(heightMeasureSpec)
+                slider.measure(MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY))
+                setMeasuredDimension(width, height)
+            }
+
+            override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+                val x = (width - slider.measuredWidth) / 2
+                val y = (height - slider.measuredHeight) / 2
+                slider.layout(x, y, x + slider.measuredWidth, y + slider.measuredHeight)
+            }
+        }.apply {
+            clipChildren = false
+            addView(slider)
+        }, LinearLayout.LayoutParams(-1, 0, 1f))
+        addView(button("ОК", ButtonStyle.FILLED, onDark = true) { choose(selected) },
+            LinearLayout.LayoutParams(-2, dp(48)))
+    }, LinearLayout.LayoutParams(dp(120), -1))
+}

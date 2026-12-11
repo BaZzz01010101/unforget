@@ -19,7 +19,6 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.SeekBar
 import android.window.OnBackInvokedDispatcher
 import java.time.Instant
 import java.time.LocalDate
@@ -107,6 +106,8 @@ class AlertActivity : Activity() {
                 gravity = Gravity.CENTER
                 setPadding(0, dp(12), 0, 0)
             })
+            if (reminder.recurrence != Recurrence.ONCE) fill(label(reminder.recurrence.label, SIZE_BODY,
+                if (ringing) ON_DARK_MUTED else MUTED).apply { gravity = Gravity.CENTER })
             if (!ringing && reminder.nextAlertAt != reminder.eventAt) {
                 fill(label("Сигнал · ${Formats.dateTime(reminder.nextAlertAt)}", SIZE_BODY, MUTED).apply {
                     gravity = Gravity.CENTER
@@ -116,16 +117,20 @@ class AlertActivity : Activity() {
         }
         val stage = FrameLayout(this).apply {
             addView(scroll(details), FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
-            if (snoozeOpen && reminder.fired && (!locked || revealed)) {
+            if (snoozeOpen && (!locked || revealed)) {
                 addView(View(this@AlertActivity).apply {
                     setBackgroundColor(SCRIM)
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                     setOnClickListener { closeSnooze() }
                 }, FrameLayout.LayoutParams(-1, -1))
                 val bounds = windowManager.currentWindowMetrics.bounds
-                addView(snoozePanel(reminder), FrameLayout.LayoutParams(
+                val mode = if (ringing) IntervalMode.SNOOZE else IntervalMode.MOVE
+                val panel = intervalPanel(mode, customMinutes, { customMinutes = it }, { moveTomorrow() }) {
+                    if (ringing) delay(it.toLong()) else moveCurrent(it)
+                }
+                addView(panel, FrameLayout.LayoutParams(
                     minOf(dp(300), (bounds.width() * 0.82f).toInt()),
-                    minOf(dp(360), (bounds.height() * 0.57f).toInt()),
+                    minOf(dp(440), (bounds.height() * 0.66f).toInt()),
                     Gravity.BOTTOM or Gravity.START
                 ).apply {
                     leftMargin = dp(16)
@@ -170,7 +175,11 @@ class AlertActivity : Activity() {
                     draw()
                 }
             }
-            else -> barAction(R.drawable.ic_next_day, "+1 день", "Перенести на день вперёд") { move(false) }
+            else -> barAction(R.drawable.ic_next_day, "Перенести") {
+                customMinutes = 1440
+                snoozeOpen = !snoozeOpen
+                draw()
+            }
         }
         barAction(R.drawable.ic_check, "Завершить") {
             current()?.let(alarms::finish)
@@ -268,97 +277,27 @@ class AlertActivity : Activity() {
         draw()
     }
 
-    private fun snoozePanel(reminder: Reminder) = row().apply {
-        background = surface(DARK_RAISED, 16)
-        clipToOutline = true
-        elevation = dp(8).toFloat()
-        isClickable = true
-        val presets = column().apply {
-            setPadding(0, dp(8), 0, dp(8))
-            fill(snoozeOption("Завтра") { closeSnooze(); move(true) })
-            for (minutes in listOf(360L, 120L, 60L, 30L, 20L, 5L)) {
-                fill(snoozeOption(Formats.duration(minutes)) { delay(minutes) })
-            }
-        }
-        addView(scroll(presets), LinearLayout.LayoutParams(0, -1, 1f))
-        addView(divider(onDark = true), LinearLayout.LayoutParams(dp(1), -1))
-        val scale = (5..15).toList() + (20..720 step 5)
-        val value = label(Formats.duration(customMinutes.toLong()), SIZE_BODY, ACCENT_ON_DARK, medium = true).apply {
-            gravity = Gravity.CENTER
-        }
-        val slider = SeekBar(this@AlertActivity).apply {
-            max = scale.lastIndex
-            progress = scale.indexOf(customMinutes).coerceAtLeast(0)
-            rotation = -90f
-            thumbTintList = ColorStateList.valueOf(ACCENT_ON_DARK)
-            progressTintList = thumbTintList
-            progressBackgroundTintList = ColorStateList.valueOf(ON_DARK_MUTED)
-            contentDescription = "Длительность отсрочки"
-            stateDescription = value.text
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(view: SeekBar, progress: Int, fromUser: Boolean) {
-                    customMinutes = scale[progress]
-                    val duration = Formats.duration(customMinutes.toLong())
-                    value.text = duration
-                    view.stateDescription = duration
-                }
-
-                override fun onStartTrackingTouch(view: SeekBar) = Unit
-                override fun onStopTrackingTouch(view: SeekBar) = Unit
-            })
-        }
-        addView(column().apply {
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(0, dp(12), 0, dp(12))
-            fill(value)
-            addView(object : FrameLayout(this@AlertActivity) {
-                override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-                    val width = MeasureSpec.getSize(widthMeasureSpec)
-                    val height = MeasureSpec.getSize(heightMeasureSpec)
-                    slider.measure(MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY),
-                        MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY))
-                    setMeasuredDimension(width, height)
-                }
-
-                override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
-                    val x = (width - slider.measuredWidth) / 2
-                    val y = (height - slider.measuredHeight) / 2
-                    slider.layout(x, y, x + slider.measuredWidth, y + slider.measuredHeight)
-                }
-            }.apply {
-                clipChildren = false
-                addView(slider)
-            }, LinearLayout.LayoutParams(-1, 0, 1f))
-            addView(button("ОК", ButtonStyle.FILLED, onDark = true) { delay(customMinutes.toLong()) }.apply {
-                contentDescription = "Отложить на выбранное время"
-            }, LinearLayout.LayoutParams(-2, dp(48)))
-        }, LinearLayout.LayoutParams(dp(88), -1))
-    }
-
-    private fun snoozeOption(text: String, action: () -> Unit) = label(text, SIZE_LARGE, WHITE).apply {
-        minHeight = dp(48)
-        gravity = Gravity.CENTER_VERTICAL
-        setPadding(dp(20), 0, dp(12), 0)
-        background = listPress(onDark = true)
-        setOnClickListener { action() }
-    }
-
     private fun delay(minutes: Long) {
         val reminder = current() ?: return
         if (alarms.update(reminder.snooze(Instant.now(), minutes))) finish()
     }
 
-    private fun move(tomorrow: Boolean) {
-        val reminder = current() ?: return
+    private fun moveTomorrow() {
         val zone = ZoneId.systemDefault()
-        val base = if (tomorrow) LocalDate.now(zone) else Instant.ofEpochMilli(reminder.eventAt).atZone(zone).toLocalDate()
-        val date = base.plusDays(1)
-        val updated = reminder.moveToDay(date, zone)
+        current()?.let { applyMove(it.moveToDay(LocalDate.now(zone).plusDays(1), zone), zone) }
+    }
+
+    private fun moveCurrent(minutes: Int) {
+        val zone = ZoneId.systemDefault()
+        current()?.let { applyMove(it.movedBy(minutes, zone), zone) }
+    }
+
+    private fun applyMove(updated: Reminder, zone: ZoneId) {
+        snoozeOpen = false
         if (updated.nextAlertAt <= System.currentTimeMillis()) {
-            openEditor(EditorActivity.intent(this, id = reminder.id, proposedDate = date))
-        } else if (alarms.update(updated)) {
-            finish()
-        }
+            openEditor(EditorActivity.intent(this, id = updated.id,
+                proposedEvent = Instant.ofEpochMilli(updated.eventAt).atZone(zone).toLocalDateTime()))
+        } else if (alarms.update(updated)) finish()
     }
 
     private fun openEditor(editor: Intent) {
