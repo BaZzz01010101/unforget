@@ -8,6 +8,8 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
+internal const val MAX_ADVANCE_MINUTES = 7 * 24 * 60
+
 internal data class Reminder(
     val id: Int,
     val title: String,
@@ -16,7 +18,9 @@ internal data class Reminder(
     val advanceMinutes: Long = 0,
     val timer: Boolean = false,
     val fired: Boolean = false,
-    val revision: Long = 1
+    val revision: Long = 1,
+    val recurrence: Recurrence = Recurrence.ONCE,
+    val seriesAnchor: LocalDateTime? = null
 ) {
     fun snooze(now: Instant, minutes: Long) = copy(
         nextAlertAt = now.plus(Duration.ofMinutes(minutes)).toEpochMilli(),
@@ -31,6 +35,25 @@ internal data class Reminder(
         revision = revision + 1
     )
 
+    fun nextInSeries(now: Instant, zone: ZoneId): Reminder? {
+        if (recurrence == Recurrence.ONCE) return null
+        val current = Instant.ofEpochMilli(eventAt).atZone(zone)
+        val anchor = seriesAnchor ?: current.toLocalDateTime()
+        val threshold = maxOf(current.toInstant(), now.plus(Duration.ofMinutes(advanceMinutes)))
+        val date = recurrence.onOrAfter(threshold.atZone(zone).toLocalDate(), anchor.toLocalDate())
+        var event = date.atTime(anchor.toLocalTime()).atZone(zone)
+        if (!event.toInstant().isAfter(threshold)) {
+            event = recurrence.onOrAfter(date.plusDays(1), anchor.toLocalDate()).atTime(anchor.toLocalTime()).atZone(zone)
+        }
+        return withEvent(event).copy(seriesAnchor = anchor)
+    }
+
+    fun movedBy(minutes: Int, zone: ZoneId): Reminder {
+        val event = Instant.ofEpochMilli(eventAt).atZone(zone)
+        val moved = event.plusDays((minutes / 1440).toLong()).plusMinutes((minutes % 1440).toLong())
+        return withEvent(moved)
+    }
+
     fun moveToDay(date: LocalDate, zone: ZoneId): Reminder {
         val time = Instant.ofEpochMilli(eventAt).atZone(zone).toLocalTime()
         return withEvent(LocalDateTime.of(date, time).atZone(zone))
@@ -42,7 +65,9 @@ internal data class Draft(
     val date: LocalDate? = null,
     val time: LocalTime? = null,
     val advanceMinutes: Long = 0,
-    val checkMorning: Boolean = false
+    val checkMorning: Boolean = false,
+    val recurrence: Recurrence = Recurrence.ONCE,
+    val anchorDate: LocalDate? = null
 )
 
 internal object TimerScale {

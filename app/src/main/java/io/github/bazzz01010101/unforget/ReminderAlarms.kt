@@ -51,6 +51,11 @@ internal class ReminderAlarms(private val context: Context) {
     }
 
     fun finish(reminder: Reminder) {
+        val next = reminder.nextInSeries(Instant.now(), java.time.ZoneId.systemDefault())
+        if (next != null) {
+            update(next)
+            return
+        }
         store.remove(reminder.id)
         alarms.cancel(broadcast(reminder, ACTION_FIRE))
         notifications.cancel(reminder.id)

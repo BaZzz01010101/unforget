@@ -39,7 +39,7 @@ internal object VoiceParser {
         "семнадцатого", "восемнадцатого", "девятнадцатого", "двадцатого")
     private val ordinalNames = ordinal.joinToString("|")
     private val ordinalUnits = ordinal.take(9).joinToString("|")
-    private val spokenDay = """(?:двадцать\s+(?:$ordinalUnits)|тридцать\s+первого|тридцатого|$ordinalNames)"""
+    internal val spokenDay = """(?:двадцать\s+(?:$ordinalUnits)|тридцать\s+первого|тридцатого|$ordinalNames)"""
     private val calendarDate = Regex("""(?<![\p{L}\d])(\d{1,2}|$spokenDay)\s+($monthNames)(?:\s+(\d{4})(?:\s+год(?:а)?|\s*г\.)?)?(?![\p{L}\d])""")
     private val dottedDate = Regex("""(?<!\d)(\d{1,2})\.(\d{1,2})(?:\.(\d{4}))?(?![\d.])""")
     private val weekdays = listOf("понедельник", "вторник", "среду", "четверг", "пятницу", "субботу", "воскресенье")
@@ -57,17 +57,26 @@ internal object VoiceParser {
         }
         fun match(pattern: Regex) = pattern.find(title.map { it.lowercaseChar() }.joinToString("").replace('ё', 'е'))
 
+        val today = now.toLocalDate()
+        val repeat = RepeatSpeech.find(title, today)
+        if (repeat != null) title = title.replaceRange(repeat.range, " ")
         val advanceMatch = match(advance)
         val warning = advanceMatch?.let { interval(it.groupValues[1]) }
         if (advanceMatch != null) remove(advanceMatch)
 
         var period = ""
         fun result(date: LocalDate?, time: LocalTime?): Draft {
-            val event = (date ?: now.toLocalDate()).atTime(time ?: now.toLocalTime()).atZone(now.zone)
+            val anchor = repeat?.anchor ?: date ?: today
+            var first = repeat?.rule?.onOrAfter(date ?: today, anchor) ?: date
+            if (repeat != null && first == today && time != null && !today.atTime(time).atZone(now.zone).isAfter(now)) {
+                first = repeat.rule.onOrAfter(today.plusDays(1), anchor)
+            }
+            val event = (first ?: today).atTime(time ?: now.toLocalTime()).atZone(now.zone)
             val advanceMinutes = warning?.let { Duration.between(it.shift(event, -1), event).toMinutes() } ?: 0L
             val checkMorning = time != null && time > LocalTime.MIDNIGHT && time <= LocalTime.of(8, 0) &&
                 period !in setOf("утра", "утром", "ночи", "ночью")
-            return Draft(clean(title), date, time, advanceMinutes, checkMorning)
+            return Draft(clean(title), first, time, advanceMinutes, checkMorning,
+                repeat?.rule ?: Recurrence.ONCE, if (repeat != null) anchor else null)
         }
 
         val relativeTime = match(relative)?.let { phrase ->
@@ -82,7 +91,6 @@ internal object VoiceParser {
             target
         }
 
-        val today = now.toLocalDate()
         var date: LocalDate? = relativeTime?.toLocalDate()
         var saidToday = false
         val dateMatch = if (date == null) match(calendarDate) ?: match(dottedDate) else null
@@ -131,7 +139,7 @@ internal object VoiceParser {
                     else -> originalHour
                 }
                 time = LocalTime.of(hour, minute)
-                if (dateMatch == null && (date == null || saidToday)) {
+                if (repeat == null && dateMatch == null && (date == null || saidToday)) {
                     val next = nextTime(hour, minute, period.isNotEmpty(), now)
                     if (date == null || next.toLocalDate() == today) {
                         date = next.toLocalDate()
@@ -139,7 +147,7 @@ internal object VoiceParser {
                     }
                 }
             }
-        } else if (date != null) {
+        } else if (date != null || repeat != null) {
             time = relativeTime?.toLocalTime()?.withNano(0) ?: defaultTime
         }
         return result(date, time)
@@ -152,7 +160,7 @@ internal object VoiceParser {
     private fun numeric(value: String): Int = value.toIntOrNull()
         ?: value.split(Regex("""\s+""")).sumOf { numbers[it] ?: 0 }
 
-    private fun dayOfMonth(value: String): Int = value.toIntOrNull() ?: when {
+    internal fun dayOfMonth(value: String): Int = value.toIntOrNull() ?: when {
         value == "тридцать первого" -> 31
         value == "тридцатого" -> 30
         value.startsWith("двадцать ") -> 21 + ordinal.indexOf(value.substringAfterLast(' '))

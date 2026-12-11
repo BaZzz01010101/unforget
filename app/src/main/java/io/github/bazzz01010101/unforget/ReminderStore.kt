@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.LocalDateTime
 import java.time.LocalTime
 
 internal class ReminderStore(context: Context) {
@@ -29,16 +30,19 @@ internal class ReminderStore(context: Context) {
                 record.optLong("advanceMinutes"),
                 record.optBoolean("timer"),
                 record.optBoolean("fired"),
-                record.optLong("revision", 1)
+                record.optLong("revision", 1),
+                Recurrence.decode(record.optString("recurrence")),
+                record.optString("seriesAnchor").takeIf { it.isNotEmpty() }?.let(LocalDateTime::parse)
             )
         }
     }
 
     fun find(id: Int) = all().firstOrNull { it.id == id }
 
-    fun insert(title: String, eventAt: Long, alertAt: Long, advance: Long = 0, timer: Boolean = false): Reminder {
+    fun insert(title: String, eventAt: Long, alertAt: Long, advance: Long = 0, timer: Boolean = false,
+               recurrence: Recurrence = Recurrence.ONCE, seriesAnchor: LocalDateTime? = null): Reminder {
         val id = data.getInt("lastId", 0) + 1
-        val reminder = Reminder(id, title, eventAt, alertAt, advance, timer)
+        val reminder = Reminder(id, title, eventAt, alertAt, advance, timer, recurrence = recurrence, seriesAnchor = seriesAnchor)
         persist(all() + reminder, id)
         return reminder
     }
@@ -67,6 +71,8 @@ internal class ReminderStore(context: Context) {
                 .put("advanceMinutes", reminder.advanceMinutes)
                 .put("timer", reminder.timer)
                 .put("fired", reminder.fired)
+                .put("recurrence", reminder.recurrence.name)
+                .put("seriesAnchor", reminder.seriesAnchor?.toString())
                 .put("revision", reminder.revision))
         }
         val editor = data.edit().putString(RECORDS, json.toString())

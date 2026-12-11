@@ -46,9 +46,24 @@ internal object Formats {
 
     fun secondsLeft(millis: Long): Long = ((millis + 999) / 1000).coerceIn(1, 59)
 
+    fun durationParts(minutes: Int): Pair<String, String> = when {
+        minutes < 60 -> {
+            val text = minutes.toString()
+            text.dropLast(1) to "${text.last()} мин"
+        }
+        minutes < 1440 -> "${minutes / 60} ч " to "${(minutes % 60).toString().padStart(2, '0')} мин"
+        else -> "${minutes / 1440} д " to "${(minutes / 60 % 24).toString().padStart(2, '0')} ч"
+    }
+
     fun duration(minutes: Long): String {
         if (minutes == 0L) return "В момент события"
         if (minutes < 60) return "$minutes мин"
+        if (minutes >= 1440) {
+            val parts = mutableListOf("${minutes / 1440} д")
+            if (minutes / 60 % 24 != 0L) parts.add("${minutes / 60 % 24} ч")
+            if (minutes % 60 != 0L) parts.add("${minutes % 60} мин")
+            return parts.joinToString(" ")
+        }
         val hours = minutes / 60
         val remainder = minutes % 60
         return if (remainder == 0L) "$hours ч" else "$hours ч $remainder мин"
