@@ -19,22 +19,22 @@
     </aapt:attr>
     <target android:name="left">
         <aapt:attr name="android:animation">
-            <objectAnimator android:propertyName="translateX" android:valueFrom="0" android:valueTo="-9"
-                android:valueType="floatType" android:duration="1050" android:repeatMode="reverse"
+            <objectAnimator android:propertyName="translateX" android:valueFrom="0" android:valueTo="-10.8"
+                android:valueType="floatType" android:duration="875" android:repeatMode="reverse"
                 android:repeatCount="-1" android:interpolator="@android:interpolator/fast_out_slow_in" />
         </aapt:attr>
     </target>
     <target android:name="right">
         <aapt:attr name="android:animation">
-            <objectAnimator android:propertyName="translateX" android:valueFrom="0" android:valueTo="9"
-                android:valueType="floatType" android:duration="1050" android:repeatMode="reverse"
+            <objectAnimator android:propertyName="translateX" android:valueFrom="0" android:valueTo="10.8"
+                android:valueType="floatType" android:duration="875" android:repeatMode="reverse"
                 android:repeatCount="-1" android:interpolator="@android:interpolator/fast_out_slow_in" />
         </aapt:attr>
     </target>
     <target android:name="handle">
         <aapt:attr name="android:animation">
-            <objectAnimator android:propertyName="scaleX" android:valueFrom="1" android:valueTo="1.85"
-                android:valueType="floatType" android:duration="1050" android:repeatMode="reverse"
+            <objectAnimator android:propertyName="scaleX" android:valueFrom="1" android:valueTo="2.02"
+                android:valueType="floatType" android:duration="875" android:repeatMode="reverse"
                 android:repeatCount="-1" android:interpolator="@android:interpolator/fast_out_slow_in" />
         </aapt:attr>
     </target>
