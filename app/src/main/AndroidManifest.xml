@@ -41,6 +41,7 @@
             android:exported="false"
             android:taskAffinity="io.github.bazzz01010101.unforget.widget"
             android:theme="@style/PopupTheme" />
+        <activity android:name=".ArchiveActivity" android:exported="false" />
         <activity android:name=".SettingsActivity" android:exported="false" />
         <activity
             android:name=".AlertActivity"

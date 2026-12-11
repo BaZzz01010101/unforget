@@ -126,7 +126,17 @@ class MainActivity : Activity() {
             move.setOnClickListener { showMovePanel(move) }
             actions.addView(move)
             actions.addView(iconButton(R.drawable.ic_check, "Завершить") {
-                records.filter { it.id in selected }.forEach(alarms::finish)
+                val chosen = records.filter { it.id in selected }
+                if (chosen.any { it.recurrence != Recurrence.ONCE }) {
+                    AlertDialog.Builder(this).setTitle("Завершить повторяющиеся события")
+                        .setItems(arrayOf("Только текущий повтор", "Всю серию")) { _, choice ->
+                            finishSelected(chosen, wholeSeries = choice == 1)
+                        }.show()
+                } else finishSelected(chosen, wholeSeries = false)
+            })
+            actions.addView(iconButton(R.drawable.ic_delete, "В корзину") {
+                val chosen = records.filter { it.id in selected }
+                chosen.forEach { alarms.archive(it, EventList.TRASH) }
                 selected.clear()
                 draw()
             })
@@ -282,7 +292,19 @@ class MainActivity : Activity() {
         draw()
     }
 
+    private fun finishSelected(records: List<Reminder>, wholeSeries: Boolean) {
+        records.forEach { if (wholeSeries) alarms.archive(it, EventList.COMPLETED) else alarms.finish(it) }
+        selected.clear()
+        draw()
+    }
+
     private fun menuItems(popup: PopupMenu) {
+        for (list in listOf(EventList.COMPLETED, EventList.TRASH)) {
+            popup.menu.add(list.label).setOnMenuItemClickListener {
+                startActivity(Intent(this, ArchiveActivity::class.java).putExtra("list", list.name))
+                true
+            }
+        }
         popup.menu.add("Настройки").setOnMenuItemClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
             true

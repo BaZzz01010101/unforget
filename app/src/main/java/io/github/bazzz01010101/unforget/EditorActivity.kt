@@ -32,6 +32,10 @@ open class EditorActivity : Activity() {
     private val store by lazy { ReminderStore(this) }
     private val alarms by lazy { ReminderAlarms(this) }
     private val reminderId get() = intent.getIntExtra(EXTRA_ID, 0)
+    private val sourceList by lazy { EventList.valueOf(intent.getStringExtra("sourceList") ?: EventList.ACTIVE.name) }
+    private fun existing() = store.find(reminderId, sourceList)?.takeIf {
+        sourceList == EventList.ACTIVE || it.revision == intent.getLongExtra(EXTRA_REVISION, 0)
+    }
     private var draft = Draft()
     private var awaitingSpeech = false
     private var signalPoint = EditorPoint()
@@ -57,7 +61,7 @@ open class EditorActivity : Activity() {
             return
         }
 
-        val existing = store.find(reminderId)
+        val existing = existing()
         if (reminderId > 0 && existing == null) {
             finish()
             return
@@ -77,7 +81,7 @@ open class EditorActivity : Activity() {
         if (state != null) {
             signalPoint = EditorPoint(state.getString("signalDate")?.let(LocalDate::parse),
                 state.getString("signalTime")?.let(LocalTime::parse))
-        } else if (existing != null && proposed == null && !existing.fired) {
+        } else if (existing != null && proposed == null && (!existing.fired || sourceList != EventList.ACTIVE)) {
             val scheduled = Instant.ofEpochMilli(existing.nextAlertAt).atZone(zone)
             signalPoint = EditorPoint(scheduled.toLocalDate(), scheduled.toLocalTime())
         } else {
@@ -200,7 +204,11 @@ open class EditorActivity : Activity() {
         })
         updateFields()
 
-        val heading = if (reminderId == 0) "Новое напоминание" else "Редактирование"
+        val heading = when {
+            sourceList != EventList.ACTIVE -> "Восстановить событие"
+            reminderId == 0 -> "Новое напоминание"
+            else -> "Редактирование"
+        }
         if (compact) {
             window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
             window.setDimAmount(0.45f)
@@ -309,10 +317,15 @@ open class EditorActivity : Activity() {
             else -> "За ${Formats.duration(advance)}"
         })
         val now = Instant.now()
-        val legacy = if (advance <= MAX_ADVANCE_MINUTES) null else store.find(reminderId)?.takeIf {
+        val legacy = if (advance <= MAX_ADVANCE_MINUTES) null else existing()?.takeIf {
             it.advanceMinutes == advance && it.nextAlertAt == signal?.toInstant()?.toEpochMilli()
         }
-        val problem = timingHint(event, signal, now) ?: if (advance > MAX_ADVANCE_MINUTES && legacy == null)
+        val expiredHint = if (sourceList == EventList.ACTIVE) null else when {
+            event != null && !event.toInstant().isAfter(now) -> "Время события прошло. Выбери новое."
+            signal != null && !signal.toInstant().isAfter(now) -> "Время напоминания прошло. Выбери новое."
+            else -> null
+        }
+        val problem = expiredHint ?: timingHint(event, signal, now) ?: if (advance > MAX_ADVANCE_MINUTES && legacy == null)
             "Максимум за 7 дней" else null
         summary.text = problem.orEmpty()
         summary.setTextColor(if (event == null || signal == null) MUTED else ALERT)
@@ -366,7 +379,12 @@ open class EditorActivity : Activity() {
         val title = titleField.text.toString().trim()
         val event = eventPoint.at(zone) ?: return
         val alert = signalPoint.at(zone)?.toInstant() ?: return
-        val current = store.find(reminderId)
+        val current = existing()
+        if (reminderId != 0 && current == null) {
+            message("Событие больше недоступно")
+            finish()
+            return
+        }
         val anchor = if (draft.recurrence == Recurrence.ONCE) null else {
             val previousEvent = current?.let { Instant.ofEpochMilli(it.eventAt).atZone(zone).toLocalTime() }
             val time = if (current?.recurrence == draft.recurrence && previousEvent == event.toLocalTime())
@@ -375,7 +393,16 @@ open class EditorActivity : Activity() {
         }
         val sameSchedule = current != null && current.eventAt == event.toInstant().toEpochMilli() &&
             current.nextAlertAt == alert.toEpochMilli() && current.recurrence == draft.recurrence && current.seriesAnchor == anchor
-        if (current != null) {
+        if (current != null && sourceList != EventList.ACTIVE) {
+            val edited = current.copy(title = title, eventAt = event.toInstant().toEpochMilli(),
+                nextAlertAt = alert.toEpochMilli(), advanceMinutes = draft.advanceMinutes,
+                recurrence = draft.recurrence, seriesAnchor = anchor)
+            if (!alarms.reactivate(current, edited)) {
+                updateFields()
+                return
+            }
+            message("Событие восстановлено")
+        } else if (current != null) {
             if (sameSchedule) {
                 store.rename(current.id, title)
             } else {
