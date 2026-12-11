@@ -9,7 +9,8 @@ internal enum class Recurrence(val label: String) {
     ONCE("Один раз"), DAILY("Каждый день"), WEEKDAYS("По будням"), WEEKLY("Каждую неделю"),
     MONTHLY("Каждый месяц"), YEARLY("Каждый год"), LAST("Последний день месяца"),
     PENULTIMATE("Предпоследний день месяца"), LAST_WORKDAY("Последний рабочий день месяца"),
-    PENULTIMATE_WORKDAY("Предпоследний рабочий день месяца");
+    PENULTIMATE_WORKDAY("Предпоследний рабочий день месяца"),
+    LAST_TWO("Последние два дня месяца"), LAST_TWO_WORKDAYS("Последние два рабочих дня месяца");
 
     fun onOrAfter(start: LocalDate, anchor: LocalDate): LocalDate {
         fun monthly(month: YearMonth): LocalDate {
@@ -19,6 +20,11 @@ internal enum class Recurrence(val label: String) {
                 PENULTIMATE -> end.minusDays(1)
                 LAST_WORKDAY -> end.previousWorkdayOrSame()
                 PENULTIMATE_WORKDAY -> end.previousWorkdayOrSame().minusDays(1).previousWorkdayOrSame()
+                LAST_TWO, LAST_TWO_WORKDAYS -> {
+                    val last = if (this == LAST_TWO) end else end.previousWorkdayOrSame()
+                    val prior = if (this == LAST_TWO) end.minusDays(1) else last.minusDays(1).previousWorkdayOrSame()
+                    if (prior < start) last else prior
+                }
                 else -> month.atDay(minOf(anchor.dayOfMonth, month.lengthOfMonth()))
             }
         }
@@ -54,6 +60,7 @@ internal data class SpokenRepeat(val rule: Recurrence, val range: IntRange, val 
 internal object RepeatSpeech {
     private fun words(pattern: String) = Regex("""(?<![\p{L}\d])(?:$pattern)(?![\p{L}\d])""")
     private const val endOfMonth = """(предпоследний|последний)\s+(рабочий\s+)?день"""
+    private val lastPair = words("""(?:в\s+)?(?:последние\s+(?:два|2)\s+(рабочих\s+)?дня|(?:последний и предпоследний|предпоследний и последний)\s+(рабочий\s+)?день)\s+(?:каждого\s+)?месяца""")
     private val lastDays = listOf(
         words("""(?:(?:в|каждый)\s+)?$endOfMonth\s+(?:каждого\s+)?месяца"""),
         words("""(?:каждый месяц|ежемесячно)\s+(?:в\s+)?$endOfMonth""")
@@ -73,7 +80,11 @@ internal object RepeatSpeech {
     ).mapValues { (_, text) -> Regex("""\b(?:$text)\b""") }
 
     fun find(text: String, today: LocalDate): SpokenRepeat? {
-        val phrase = text.lowercase(java.util.Locale.ROOT).replace('ё', 'е')
+        val phrase = text.map { it.lowercaseChar() }.joinToString("").replace('ё', 'е')
+        lastPair.find(phrase)?.let {
+            val business = it.groupValues.drop(1).any(String::isNotEmpty)
+            return SpokenRepeat(if (business) Recurrence.LAST_TWO_WORKDAYS else Recurrence.LAST_TWO, it.range)
+        }
         lastDays.firstNotNullOfOrNull { it.find(phrase) }?.let {
             val last = it.groupValues[1] == "последний"
             val work = it.groupValues[2].isNotEmpty()

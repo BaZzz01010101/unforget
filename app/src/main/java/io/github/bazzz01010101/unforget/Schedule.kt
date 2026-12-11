@@ -39,13 +39,14 @@ internal data class Reminder(
         if (recurrence == Recurrence.ONCE) return null
         val current = Instant.ofEpochMilli(eventAt).atZone(zone)
         val anchor = seriesAnchor ?: current.toLocalDateTime()
-        val threshold = maxOf(current.toInstant(), now.plus(Duration.ofMinutes(advanceMinutes)))
+        val threshold = maxOf(current.toInstant(), now)
         val date = recurrence.onOrAfter(threshold.atZone(zone).toLocalDate(), anchor.toLocalDate())
         var event = date.atTime(anchor.toLocalTime()).atZone(zone)
         if (!event.toInstant().isAfter(threshold)) {
             event = recurrence.onOrAfter(date.plusDays(1), anchor.toLocalDate()).atTime(anchor.toLocalTime()).atZone(zone)
         }
-        return withEvent(event).copy(seriesAnchor = anchor)
+        val next = withEvent(event)
+        return next.copy(seriesAnchor = anchor, nextAlertAt = maxOf(next.nextAlertAt, now.toEpochMilli()))
     }
 
     fun movedBy(minutes: Int, zone: ZoneId): Reminder {

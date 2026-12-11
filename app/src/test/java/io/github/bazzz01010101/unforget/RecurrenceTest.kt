@@ -62,6 +62,28 @@ class RecurrenceTest {
             r.nextInSeries(first.plusWeeks(8).toInstant(), zone)!!.eventAt)
     }
 
+    @Test fun bothFinalDaysCanFormOneSeries() {
+        val phrase = VoiceParser.parse("в последние два рабочих дня месяца в 16 отчёт", now, null)
+        assertEquals(Recurrence.LAST_TWO_WORKDAYS, phrase.recurrence)
+        assertEquals("отчёт", phrase.title)
+        val start = LocalDate.parse("2026-05-01")
+        val first = phrase.recurrence.onOrAfter(start, start)
+        val second = phrase.recurrence.onOrAfter(first.plusDays(1), start)
+        assertEquals(LocalDate.parse("2026-05-28"), first)
+        assertEquals(LocalDate.parse("2026-05-29"), second)
+        assertEquals(LocalDate.parse("2026-06-29"), phrase.recurrence.onOrAfter(second.plusDays(1), start))
+    }
+
+    @Test fun longLeadDoesNotSkipAnUpcomingOccurrence() {
+        val anchor = now.toLocalDateTime()
+        val ms = now.toInstant().toEpochMilli()
+        val daily = Reminder(1, "Отчёт", ms, ms, 2880, recurrence = Recurrence.DAILY, seriesAnchor = anchor)
+        val next = daily.nextInSeries(now.toInstant(), zone)!!
+        assertEquals(now.plusDays(1).toInstant().toEpochMilli(), next.eventAt)
+        assertEquals(ms, next.nextAlertAt)
+        assertEquals(2880, next.advanceMinutes)
+    }
+
     @Test fun durationLabelsKeepTheirAlignmentBoundary() {
         assertEquals("" to "9 мин", Formats.durationParts(9))
         assertEquals("1" to "0 мин", Formats.durationParts(10))
