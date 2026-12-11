@@ -1,20 +1,13 @@
 package io.github.bazzz01010101.unforget
 
-import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
-import android.app.NotificationManager
-import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.SharedPreferences
-import android.content.pm.PackageManager
 import android.content.res.ColorStateList
-import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.provider.Settings
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
@@ -142,7 +135,7 @@ class MainActivity : Activity() {
         val missing = missingDelivery()
         if (missing.isNotEmpty()) {
             list.addView(notice("Напоминания могут не прийти", "Нет доступа: ${missing.joinToString()}", "Настроить") {
-                permissions()
+                showDeliverySettings()
             }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
         }
         if (records.isEmpty()) {
@@ -153,15 +146,6 @@ class MainActivity : Activity() {
         records.sortedBy { it.eventAt }.groupBy {
             Formats.section(Instant.ofEpochMilli(it.eventAt).atZone(zone).toLocalDate(), displayedDay)
         }.forEach { (name, entries) -> section(name, entries.sortedByDescending { it.fired }) }
-    }
-
-    private fun missingDelivery(): List<String> {
-        val notifications = getSystemService(NotificationManager::class.java)
-        return buildList {
-            if (!notifications.areNotificationsEnabled()) add("уведомления")
-            if (!alarms.hasExactAccess()) add("точные сигналы")
-            if (Build.VERSION.SDK_INT >= 34 && !notifications.canUseFullScreenIntent()) add("полноэкранные сигналы")
-        }
     }
 
     private fun emptyState() = column().apply {
@@ -283,42 +267,26 @@ class MainActivity : Activity() {
             startActivity(Intent(this, SettingsActivity::class.java))
             true
         }
-        popup.menu.add("Доставка напоминаний").setOnMenuItemClickListener { permissions(); true }
-    }
-
-    private fun permissions() {
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED && !getPreferences(MODE_PRIVATE).getBoolean("asked", false)) {
-            getPreferences(MODE_PRIVATE).edit().putBoolean("asked", true).apply()
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
-            return
-        }
-        val packageUri = Uri.parse("package:$packageName")
-        val notifications = getSystemService(NotificationManager::class.java)
-        val options = mutableListOf(Triple("Уведомления", notifications.areNotificationsEnabled(),
-            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)))
-        if (Build.VERSION.SDK_INT >= 31) {
-            options += Triple("Точные сигналы", alarms.hasExactAccess(),
-                Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, packageUri))
-        }
-        if (Build.VERSION.SDK_INT >= 34) {
-            options += Triple("Полноэкранные сигналы", notifications.canUseFullScreenIntent(),
-                Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, packageUri))
-        }
-        val content = column().apply { setPadding(0, dp(8), 0, 0) }
-        val dialog = AlertDialog.Builder(this).setTitle("Доставка напоминаний").setView(content)
-            .setNegativeButton("Закрыть", null).create()
-        for ((name, granted, settings) in options) {
-            val line = line(name, if (granted) "Включено" else "Выключено") {
-                dialog.dismiss()
-                try { startActivity(settings) } catch (_: ActivityNotFoundException) {
-                    message("Настройка недоступна на этом устройстве")
+        popup.menu.add("Голосовые команды").setOnMenuItemClickListener {
+            val examples = column().apply {
+                setPadding(dp(20), 0, dp(20), dp(12))
+                for ((heading, phrases) in listOf(
+                    "Время" to listOf("Через 15 минут проверить почту", "Завтра в семь утра позвонить", "Через два месяца в 10 продлить полис"),
+                    "Заранее" to listOf("В четверг в 13:00 встреча, предупреди за час"),
+                    "Повторы" to listOf("Каждый день в 9 принимать витамины", "По будням в 18 проверить почту",
+                        "Каждую пятницу в 16 отправить отчёт", "15 числа каждого месяца в 10 оплатить интернет",
+                        "Каждый год 5 марта в 12 поздравить Анну"),
+                    "Конец месяца" to listOf("В последний день месяца в 18 снять показания",
+                        "В предпоследний рабочий день месяца в 10 проверить счета")
+                )) {
+                    fill(sectionHeader(heading))
+                    phrases.forEach { fill(label(it, SIZE_BODY, INK).apply { setPadding(0, dp(4), 0, dp(6)) }) }
                 }
             }
-            line.view.setPadding(dp(24), dp(10), dp(24), dp(10))
-            line.valueColor(if (granted) MUTED else ALERT)
-            content.fill(line.view)
+            AlertDialog.Builder(this).setTitle("Голосовые команды").setView(scroll(examples))
+                .setPositiveButton("Закрыть", null).show()
+            true
         }
-        dialog.show()
     }
+
 }

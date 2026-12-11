@@ -14,6 +14,7 @@ import java.time.format.DateTimeFormatter
 
 class SettingsActivity : Activity() {
     private val preferences by lazy { Preferences(this) }
+    private lateinit var delivery: ListLine
     private lateinit var melody: ListLine
     private lateinit var repeat: ListLine
     private lateinit var firstSnooze: ListLine
@@ -23,6 +24,7 @@ class SettingsActivity : Activity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        delivery = line("Доставка напоминаний", "") { showDeliverySettings() }
         melody = line("Мелодия", "") { chooseSound() }
         repeat = line("Повтор, если нет ответа", "") {
             numberDialog("Повтор через сколько минут?", preferences.repeatMinutes, 1..720) {
@@ -66,6 +68,8 @@ class SettingsActivity : Activity() {
             fill(group { fill(repeat.view) })
             fill(sectionHeader("Уведомление"))
             fill(group {
+                fill(delivery.view)
+                addDivider(inset = 16)
                 fill(firstSnooze.view)
                 addDivider(inset = 16)
                 fill(secondSnooze.view)
@@ -79,6 +83,11 @@ class SettingsActivity : Activity() {
             addView(scroll(content), LinearLayout.LayoutParams(-1, 0, 1f))
         })
         refresh()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        delivery.value = missingDelivery().takeIf { it.isNotEmpty() }?.joinToString() ?: "Всё включено"
     }
 
     private fun refresh() {
