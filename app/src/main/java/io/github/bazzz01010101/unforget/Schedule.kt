@@ -10,6 +10,10 @@ import java.time.ZonedDateTime
 
 internal const val MAX_ADVANCE_MINUTES = 7 * 24 * 60
 
+internal enum class EventList(val label: String) {
+    ACTIVE("Активные"), COMPLETED("Завершённые"), TRASH("Корзина")
+}
+
 internal data class Reminder(
     val id: Int,
     val title: String,
@@ -20,11 +24,27 @@ internal data class Reminder(
     val fired: Boolean = false,
     val revision: Long = 1,
     val recurrence: Recurrence = Recurrence.ONCE,
-    val seriesAnchor: LocalDateTime? = null
+    val seriesAnchor: LocalDateTime? = null,
+    val list: EventList = EventList.ACTIVE,
+    val archivedAt: Long = 0,
+    val triggeredAt: Long = 0
 ) {
+    fun archived(destination: EventList, now: Long): Reminder {
+        require(list == EventList.ACTIVE && destination != EventList.ACTIVE)
+        // The retry after an unanswered alarm is not the originally requested signal.
+        val signal = if (fired) triggeredAt.takeIf { it > 0 } ?: minOf(nextAlertAt, now) else nextAlertAt
+        return copy(list = destination, archivedAt = now, nextAlertAt = signal, revision = revision + 1)
+    }
+
+    fun canReactivate(now: Long) = eventAt > now && nextAlertAt > now
+
+    fun expiresAt(days: Int): Long? = if (list == EventList.ACTIVE || days == 0) null
+        else archivedAt + Duration.ofDays(days.toLong()).toMillis()
+
     fun snooze(now: Instant, minutes: Long) = copy(
         nextAlertAt = now.plus(Duration.ofMinutes(minutes)).toEpochMilli(),
         fired = false,
+        triggeredAt = 0,
         revision = revision + 1
     )
 
@@ -32,6 +52,7 @@ internal data class Reminder(
         eventAt = event.toInstant().toEpochMilli(),
         nextAlertAt = event.toInstant().minus(Duration.ofMinutes(advanceMinutes)).toEpochMilli(),
         fired = false,
+        triggeredAt = 0,
         revision = revision + 1
     )
 

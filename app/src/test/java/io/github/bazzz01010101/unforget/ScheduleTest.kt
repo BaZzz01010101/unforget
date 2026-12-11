@@ -8,6 +8,27 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ScheduleTest {
+    @Test fun archiveRequiresBothTimesInTheFutureForImmediateRestore() {
+        val event = Reminder(1, "Встреча", 30_000, 20_000)
+        for (list in listOf(EventList.COMPLETED, EventList.TRASH)) {
+            val archived = event.archived(list, 10_000)
+            assertEquals(true, archived.canReactivate(19_999))
+            assertEquals(false, archived.canReactivate(20_000))
+            assertEquals(false, archived.copy(eventAt = 19_000).canReactivate(19_000))
+            assertEquals(10_000L + 7 * 86_400_000L, archived.expiresAt(7))
+            assertEquals(null, archived.expiresAt(0))
+            assertEquals(event.revision + 1, archived.revision)
+        }
+        assertEquals(null, event.expiresAt(7))
+    }
+
+    @Test fun unansweredRetryRestoresTheSignalThatActuallyFired() {
+        val ringing = Reminder(1, "Встреча", 90_000, 60_000, fired = true, triggeredAt = 20_000)
+        val archived = ringing.archived(EventList.TRASH, 40_000)
+        assertEquals(20_000L, archived.nextAlertAt)
+        assertEquals(false, archived.canReactivate(40_001))
+    }
+
     @Test fun bareHourUsesAnEveningSlotThenNextMorning() {
         val noon = ZonedDateTime.parse("2026-12-09T12:00+01:00[Europe/Madrid]")
         assertEquals(22, nextTime(10, 0, false, noon).hour)

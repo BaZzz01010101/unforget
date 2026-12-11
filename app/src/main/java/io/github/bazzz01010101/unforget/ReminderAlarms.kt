@@ -56,7 +56,40 @@ internal class ReminderAlarms(private val context: Context) {
             update(next)
             return
         }
-        store.remove(reminder.id)
+        archive(reminder, EventList.COMPLETED)
+    }
+
+    fun archive(reminder: Reminder, destination: EventList) {
+        if (!store.update(reminder.archived(destination, System.currentTimeMillis()))) return
+        cancel(reminder)
+        refreshArchiveExpiry()
+    }
+
+    fun reactivate(original: Reminder, edited: Reminder = original): Boolean {
+        if (original.list == EventList.ACTIVE || !edited.canReactivate(System.currentTimeMillis())) return false
+        val active = edited.copy(list = EventList.ACTIVE, archivedAt = 0, fired = false, triggeredAt = 0, revision = original.revision + 1)
+        if (!store.update(active, original.list)) return false
+        schedule(active)
+        refreshArchiveExpiry()
+        return true
+    }
+
+    fun restoreBackup(backup: EventBackup) {
+        val old = store.all()
+        store.replace(backup)
+        old.forEach(::cancel)
+        restore()
+    }
+
+    fun refreshArchiveExpiry() {
+        val expiry = store.purgeAndNextExpiry()
+        val operation = PendingIntent.getBroadcast(context, 0,
+            Intent(context, ReminderReceiver::class.java).setAction(ACTION_PURGE), FLAGS)
+        if (expiry == null) alarms.cancel(operation)
+        else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, expiry, operation)
+    }
+
+    private fun cancel(reminder: Reminder) {
         alarms.cancel(broadcast(reminder, ACTION_FIRE))
         notifications.cancel(reminder.id)
     }
@@ -66,6 +99,7 @@ internal class ReminderAlarms(private val context: Context) {
         if (active.revision != revision || active.nextAlertAt > System.currentTimeMillis() + 500) return
         val next = active.copy(
             fired = true,
+            triggeredAt = active.triggeredAt.takeIf { active.fired && it > 0 } ?: active.nextAlertAt,
             nextAlertAt = Instant.now().plusSeconds(preferences.repeatMinutes * 60L).toEpochMilli(),
             revision = revision + 1
         )
@@ -74,13 +108,20 @@ internal class ReminderAlarms(private val context: Context) {
         notify(next)
     }
 
-    fun restore() = store.all().forEach(::schedule)
+    fun restore() {
+        store.all().forEach(::schedule)
+        refreshArchiveExpiry()
+    }
+
+    private fun soundUri() = preferences.ringtone?.let(Uri::parse)
+        ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+
+    fun channelId() = "alerts-${preferences.sound}-${preferences.vibration}-${soundUri().hashCode()}"
 
     private fun notify(reminder: Reminder) {
         if (!notifications.areNotificationsEnabled()) return
-        val uri = preferences.ringtone?.let(Uri::parse)
-            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-        val channelId = "alerts-${preferences.sound}-${preferences.vibration}-${uri.hashCode()}"
+        val uri = soundUri()
+        val channelId = channelId()
         val channel = NotificationChannel(channelId, "Напоминания", NotificationManager.IMPORTANCE_HIGH)
         channel.enableVibration(preferences.vibration)
         channel.setSound(
@@ -132,6 +173,7 @@ internal class ReminderAlarms(private val context: Context) {
     )
 
     companion object {
+        const val ACTION_PURGE = "io.github.bazzz01010101.unforget.PURGE"
         const val ACTION_FIRE = "io.github.bazzz01010101.unforget.FIRE"
         const val ACTION_FINISH = "io.github.bazzz01010101.unforget.FINISH"
         const val ACTION_FIRST = "io.github.bazzz01010101.unforget.SNOOZE_FIRST"
@@ -146,6 +188,7 @@ class ReminderReceiver : BroadcastReceiver() {
         val id = intent.getIntExtra(EXTRA_ID, 0)
         val revision = intent.getLongExtra(EXTRA_REVISION, 0)
         when (intent.action) {
+            ReminderAlarms.ACTION_PURGE -> alarms.refreshArchiveExpiry()
             ReminderAlarms.ACTION_FIRE -> alarms.fire(id, revision)
             ReminderAlarms.ACTION_FINISH, ReminderAlarms.ACTION_FIRST, ReminderAlarms.ACTION_SECOND -> {
                 val reminder = ReminderStore(context).find(id) ?: return

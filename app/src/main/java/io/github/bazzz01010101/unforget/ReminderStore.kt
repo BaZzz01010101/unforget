@@ -2,85 +2,78 @@ package io.github.bazzz01010101.unforget
 
 import android.content.Context
 import android.content.SharedPreferences
-import org.json.JSONArray
-import org.json.JSONObject
 import java.time.LocalDateTime
 import java.time.LocalTime
+import org.json.JSONArray
 
 internal class ReminderStore(context: Context) {
     private val data = context.getSharedPreferences("reminders", Context.MODE_PRIVATE)
 
-    fun observe(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
+    fun observe(listener: SharedPreferences.OnSharedPreferenceChangeListener) =
         data.registerOnSharedPreferenceChangeListener(listener)
-    }
 
-    fun stopObserving(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
+    fun stopObserving(listener: SharedPreferences.OnSharedPreferenceChangeListener) =
         data.unregisterOnSharedPreferenceChangeListener(listener)
+
+    private fun records() = EventBackup.readRecords(JSONArray(data.getString(RECORDS, "[]")))
+    fun all(list: EventList = EventList.ACTIVE) = records().filter { it.list == list && !expired(it) }
+    fun find(id: Int, list: EventList = EventList.ACTIVE) = all(list).find { it.id == id }
+
+    fun retention(list: EventList) = data.getInt(list.name, 30)
+    fun setRetention(list: EventList, days: Int) {
+        require(list != EventList.ACTIVE && days in RETENTION_DAYS)
+        purgeAndNextExpiry()
+        check(data.edit().putInt(list.name, days).commit())
     }
 
-    fun all(): List<Reminder> {
-        val records = JSONArray(data.getString(RECORDS, "[]"))
-        return List(records.length()) { index ->
-            val record = records.getJSONObject(index)
-            Reminder(
-                record.getInt("id"),
-                record.getString("title"),
-                record.getLong("eventAt"),
-                record.getLong("nextAlertAt"),
-                record.optLong("advanceMinutes"),
-                record.optBoolean("timer"),
-                record.optBoolean("fired"),
-                record.optLong("revision", 1),
-                Recurrence.decode(record.optString("recurrence")),
-                record.optString("seriesAnchor").takeIf { it.isNotEmpty() }?.let(LocalDateTime::parse)
-            )
-        }
-    }
+    private fun expired(r: Reminder) = r.expiresAt(retention(r.list))?.let { it <= System.currentTimeMillis() } == true
 
-    fun find(id: Int) = all().firstOrNull { it.id == id }
+    fun purgeAndNextExpiry(): Long? {
+        val records = records()
+        val kept = records.filterNot(::expired)
+        if (kept.size != records.size) persist(kept)
+        return kept.mapNotNull { it.expiresAt(retention(it.list)) }.minOrNull()
+    }
 
     fun insert(title: String, eventAt: Long, alertAt: Long, advance: Long = 0, timer: Boolean = false,
                recurrence: Recurrence = Recurrence.ONCE, seriesAnchor: LocalDateTime? = null): Reminder {
-        val id = data.getInt("lastId", 0) + 1
-        val reminder = Reminder(id, title, eventAt, alertAt, advance, timer, recurrence = recurrence, seriesAnchor = seriesAnchor)
-        persist(all() + reminder, id)
-        return reminder
+        val id = Math.incrementExact(data.getInt("lastId", 0))
+        val r = Reminder(id, title, eventAt, alertAt, advance, timer, recurrence = recurrence, seriesAnchor = seriesAnchor)
+        persist(records() + r, data.edit().putInt("lastId", id))
+        return r
     }
 
-    fun update(reminder: Reminder): Boolean {
-        val records = all()
-        if (records.none { it.id == reminder.id && it.revision + 1 == reminder.revision }) return false
-        persist(records.map { if (it.id == reminder.id) reminder else it })
+    fun update(r: Reminder, from: EventList = EventList.ACTIVE): Boolean {
+        val records = records()
+        if (records.none { it.id == r.id && it.list == from && !expired(it) && it.revision + 1 == r.revision }) return false
+        persist(records.map { if (it.id == r.id) r else it })
         return true
     }
 
-    fun rename(id: Int, title: String) {
-        persist(all().map { if (it.id == id) it.copy(title = title) else it })
-    }
+    fun rename(id: Int, title: String) = persist(records().map {
+        if (it.id == id && it.list == EventList.ACTIVE) it.copy(title = title) else it
+    })
 
-    fun remove(id: Int) = persist(all().filterNot { it.id == id })
+    fun snapshot() = EventBackup(records().filterNot(::expired), retention(EventList.COMPLETED), retention(EventList.TRASH))
 
-    private fun persist(records: List<Reminder>, lastId: Int? = null) {
-        val json = JSONArray()
-        records.forEach { reminder ->
-            json.put(JSONObject()
-                .put("id", reminder.id)
-                .put("title", reminder.title)
-                .put("eventAt", reminder.eventAt)
-                .put("nextAlertAt", reminder.nextAlertAt)
-                .put("advanceMinutes", reminder.advanceMinutes)
-                .put("timer", reminder.timer)
-                .put("fired", reminder.fired)
-                .put("recurrence", reminder.recurrence.name)
-                .put("seriesAnchor", reminder.seriesAnchor?.toString())
-                .put("revision", reminder.revision))
+    fun replace(backup: EventBackup) {
+        var lastId = data.getInt("lastId", 0)
+        val restored = backup.events.map {
+            lastId = Math.incrementExact(lastId)
+            it.copy(id = lastId, revision = 1)
         }
-        val editor = data.edit().putString(RECORDS, json.toString())
-        if (lastId != null) editor.putInt("lastId", lastId)
-        check(editor.commit()) { "Could not persist reminders" }
+        persist(restored, data.edit().putInt("lastId", lastId)
+            .putInt(EventList.COMPLETED.name, backup.completedDays).putInt(EventList.TRASH.name, backup.trashDays))
     }
 
-    companion object { const val RECORDS = "records" }
+    private fun persist(records: List<Reminder>, editor: SharedPreferences.Editor = data.edit()) {
+        check(editor.putString(RECORDS, EventBackup.writeRecords(records).toString()).commit())
+    }
+
+    companion object {
+        const val RECORDS = "records"
+        val RETENTION_DAYS = listOf(7, 30, 90, 365, 0)
+    }
 }
 
 internal class Preferences(context: Context) {
