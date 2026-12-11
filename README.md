@@ -6,6 +6,12 @@ Android reminders and quick timers with a home screen widget. Unforget runs on A
 - Keep the event time visible when an advance alert is snoozed. Select a reminder in the list and use the one-day move option to move the event to the next calendar day.
 - Start independent quick timers from six editable presets or choose a duration from one minute to twelve hours.
 
+## Archived events and backups
+
+Select events in the main list and tap the bin to delete them. The menu opens **Trash** and **Completed**. Each list keeps events for 30 days by default and has its own retention setting, including **Keep forever**. Restore returns an event to the active list. If the event or its alert is already due, first correct its time in the editor and save.
+
+In **Settings → Backup**, export all three lists and their retention periods to one JSON file. Select Google Drive in the Android file picker to keep it in your Drive account. Importing a copy asks before replacing local events and reschedules active reminders.
+
 ## Build and test
 
 Install JDK 17, Android SDK Platform 36, and Android Build Tools 36.0.0. Set `ANDROID_HOME` to the SDK directory, or set `sdk.dir` in a local `local.properties`.
@@ -18,4 +24,4 @@ The test APK is written to `app/build/outputs/apk/debug/Unforget-<version>-debug
 
 ## Android permissions
 
-On Android 13 and newer, enable notifications. Use **Reminder delivery** in the app menu to review exact alarm access and, on Android 14 and newer, full-screen alert access. When full-screen access is unavailable, Android can show the alert as a notification. Voice entry uses the device's speech recognition provider.
+On Android 13 and newer, enable notifications. In **Settings**, **Reminder delivery** opens Android notification settings. Android 12 and newer have a separate exact-alarm setting. Android 14 and newer also have a full-screen alert setting. When full-screen access is unavailable, Android can show the alert as a notification. Voice entry uses the device's speech recognition provider.

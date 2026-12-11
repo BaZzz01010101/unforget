@@ -1,6 +1,7 @@
 package io.github.bazzz01010101.unforget
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.TimePickerDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -9,12 +10,16 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.widget.LinearLayout
+import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
 class SettingsActivity : Activity() {
     private val preferences by lazy { Preferences(this) }
-    private lateinit var delivery: ListLine
+    private val store by lazy { ReminderStore(this) }
+    private val deliveryRows = mutableListOf<ListLine>()
+    private val retentionRows = mutableMapOf<EventList, ListLine>()
+    private var pendingImport: Uri? = null
     private lateinit var melody: ListLine
     private lateinit var repeat: ListLine
     private lateinit var firstSnooze: ListLine
@@ -24,7 +29,12 @@ class SettingsActivity : Activity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        delivery = line("Доставка напоминаний", "") { showDeliverySettings() }
+        deliveryOptions().forEachIndexed { index, option ->
+            deliveryRows += line(option.label, option.status) { openDeliveryOption(deliveryOptions()[index]) }
+        }
+        for (list in listOf(EventList.COMPLETED, EventList.TRASH)) {
+            retentionRows[list] = line(list.label, "") { chooseRetention(list) }
+        }
         melody = line("Мелодия", "") { chooseSound() }
         repeat = line("Повтор, если нет ответа", "") {
             numberDialog("Повтор через сколько минут?", preferences.repeatMinutes, 1..720) {
@@ -62,20 +72,34 @@ class SettingsActivity : Activity() {
                 addDivider(inset = 16)
                 fill(melody.view)
                 addDivider(inset = 16)
-                fill(switchLine("Вибрация", preferences.vibration) { preferences.vibration = it })
+                fill(switchLine("Вибрация", preferences.vibration) { preferences.vibration = it; refresh() })
             })
             fill(sectionHeader("Повтор"))
             fill(group { fill(repeat.view) })
             fill(sectionHeader("Уведомление"))
             fill(group {
-                fill(delivery.view)
-                addDivider(inset = 16)
+                for (delivery in deliveryRows) {
+                    fill(delivery.view)
+                    addDivider(inset = 16)
+                }
                 fill(firstSnooze.view)
                 addDivider(inset = 16)
                 fill(secondSnooze.view)
             })
             fill(sectionHeader("Диктовка"))
             fill(group { fill(dictation.view) })
+            fill(sectionHeader("Срок хранения"))
+            fill(group {
+                fill(retentionRows.getValue(EventList.COMPLETED).view)
+                addDivider(inset = 16)
+                fill(retentionRows.getValue(EventList.TRASH).view)
+            })
+            fill(sectionHeader("Резервная копия"))
+            fill(group {
+                fill(line("Сохранить копию", "Все события · Google Диск или файл") { pickBackup(create = true) }.view)
+                addDivider(inset = 16)
+                fill(line("Восстановить из копии", "Заменить события на устройстве") { pickBackup(create = false) }.view)
+            })
         }
         page(column().apply {
             setBackgroundColor(BG)
@@ -83,14 +107,25 @@ class SettingsActivity : Activity() {
             addView(scroll(content), LinearLayout.LayoutParams(-1, 0, 1f))
         })
         refresh()
+        state?.getString("pendingImport")?.let { readBackup(Uri.parse(it)) }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString("pendingImport", pendingImport?.toString())
     }
 
     override fun onResume() {
         super.onResume()
-        delivery.value = missingDelivery().takeIf { it.isNotEmpty() }?.joinToString() ?: "Всё включено"
+        refresh()
     }
 
     private fun refresh() {
+        deliveryOptions().forEachIndexed { index, option ->
+            deliveryRows[index].value = option.status
+            deliveryRows[index].valueColor(if (option.allowed) MUTED else ALERT)
+        }
+        retentionRows.forEach { (list, row) -> row.value = retentionLabel(store.retention(list)) }
         melody.value = ringtoneTitle()
         melody.view.available(preferences.sound)
         repeat.value = "Через ${Formats.duration(preferences.repeatMinutes.toLong())}"
@@ -99,6 +134,96 @@ class SettingsActivity : Activity() {
         val time = preferences.defaultTime
         dictation.value = time?.format(CLOCK) ?: "Не подставлять"
         resetDictation.visibility = if (time == null) View.GONE else View.VISIBLE
+    }
+
+    private fun retentionLabel(days: Int) = when (days) {
+        0 -> "Хранить всегда"
+        365 -> "1 год"
+        else -> "$days дней"
+    }
+
+    private fun chooseRetention(list: EventList) {
+        val options = ReminderStore.RETENTION_DAYS
+        AlertDialog.Builder(this).setTitle(list.label)
+            .setSingleChoiceItems(options.map(::retentionLabel).toTypedArray(), options.indexOf(store.retention(list))) { dialog, index ->
+                dialog.dismiss()
+                val days = options[index]
+                val affected = store.all(list).count { (it.expiresAt(days) ?: Long.MAX_VALUE) <= System.currentTimeMillis() }
+                fun applyRetention() {
+                    store.setRetention(list, days)
+                    ReminderAlarms(this).refreshArchiveExpiry()
+                    refresh()
+                }
+                if (affected == 0) applyRetention()
+                else AlertDialog.Builder(this).setTitle("Сократить срок хранения?")
+                    .setMessage("События за пределами нового срока будут удалены: $affected.")
+                    .setNegativeButton("Отмена", null).setPositiveButton("Удалить") { _, _ -> applyRetention() }.show()
+            }.show()
+    }
+
+    private fun pickBackup(create: Boolean) {
+        val action = if (create) Intent.ACTION_CREATE_DOCUMENT else Intent.ACTION_OPEN_DOCUMENT
+        val picker = Intent(action).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json")
+        if (create) picker.putExtra(Intent.EXTRA_TITLE, "Unforget-${LocalDate.now()}.json")
+        try {
+            startActivityForResult(picker, if (create) EXPORT else IMPORT)
+        } catch (_: ActivityNotFoundException) {
+            message("Выбор файлов недоступен")
+        }
+    }
+
+    private fun exportBackup(uri: Uri) {
+        val snapshot = store.snapshot()
+        val app = applicationContext
+        Thread {
+            val result = runCatching {
+                val bytes = snapshot.encode().toByteArray(Charsets.UTF_8)
+                require(bytes.size <= MAX_BACKUP_BYTES)
+                requireNotNull(app.contentResolver.openOutputStream(uri, "wt")).use { it.write(bytes) }
+            }
+            runOnUiThread { app.message(if (result.isSuccess) "Копия сохранена" else "Не удалось записать копию") }
+        }.start()
+    }
+
+    private fun readBackup(uri: Uri) {
+        pendingImport = uri
+        Thread {
+            val parsed = runCatching {
+                requireNotNull(contentResolver.openInputStream(uri)).use { input ->
+                    val buffer = ByteArray(8192)
+                    val output = java.io.ByteArrayOutputStream()
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        require(output.size() + count <= MAX_BACKUP_BYTES)
+                        output.write(buffer, 0, count)
+                    }
+                    EventBackup.decode(output.toString("UTF-8"))
+                }
+            }
+            runOnUiThread {
+                if (isDestroyed || isFinishing || uri != pendingImport) return@runOnUiThread
+                val backup = parsed.getOrNull()
+                if (backup == null) {
+                    pendingImport = null
+                    message("Не удалось прочитать копию Unforget")
+                    return@runOnUiThread
+                }
+                val counts = EventList.entries.joinToString("\n") { list ->
+                    "${list.label}: ${backup.events.count { it.list == list }}"
+                }
+                AlertDialog.Builder(this).setTitle("Заменить события из копии?")
+                    .setMessage("$counts\n\nТекущие списки и сроки хранения будут заменены.")
+                    .setNegativeButton("Отмена") { _, _ -> pendingImport = null }
+                    .setOnCancelListener { pendingImport = null }
+                    .setPositiveButton("Восстановить") { _, _ ->
+                        pendingImport = null
+                        ReminderAlarms(this).restoreBackup(backup)
+                        refresh()
+                        message("События восстановлены")
+                    }.show()
+            }
+        }.start()
     }
 
     private fun selectedSound(): Uri =
@@ -130,7 +255,13 @@ class SettingsActivity : Activity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == RINGTONE && resultCode == RESULT_OK) {
+        if (resultCode != RESULT_OK) return
+        if (requestCode == EXPORT || requestCode == IMPORT) {
+            val uri = data?.data ?: return
+            if (requestCode == EXPORT) exportBackup(uri) else readBackup(uri)
+            return
+        }
+        if (requestCode == RINGTONE) {
             @Suppress("DEPRECATION") // The typed overload needs API 33.
             val picked: Uri? = data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
             preferences.ringtone = picked?.toString()
@@ -140,6 +271,9 @@ class SettingsActivity : Activity() {
 
     companion object {
         private const val RINGTONE = 1
+        private const val EXPORT = 2
+        private const val IMPORT = 3
+        private const val MAX_BACKUP_BYTES = 16 * 1024 * 1024
         private val CLOCK = DateTimeFormatter.ofPattern("HH:mm")
     }
 }
