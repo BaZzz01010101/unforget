@@ -55,7 +55,8 @@ internal enum class Recurrence(val label: String) {
     }
 }
 
-internal data class SpokenRepeat(val rule: Recurrence, val range: IntRange, val anchor: LocalDate? = null)
+/** A repeat rule with an optional [period] such as every morning. */
+internal data class SpokenRepeat(val rule: Recurrence, val range: IntRange, val anchor: LocalDate? = null, val period: String = "")
 
 internal object RepeatSpeech {
     private fun words(pattern: String) = Regex("""(?<![\p{L}\d])(?:$pattern)(?![\p{L}\d])""")
@@ -71,13 +72,18 @@ internal object RepeatSpeech {
     private val dayNumber = """(\d{1,2}|${VoiceParser.spokenDay})(?:-?(?:го|е))?\s+(?:числа|число)"""
     private val monthDays = listOf(words("""$dayNumber\s+каждого\s+месяца"""),
         words("""(?:каждый месяц|ежемесячно)\s+$dayNumber"""))
+    private val dayPeriods = mapOf("утро" to "утром", "вечер" to "вечером", "ночь" to "ночью")
+    private val dailyPart = listOf(
+        words("""кажд(?:ое|ый|ую)\s+(утро|вечер|ночь)"""),
+        words("""(?:каждый\s+день|ежедневно)\s+(утром|днем|вечером|ночью)""")
+    )
     private val phrases = mapOf(
-        Recurrence.DAILY to "ежедневно|каждый день",
-        Recurrence.WEEKDAYS to "по будням|каждый рабочий день",
-        Recurrence.WEEKLY to "еженедельно|каждую неделю",
-        Recurrence.MONTHLY to "ежемесячно|каждый месяц",
-        Recurrence.YEARLY to "ежегодно|каждый год"
-    ).mapValues { (_, text) -> Regex("""\b(?:$text)\b""") }
+        Recurrence.DAILY to "ежедневно|каждый день|раз в день",
+        Recurrence.WEEKDAYS to "по будням|по будним дням|каждый будний день|по рабочим дням|каждый рабочий день",
+        Recurrence.WEEKLY to "еженедельно|каждую неделю|раз в неделю",
+        Recurrence.MONTHLY to "ежемесячно|каждый месяц|раз в месяц",
+        Recurrence.YEARLY to "ежегодно|каждый год|раз в год"
+    ).mapValues { (_, text) -> words(text) }
 
     fun find(text: String, today: LocalDate): SpokenRepeat? {
         val phrase = text.map { it.lowercaseChar() }.joinToString("").replace('ё', 'е')
@@ -100,6 +106,10 @@ internal object RepeatSpeech {
         monthDays.firstNotNullOfOrNull { it.find(phrase) }?.let {
             val day = VoiceParser.dayOfMonth(it.groupValues[1])
             if (day in 1..31) return SpokenRepeat(Recurrence.MONTHLY, it.range, LocalDate.of(today.year, 1, day))
+        }
+        dailyPart.firstNotNullOfOrNull { it.find(phrase) }?.let {
+            val part = it.groupValues[1]
+            return SpokenRepeat(Recurrence.DAILY, it.range, period = dayPeriods[part] ?: part)
         }
         for ((rule, regex) in phrases) regex.find(phrase)?.let { return SpokenRepeat(rule, it.range) }
         return null

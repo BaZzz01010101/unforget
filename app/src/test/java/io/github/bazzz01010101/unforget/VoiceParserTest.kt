@@ -105,4 +105,71 @@ class VoiceParserTest {
         assertTrue(VoiceParser.parse("завтра позвонить", noon, LocalTime.of(7, 30)).checkMorning)
         assertFalse(VoiceParser.parse("завтра утром позвонить", noon, LocalTime.of(7, 30)).checkMorning)
     }
+
+    /** Wednesday 16 December 2026, 15:00:37. */
+    private val wednesday = ZonedDateTime.parse("2026-12-16T15:00:37+01:00[Europe/Madrid]")
+
+    private fun check(phrase: String, title: String, date: String?, time: LocalTime?, now: ZonedDateTime = wednesday,
+                      advance: Long = 0, repeat: Recurrence = Recurrence.ONCE) {
+        val draft = VoiceParser.parse(phrase, now, LocalTime.of(9, 0))
+        assertEquals(phrase, title, draft.title)
+        assertEquals(phrase, date?.let(LocalDate::parse), draft.date)
+        assertEquals(phrase, time, draft.time)
+        assertEquals(phrase, advance, draft.advanceMinutes)
+        assertEquals(phrase, repeat, draft.recurrence)
+    }
+
+    /** Phrases exactly as Google speech recognition wrote them down on a phone, December 2026. */
+    @Test fun dictatedPhrases() {
+        check("завтра вечером в 7:00 позвонить ", "позвонить", "2026-12-17", LocalTime.of(19, 0))
+        check("во вторник в 10:00 совещание ", "совещание", "2026-12-22", LocalTime.of(10, 0))
+        check("каждое утро в 8:00 зарядка ", "зарядка", "2026-12-17", LocalTime.of(8, 0), repeat = Recurrence.DAILY)
+        check("через 3 дня в 10:00 позвонить ", "позвонить", "2026-12-19", LocalTime.of(10, 0))
+        check("в 11:00 ночи выключить свет ", "выключить свет", "2026-12-16", LocalTime.of(23, 0))
+        check("5 марта в 10:00 позвонить ", "позвонить", "2027-03-05", LocalTime.of(10, 0))
+        check("в половине восьмого позвонить ", "позвонить", "2026-12-16", LocalTime.of(19, 30))
+        check("забронировать столик на четыре человека ", "забронировать столик на четыре человека", null, null)
+        check("в 1:00 дня обед ", "обед", "2026-12-17", LocalTime.of(13, 0))
+        check("в 5:30 позвонить ", "позвонить", "2026-12-16", LocalTime.of(17, 30))
+        check("встреча в 13:00 предупреди за полчаса ", "встреча", "2026-12-17", LocalTime.of(13, 0), advance = 30)
+        check("через полгода заменить фильтр", "заменить фильтр", "2027-06-16", LocalTime.of(15, 0))
+    }
+
+    @Test fun partsOfTheDayWithoutAnHour() {
+        check("сегодня вечером позвонить", "позвонить", "2026-12-16", LocalTime.of(19, 0))
+        check("сегодня вечером позвонить", "позвонить", "2026-12-16", null, now = wednesday.withHour(21))
+        check("сегодня позвонить", "позвонить", "2026-12-16", null)
+        check("завтра днём позвонить", "позвонить", "2026-12-17", LocalTime.of(13, 0))
+        check("через 2 дня утром позвонить", "позвонить", "2026-12-18", LocalTime.of(9, 0))
+        check("каждый вечер таблетки", "таблетки", "2026-12-16", LocalTime.of(19, 0), repeat = Recurrence.DAILY)
+        check("в полдень обед", "обед", "2026-12-17", LocalTime.NOON)
+    }
+
+    @Test fun todaysWeekdayThatHasPassedMeansNextWeek() {
+        check("в среду в 10:00 совещание", "совещание", "2026-12-23", LocalTime.of(10, 0))
+        check("в среду в 18:00 совещание", "совещание", "2026-12-16", LocalTime.of(18, 0))
+        check("в среду совещание", "совещание", "2026-12-23", LocalTime.of(9, 0))
+        check("в пятницу 18 декабря в 10:00 встреча", "встреча", "2026-12-18", LocalTime.of(10, 0))
+    }
+
+    @Test fun countsAreNotHours() {
+        check("завтра переговорка на 2 часа", "переговорка на 2 часа", "2026-12-17", LocalTime.of(9, 0))
+        check("пить в 2 раза больше воды", "пить в 2 раза больше воды", null, null)
+        check("на 10:00 записаться к врачу", "записаться к врачу", "2026-12-16", LocalTime.of(22, 0))
+    }
+
+    @Test fun advanceWarningPhrasings() {
+        check("встреча в 13:00, напомни мне за час", "встреча", "2026-12-17", LocalTime.of(13, 0), advance = 60)
+        check("встреча в 13:00, предупреди за день заранее", "встреча", "2026-12-17", LocalTime.of(13, 0), advance = 1440)
+        check("встреча в 13:00, за 15 минут до начала напомни", "встреча", "2026-12-17", LocalTime.of(13, 0), advance = 15)
+        check("через пару часов позвонить", "позвонить", "2026-12-16", LocalTime.of(17, 0, 37))
+    }
+
+    @Test fun commandWordsAndRepeatsLeaveOnlyTheTask() {
+        check("Напомни мне, пожалуйста, завтра в 10:00 позвонить", "позвонить", "2026-12-17", LocalTime.of(10, 0))
+        check("поставь напоминание завтра в 10:00 позвонить", "позвонить", "2026-12-17", LocalTime.of(10, 0))
+        check("напомни, что надо купить молоко", "надо купить молоко", null, null)
+        check("каждый будний день в 9:00 стендап", "стендап", "2026-12-17", LocalTime.of(9, 0), repeat = Recurrence.WEEKDAYS)
+        check("раз в неделю в 10:00 уборка", "уборка", "2026-12-23", LocalTime.of(10, 0), repeat = Recurrence.WEEKLY)
+    }
 }
