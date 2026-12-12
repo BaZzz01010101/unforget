@@ -8,7 +8,6 @@ import android.content.Intent
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Bundle
-import android.provider.Settings
 import android.view.View
 import android.widget.LinearLayout
 import java.time.LocalTime
@@ -137,42 +136,18 @@ class SettingsActivity : Activity() {
             else "Автоматически · ${Formats.dateTime(backedUp)}"
     }
 
+    /** Android makes and restores the copy itself; Unforget only learns when one was made. */
     private fun explainDriveBackup() {
         AlertDialog.Builder(this).setTitle("Копия на Google Диске")
-            .setMessage("Android сам сохраняет события, списки и настройки Unforget примерно раз в сутки, " +
-                "когда телефон заряжается и подключён к Wi-Fi. Копия лежит в скрытой папке приложения " +
-                "на Google Диске: среди ваших файлов её не видно, и место на Диске она не занимает.\n\n" +
-                "После переустановки Unforget с тем же аккаунтом Google события вернутся сами.\n\n" +
-                "Нужно, чтобы в настройках Android было включено резервное копирование Google. " +
-                "Там же можно запустить копирование вручную: после этого здесь появится время копии.\n\n" +
-                "Отдельный файл с событиями можно сохранить в меню на главном экране: Экспорт.")
-            .setNegativeButton("Закрыть", null)
-            .setPositiveButton("Настройки Android") { _, _ -> openBackupSettings() }
+            .setMessage("Копию делает сам Android: примерно раз в сутки, когда телефон заряжается и подключён " +
+                "к Wi-Fi, он сохраняет события, списки и настройки Unforget в скрытую папку на Google Диске. " +
+                "Unforget только показывает здесь время последней копии.\n\n" +
+                "Восстанавливает события тоже Android, когда Unforget ставят на телефон с тем же аккаунтом Google. " +
+                "Чтобы перенести события наверняка, сохраните файл: меню на главном экране → Экспорт.\n\n" +
+                "Если копии всё нет, проверьте, что копирование включено: Настройки → Google → " +
+                "Резервное копирование. Там же можно запустить его вручную.")
+            .setPositiveButton("Понятно", null)
             .show()
-    }
-
-    /**
-     * Phones keep backup in different places, and some keep Google's screen closed to other apps:
-     * the system's backup screen first, then Google's, then the settings themselves with directions.
-     */
-    private fun openBackupSettings() {
-        val screens = listOf(Intent("com.android.settings.BACKUP_SETTINGS"),
-            Intent("com.google.android.gms.backup.ACTION_BACKUP_SETTINGS"), Intent(Settings.ACTION_SETTINGS))
-        for (screen in screens) {
-            val opened = try {
-                startActivity(screen)
-                true
-            } catch (_: ActivityNotFoundException) {
-                false
-            } catch (_: SecurityException) {
-                false
-            }
-            if (opened) {
-                if (screen.action == Settings.ACTION_SETTINGS) message("Найдите в настройках «Резервное копирование»")
-                return
-            }
-        }
-        message("Найдите в настройках Android «Резервное копирование»")
     }
 
     private fun retentionLabel(days: Int) = when (days) {
