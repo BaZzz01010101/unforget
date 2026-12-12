@@ -40,9 +40,10 @@ internal data class EventBackup(val events: List<Reminder>, val completedDays: I
             return EventBackup(events, completed, trash)
         }
 
+        /** Events saved before titles were capitalized get their capital letter here. */
         fun readRecords(array: JSONArray) = List(array.length()) { index ->
             val r = array.getJSONObject(index)
-            Reminder(r.getInt("id"), r.getString("title"), r.getLong("eventAt"), r.getLong("nextAlertAt"),
+            Reminder(r.getInt("id"), Formats.title(r.getString("title")), r.getLong("eventAt"), r.getLong("nextAlertAt"),
                 r.optLong("advanceMinutes"), r.optBoolean("timer"), r.optBoolean("fired"), r.optLong("revision", 1),
                 Recurrence.decode(r.optString("recurrence")),
                 r.optString("seriesAnchor").takeIf(String::isNotEmpty)?.let(LocalDateTime::parse),

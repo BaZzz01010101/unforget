@@ -106,7 +106,7 @@ open class EditorActivity : Activity() {
         }
         titleField = EditText(this).apply {
             hint = "Что напомнить?"
-            setText(draft.title)
+            setText(Formats.title(draft.title))
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_MULTI_LINE
             maxLines = 4
             textSize = SIZE_LARGE
@@ -271,7 +271,7 @@ open class EditorActivity : Activity() {
             data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
         } else null
         when (requestCode) {
-            TITLE_SPEECH -> if (spoken != null) titleField.setText(spoken)
+            TITLE_SPEECH -> if (spoken != null) titleField.setText(Formats.title(spoken))
             FULL_SPEECH -> if (awaitingSpeech) {
                 awaitingSpeech = false
                 if (spoken != null) {
@@ -382,7 +382,7 @@ open class EditorActivity : Activity() {
     private fun save() {
         updateFields()
         if (!confirm.isEnabled) return
-        val title = titleField.text.toString().trim()
+        val title = Formats.title(titleField.text.toString().trim())
         val event = eventPoint.at(zone) ?: return
         val alert = signalPoint.at(zone)?.toInstant() ?: return
         val current = existing()

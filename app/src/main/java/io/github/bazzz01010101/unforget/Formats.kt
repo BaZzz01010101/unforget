@@ -14,6 +14,13 @@ internal object Formats {
     private val shortDay = DateTimeFormatter.ofPattern("EE, d MMM", locale)
     private val shortDayWithYear = DateTimeFormatter.ofPattern("EE, d MMM yyyy", locale)
 
+    /** Titles start with a capital letter: speech recognition hands them over in lower case. «iPhone» stays as it is. */
+    fun title(text: String): String {
+        val first = text.firstOrNull() ?: return text
+        if (!first.isLowerCase() || text.getOrNull(1)?.isUpperCase() == true) return text
+        return text.replaceFirstChar { it.titlecase(locale) }
+    }
+
     fun heading(today: LocalDate): String = shortDay.format(today).replaceFirstChar { it.titlecase(locale) }
 
     fun section(day: LocalDate, today: LocalDate): String = when {
