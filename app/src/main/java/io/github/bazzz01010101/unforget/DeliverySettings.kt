@@ -8,42 +8,45 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 
-internal data class DeliveryOption(val label: String, val status: String, val allowed: Boolean, val settings: Intent)
+/** [problem] identifies the missing permission or setting in the list warning. */
+internal data class DeliveryOption(val label: String, val status: String, val problem: String?, val settings: Intent) {
+    val allowed get() = problem == null
+}
 
 internal fun Activity.deliveryOptions(): List<DeliveryOption> {
     val manager = getSystemService(NotificationManager::class.java)
     val alarms = ReminderAlarms(this)
     val appEnabled = manager.areNotificationsEnabled()
-    val channel = manager.getNotificationChannel(alarms.channelId())
-    val channelBlocked = channel?.importance == NotificationManager.IMPORTANCE_NONE
-    val notifications = if (appEnabled && channelBlocked) {
-        Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_CHANNEL_ID, channel.id)
-    } else Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-    val status = when {
-        !appEnabled -> "Уведомления запрещены"
-        channelBlocked -> "Канал напоминаний выключен"
-        else -> "Уведомления разрешены"
+    val importance = alarms.channel()?.importance ?: NotificationManager.IMPORTANCE_HIGH
+    // Below high importance the alert neither pops up nor opens over the lock screen; it waits in the list.
+    val (status, problem) = when {
+        !appEnabled -> "Уведомления запрещены" to "уведомления"
+        importance == NotificationManager.IMPORTANCE_NONE -> "Канал напоминаний выключен" to "уведомления"
+        importance < NotificationManager.IMPORTANCE_HIGH -> "Не всплывают на экране" to "всплывающие уведомления"
+        else -> "Уведомления разрешены" to null
     }
+    val notifications = if (appEnabled && problem != null) {
+        Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_CHANNEL_ID, ReminderAlarms.CHANNEL_ID)
+    } else Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
     val packageUri = Uri.parse("package:$packageName")
     return buildList {
-        add(DeliveryOption("Доставка напоминаний", status, appEnabled && !channelBlocked,
+        add(DeliveryOption("Доставка напоминаний", status, problem,
             notifications.putExtra(Settings.EXTRA_APP_PACKAGE, packageName)))
         if (Build.VERSION.SDK_INT >= 31) {
             val allowed = alarms.hasExactAccess()
-            add(DeliveryOption("Точные сигналы", if (allowed) "Разрешены" else "Нет доступа", allowed,
-                Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, packageUri)))
+            add(DeliveryOption("Точные сигналы", if (allowed) "Разрешены" else "Нет доступа",
+                "точные сигналы".takeUnless { allowed }, Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, packageUri)))
         }
         if (Build.VERSION.SDK_INT >= 34) {
             val allowed = manager.canUseFullScreenIntent()
-            add(DeliveryOption("Полноэкранные сигналы", if (allowed) "Разрешены" else "Нет доступа", allowed,
+            add(DeliveryOption("Полноэкранные сигналы", if (allowed) "Разрешены" else "Нет доступа",
+                "полноэкранные сигналы".takeUnless { allowed },
                 Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, packageUri)))
         }
     }
 }
 
-internal fun Activity.missingDelivery() = deliveryOptions().filterNot { it.allowed }.map {
-    if (it.label == "Доставка напоминаний") "уведомления" else it.label.lowercase()
-}
+internal fun Activity.missingDelivery() = deliveryOptions().mapNotNull { it.problem }
 
 internal fun Activity.showDeliverySettings() {
     val options = deliveryOptions()

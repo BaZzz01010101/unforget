@@ -225,16 +225,8 @@ class MainActivity : Activity() {
     }
 
     private fun updateSignal(reminder: Reminder, view: TextView, now: Long) {
-        val remaining = reminder.nextAlertAt - now
-        val text = when {
-            remaining in 1L until 60_000L -> "Сигнал через ${Formats.secondsLeft(remaining)} с"
-            remaining in 60_000L until 3_600_000L -> {
-                val minutes = ((remaining + 59_999) / 60_000).coerceAtMost(59)
-                "Сигнал через $minutes мин"
-            }
-            reminder.nextAlertAt != reminder.eventAt -> "Сигнал · ${Formats.dateTime(reminder.nextAlertAt)}"
-            else -> null
-        }
+        val text = Formats.countdown(reminder.nextAlertAt - now)?.let { "Сигнал через $it" }
+            ?: "Сигнал · ${Formats.dateTime(reminder.nextAlertAt)}".takeIf { reminder.nextAlertAt != reminder.eventAt }
         view.visibility = if (text == null) View.GONE else View.VISIBLE
         if (text != null && view.text != text) view.text = text
     }

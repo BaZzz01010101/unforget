@@ -42,7 +42,7 @@ class AlertActivity : Activity() {
         customMinutes = state?.getInt("customMinutes", 5) ?: 5
         if (Build.VERSION.SDK_INT >= 33) {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) {
-                if (snoozeOpen) closeSnooze() else finish()
+                if (snoozeOpen) closeSnooze() else { silence(); finish() }
             }
         }
         if (!intent.getBooleanExtra("fromList", false)) {
@@ -94,7 +94,7 @@ class AlertActivity : Activity() {
         // A ringing reminder takes the whole screen in the dark bar colour; details stay light.
         val ringing = reminder.fired
         val root = column().apply { setBackgroundColor(if (ringing) DARK else BG) }
-        root.fill(toolbar(if (ringing) "Напоминание" else "Детали", iconButton(R.drawable.ic_close, "Закрыть") { finish() }))
+        root.fill(toolbar(if (ringing) "Напоминание" else "Детали", iconButton(R.drawable.ic_close, "Закрыть") { silence(); finish() }))
         val details = column().apply {
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(dp(24), dp(32), dp(24), dp(32))
@@ -169,6 +169,7 @@ class AlertActivity : Activity() {
         setPadding(dp(8), 0, dp(8), 0)
         when {
             reminder.fired -> barAction(R.drawable.ic_snooze, "Отложить") {
+                silence()
                 if (snoozeOpen) closeSnooze() else {
                     customMinutes = 5
                     snoozeOpen = true
@@ -186,6 +187,7 @@ class AlertActivity : Activity() {
             finish()
         }
         barAction(R.drawable.ic_edit, "Изменить") {
+            silence()
             openEditor(EditorActivity.intent(this@AlertActivity, id = reminder.id))
         }
     }
@@ -269,7 +271,15 @@ class AlertActivity : Activity() {
     @SuppressLint("GestureBackNavigation") // Android 11–12 use this callback.
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
-        if (snoozeOpen) closeSnooze() else super.onBackPressed()
+        if (snoozeOpen) closeSnooze() else {
+            silence()
+            super.onBackPressed()
+        }
+    }
+
+    /** Any answer to the alert stops its sound; the reminder still rings again if it stays unanswered. */
+    private fun silence() {
+        intent.getIntExtra(EXTRA_ID, 0).takeIf { it != 0 }?.let(Ringer::stop)
     }
 
     private fun closeSnooze() {

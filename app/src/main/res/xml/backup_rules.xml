@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Auto Backup on Android 11: events, their retention periods and the app settings. -->
+<full-backup-content>
+    <include domain="sharedpref" path="reminders.xml" />
+    <include domain="sharedpref" path="preferences.xml" />
+</full-backup-content>

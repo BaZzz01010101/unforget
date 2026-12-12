@@ -26,6 +26,7 @@ class SettingsActivity : Activity() {
     private lateinit var secondSnooze: ListLine
     private lateinit var dictation: ListLine
     private lateinit var resetDictation: View
+    private lateinit var driveBackup: ListLine
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -60,6 +61,7 @@ class SettingsActivity : Activity() {
             refresh()
         }
         dictation.view.addView(resetDictation)
+        driveBackup = line("Google Диск", "") { explainDriveBackup() }
 
         val content = column().apply {
             setPadding(dp(16), dp(4), dp(16), dp(24))
@@ -96,9 +98,11 @@ class SettingsActivity : Activity() {
             })
             fill(sectionHeader("Резервная копия"))
             fill(group {
-                fill(line("Сохранить копию", "Все события · Google Диск или файл") { pickBackup(create = true) }.view)
+                fill(driveBackup.view)
                 addDivider(inset = 16)
-                fill(line("Восстановить из копии", "Заменить события на устройстве") { pickBackup(create = false) }.view)
+                fill(line("Сохранить в файл", "Отдельная копия всех событий") { pickBackup(create = true) }.view)
+                addDivider(inset = 16)
+                fill(line("Восстановить из файла", "Заменить события на устройстве") { pickBackup(create = false) }.view)
             })
         }
         page(column().apply {
@@ -134,6 +138,29 @@ class SettingsActivity : Activity() {
         val time = preferences.defaultTime
         dictation.value = time?.format(CLOCK) ?: "Не подставлять"
         resetDictation.visibility = if (time == null) View.GONE else View.VISIBLE
+        val backedUp = BackupStatus(this).lastBackupAt
+        driveBackup.value = if (backedUp == 0L) "Автоматически · копии ещё не было"
+            else "Автоматически · ${Formats.dateTime(backedUp)}"
+    }
+
+    private fun explainDriveBackup() {
+        AlertDialog.Builder(this).setTitle("Копия на Google Диске")
+            .setMessage("Android сам сохраняет события, списки и настройки Unforget примерно раз в сутки, " +
+                "когда телефон заряжается и подключён к Wi-Fi. Копия лежит в скрытой папке приложения " +
+                "на Google Диске: среди ваших файлов её не видно, и место на Диске она не занимает.\n\n" +
+                "После переустановки Unforget с тем же аккаунтом Google события вернутся сами.\n\n" +
+                "Нужно, чтобы в настройках Android было включено резервное копирование Google.")
+            .setNegativeButton("Закрыть", null)
+            .setPositiveButton("Настройки Android") { _, _ -> openBackupSettings() }
+            .show()
+    }
+
+    private fun openBackupSettings() {
+        try {
+            startActivity(Intent("com.google.android.gms.backup.ACTION_BACKUP_SETTINGS"))
+        } catch (_: ActivityNotFoundException) {
+            message("Откройте Настройки Android → Google → Резервное копирование")
+        }
     }
 
     private fun retentionLabel(days: Int) = when (days) {

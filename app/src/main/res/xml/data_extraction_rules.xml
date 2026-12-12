@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 and newer: the same files for the Google Drive backup and for moving to a new device. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="sharedpref" path="reminders.xml" />
+        <include domain="sharedpref" path="preferences.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="sharedpref" path="reminders.xml" />
+        <include domain="sharedpref" path="preferences.xml" />
+    </device-transfer>
+</data-extraction-rules>

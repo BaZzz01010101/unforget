@@ -1,5 +1,6 @@
 package io.github.bazzz01010101.unforget
 
+import android.app.ActivityManager
 import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
@@ -8,11 +9,8 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.widget.RemoteViews
-import android.media.AudioAttributes
-import android.media.RingtoneManager
-import android.net.Uri
 import android.os.Build
+import android.widget.RemoteViews
 import java.time.Instant
 
 internal const val EXTRA_ID = "reminderId"
@@ -46,6 +44,7 @@ internal class ReminderAlarms(private val context: Context) {
     fun update(reminder: Reminder): Boolean {
         if (!store.update(reminder)) return false
         schedule(reminder)
+        Ringer.stop(reminder.id)
         notifications.cancel(reminder.id)
         return true
     }
@@ -91,6 +90,7 @@ internal class ReminderAlarms(private val context: Context) {
 
     private fun cancel(reminder: Reminder) {
         alarms.cancel(broadcast(reminder, ACTION_FIRE))
+        Ringer.stop(reminder.id)
         notifications.cancel(reminder.id)
     }
 
@@ -105,31 +105,73 @@ internal class ReminderAlarms(private val context: Context) {
         )
         if (!store.update(next)) return
         schedule(next)
-        notify(next)
+        signal(next)
+    }
+
+    /**
+     * Shows a fired reminder and rings for it. The app plays the sound and vibration itself, from a foreground
+     * service while exact alarms are allowed, so they don't depend on the notification channel's settings.
+     */
+    private fun signal(reminder: Reminder) {
+        ensureChannel()
+        val rings = preferences.sound || preferences.vibration
+        // Without exact-alarm access the alarm can't start a foreground service, and Android 14 refuses the type.
+        val service = rings && hasExactAccess() && try {
+            context.startForegroundService(AlertService.intent(context, reminder.id))
+            true
+        } catch (_: IllegalStateException) {
+            false // ForegroundServiceStartNotAllowedException: ring from this process while it lives.
+        }
+        if (!service) {
+            notifications.notify(reminder.id, notice(reminder))
+            if (rings) Ringer.start(context, reminder.id)
+        }
+        // A blocked notification can't show the alert, but an open app may show it directly.
+        if (!canShowNotifications() && appInForeground()) {
+            context.startActivity(AlertActivity.intent(context, reminder.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
     }
 
     fun restore() {
+        ensureChannel()
         store.all().forEach(::schedule)
         refreshArchiveExpiry()
     }
 
-    private fun soundUri() = preferences.ringtone?.let(Uri::parse)
-        ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+    fun channel(): NotificationChannel? {
+        ensureChannel()
+        return notifications.getNotificationChannel(CHANNEL_ID)
+    }
 
-    fun channelId() = "alerts-${preferences.sound}-${preferences.vibration}-${soundUri().hashCode()}"
+    fun canShowNotifications() = notifications.areNotificationsEnabled() &&
+        channel()?.importance != NotificationManager.IMPORTANCE_NONE
 
-    private fun notify(reminder: Reminder) {
-        if (!notifications.areNotificationsEnabled()) return
-        val uri = soundUri()
-        val channelId = channelId()
-        val channel = NotificationChannel(channelId, "Напоминания", NotificationManager.IMPORTANCE_HIGH)
-        channel.enableVibration(preferences.vibration)
-        channel.setSound(
-            if (preferences.sound) uri else null,
-            AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build()
-        )
-        notifications.createNotificationChannel(channel)
+    private fun appInForeground(): Boolean {
+        val state = ActivityManager.RunningAppProcessInfo()
+        ActivityManager.getMyMemoryState(state)
+        return state.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND ||
+            state.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE
+    }
 
+    /**
+     * One silent, high-importance channel shows the alert; [Ringer] makes the sound. Earlier versions made a
+     * sounding channel per sound setting ("alerts-…"), and Android keeps a user's changes to a channel for
+     * good: a channel muted in settings stays muted. Those channels are removed.
+     */
+    private fun ensureChannel() {
+        if (notifications.getNotificationChannel(CHANNEL_ID) == null) {
+            val channel = NotificationChannel(CHANNEL_ID, "Напоминания", NotificationManager.IMPORTANCE_HIGH)
+            channel.description = "Сигнал о событии. Звук и вибрацию сигнала настраивают в Unforget."
+            channel.setSound(null, null)
+            channel.enableVibration(false)
+            notifications.createNotificationChannel(channel)
+        }
+        notifications.notificationChannels.filter { it.id.startsWith("alerts-") }
+            .forEach { notifications.deleteNotificationChannel(it.id) }
+    }
+
+    internal fun notice(reminder: Reminder): Notification {
+        ensureChannel()
         val details = Intent(context, AlertActivity::class.java)
             .setAction("alert:${reminder.id}")
             .putExtra(EXTRA_ID, reminder.id)
@@ -144,12 +186,13 @@ internal class ReminderAlarms(private val context: Context) {
             setOnClickPendingIntent(R.id.notice_first, broadcast(reminder, ACTION_FIRST, preferences.firstSnooze))
             setOnClickPendingIntent(R.id.notice_second, broadcast(reminder, ACTION_SECOND, preferences.secondSnooze))
         }
-        val notice = Notification.Builder(context, channelId)
+        val notice = Notification.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(ACCENT)
             .setContentTitle(reminder.title)
             .setContentText(Formats.dateTime(reminder.eventAt))
             .setContentIntent(page)
+            .setDeleteIntent(broadcast(reminder, ACTION_SILENCE))
             .setCategory(Notification.CATEGORY_ALARM)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setShowWhen(false)
@@ -159,7 +202,11 @@ internal class ReminderAlarms(private val context: Context) {
         if (Build.VERSION.SDK_INT < 34 || notifications.canUseFullScreenIntent()) {
             notice.setFullScreenIntent(page, true)
         }
-        notifications.notify(reminder.id, notice.build())
+        if (Build.VERSION.SDK_INT >= 31) {
+            // As the ringing service's notification it would otherwise appear only after about 10 seconds.
+            notice.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+        }
+        return notice.build()
     }
 
     private fun broadcast(reminder: Reminder, action: String, minutes: Int = 0) = PendingIntent.getBroadcast(
@@ -173,6 +220,8 @@ internal class ReminderAlarms(private val context: Context) {
     )
 
     companion object {
+        const val CHANNEL_ID = "signals"
+        const val ACTION_SILENCE = "io.github.bazzz01010101.unforget.SILENCE"
         const val ACTION_PURGE = "io.github.bazzz01010101.unforget.PURGE"
         const val ACTION_FIRE = "io.github.bazzz01010101.unforget.FIRE"
         const val ACTION_FINISH = "io.github.bazzz01010101.unforget.FINISH"
@@ -190,6 +239,7 @@ class ReminderReceiver : BroadcastReceiver() {
         when (intent.action) {
             ReminderAlarms.ACTION_PURGE -> alarms.refreshArchiveExpiry()
             ReminderAlarms.ACTION_FIRE -> alarms.fire(id, revision)
+            ReminderAlarms.ACTION_SILENCE -> Ringer.stop(id) // The notification was swiped away.
             ReminderAlarms.ACTION_FINISH, ReminderAlarms.ACTION_FIRST, ReminderAlarms.ACTION_SECOND -> {
                 val reminder = ReminderStore(context).find(id) ?: return
                 if (reminder.revision != revision || !reminder.fired) return

@@ -46,6 +46,16 @@ internal object Formats {
 
     fun secondsLeft(millis: Long): Long = ((millis + 999) / 1000).coerceIn(1, 59)
 
+    /**
+     * Time left until a signal: seconds below one minute, then minutes rounded to the nearest whole
+     * minute (90 s → 2 min, 89 s → 1 min). Use the clock time from 59.5 minutes onward.
+     */
+    fun countdown(millis: Long): String? = when {
+        millis <= 0 -> null
+        millis < 60_000 -> "${secondsLeft(millis)} с"
+        else -> ((millis + 30_000) / 60_000).takeIf { it < 60 }?.let { "$it мин" }
+    }
+
     fun durationParts(minutes: Int): Pair<String, String> = when {
         minutes < 60 -> {
             val text = minutes.toString()

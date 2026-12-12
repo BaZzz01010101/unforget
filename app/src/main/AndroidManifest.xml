@@ -5,6 +5,8 @@
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
 
     <queries>
         <intent>
@@ -12,8 +14,13 @@
         </intent>
     </queries>
 
+    <!-- Android backs the events and settings up to a hidden app folder in the user's Google Drive. -->
     <application
-        android:allowBackup="false"
+        android:allowBackup="true"
+        android:backupAgent=".EventBackupAgent"
+        android:fullBackupOnly="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:label="@string/app_name"
@@ -48,6 +55,10 @@
             android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleTop" />
+        <service
+            android:name=".AlertService"
+            android:exported="false"
+            android:foregroundServiceType="systemExempted" />
         <receiver android:name=".ReminderReceiver" android:exported="false" />
         <receiver android:name=".ScheduleRestoreReceiver" android:exported="false">
             <intent-filter>
