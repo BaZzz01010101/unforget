@@ -290,8 +290,9 @@ open class EditorActivity : Activity() {
         signalPoint = EditorPoint(signal.toLocalDate(), signal.toLocalTime())
     }
 
+    /** Moving the event moves the reminder with it, as far ahead as it was; a half-set reminder only gets its gaps filled. */
     private fun eventEdited() {
-        if (signalPoint == EditorPoint()) applyAdvance()
+        if (signalPoint == EditorPoint() || signalPoint.at(zone) != null) applyAdvance()
         else signalPoint = signalPoint.fillFrom(eventPoint)
         updateFields()
     }

@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.text.TextUtils
 import android.view.Gravity
+import android.view.Menu
 import android.view.View
 import android.widget.CheckBox
 import android.widget.FrameLayout
@@ -33,6 +34,7 @@ class MainActivity : Activity() {
     private val store by lazy { ReminderStore(this) }
     private val alarms by lazy { ReminderAlarms(this) }
     private val handler = Handler(Looper.getMainLooper())
+    private val files = FileTransfer(this) { draw() }
     private var displayedDay = LocalDate.now()
     private val ticker = object : Runnable {
         override fun run() {
@@ -73,6 +75,12 @@ class MainActivity : Activity() {
         root.addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
         page(root)
         alarms.restore()
+        files.restore(state)
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        files.onResult(requestCode, resultCode, data)
     }
 
     override fun onStart() {
@@ -95,6 +103,7 @@ class MainActivity : Activity() {
 
     override fun onSaveInstanceState(state: Bundle) {
         state.putIntegerArrayList("selected", ArrayList(selected))
+        files.save(state)
         super.onSaveInstanceState(state)
     }
 
@@ -112,6 +121,8 @@ class MainActivity : Activity() {
             val menu = iconButton(R.drawable.ic_menu, "Меню") {}
             menu.setOnClickListener {
                 PopupMenu(this, menu).apply {
+                    setForceShowIcon(true)
+                    this.menu.setGroupDividerEnabled(true)
                     menuItems(this)
                     show()
                 }
@@ -281,42 +292,55 @@ class MainActivity : Activity() {
         draw()
     }
 
+    /** The overflow menu in three groups: the other lists, events in files, and the app itself. */
     private fun menuItems(popup: PopupMenu) {
-        for (list in listOf(EventList.COMPLETED, EventList.TRASH)) {
-            popup.menu.add(list.label).setOnMenuItemClickListener {
-                startActivity(Intent(this, ArchiveActivity::class.java).putExtra("list", list.name))
-                true
+        fun item(group: Int, title: String, icon: Int, action: () -> Unit) {
+            popup.menu.add(group, Menu.NONE, Menu.NONE, title).apply {
+                setIcon(icon)
+                iconTintList = ColorStateList.valueOf(MUTED)
+                setOnMenuItemClickListener { action(); true }
             }
         }
-        popup.menu.add("Настройки").setOnMenuItemClickListener {
-            startActivity(Intent(this, SettingsActivity::class.java))
-            true
-        }
-        popup.menu.add("Голосовые команды").setOnMenuItemClickListener {
-            val examples = column().apply {
-                setPadding(dp(20), 0, dp(20), dp(12))
-                for ((heading, phrases) in listOf(
-                    "Время" to listOf("Через 15 минут проверить почту", "Завтра в семь утра позвонить",
-                        "Завтра вечером в 7 позвонить", "Через 3 дня в 10 позвонить", "Через два месяца в 10 продлить полис"),
-                    "Заранее" to listOf("Во вторник в 13:00 встреча, предупреди за полчаса"),
-                    "Повторы" to listOf("Каждое утро в 8 зарядка", "По будням в 18 проверить почту",
-                        "По понедельникам и пятницам в 9 спорт", "По выходным в 10 рынок",
-                        "Каждые 2 недели в субботу в 10 уборка", "Каждые 3 дня полить цветы",
-                        "Каждый год 5 марта в 12 поздравить Анну"),
-                    "В течение дня" to listOf("Каждый час с 9 до 18 сделать перерыв",
-                        "Каждые полчаса пить воду", "Принять таблетки в 13:00, повторять каждые 4 часа"),
-                    "Числа и дни месяца" to listOf("Каждое 15 число в 10 оплатить интернет",
-                        "В первый понедельник месяца в 10 планёрка", "В последний день месяца в 18 снять показания",
-                        "В предпоследний рабочий день месяца в 10 проверить счета")
-                )) {
-                    fill(sectionHeader(heading))
-                    phrases.forEach { fill(label(it, SIZE_BODY, INK).apply { setPadding(0, dp(4), 0, dp(6)) }) }
-                }
-            }
-            AlertDialog.Builder(this).setTitle("Голосовые команды").setView(scroll(examples))
-                .setPositiveButton("Закрыть", null).show()
-            true
-        }
+        item(LISTS, EventList.COMPLETED.label, R.drawable.ic_check) { openList(EventList.COMPLETED) }
+        item(LISTS, EventList.TRASH.label, R.drawable.ic_delete) { openList(EventList.TRASH) }
+        item(FILES, "Экспорт", R.drawable.ic_export) { files.export() }
+        item(FILES, "Импорт", R.drawable.ic_import) { files.import() }
+        item(APP, "Настройки", R.drawable.ic_settings) { startActivity(Intent(this, SettingsActivity::class.java)) }
+        item(APP, "Голосовые команды", R.drawable.ic_voice, ::showVoiceCommands)
     }
 
+    private fun openList(list: EventList) {
+        startActivity(Intent(this, ArchiveActivity::class.java).putExtra("list", list.name))
+    }
+
+    private fun showVoiceCommands() {
+        val examples = column().apply {
+            setPadding(dp(20), 0, dp(20), dp(12))
+            for ((heading, phrases) in listOf(
+                "Время" to listOf("Через 15 минут проверить почту", "Завтра в семь утра позвонить",
+                    "Завтра вечером в 7 позвонить", "Через 3 дня в 10 позвонить", "Через два месяца в 10 продлить полис"),
+                "Заранее" to listOf("Во вторник в 13:00 встреча, предупреди за полчаса"),
+                "Повторы" to listOf("Каждое утро в 8 зарядка", "По будням в 18 проверить почту",
+                    "По понедельникам и пятницам в 9 спорт", "По выходным в 10 рынок",
+                    "Каждые 2 недели в субботу в 10 уборка", "Каждые 3 дня полить цветы",
+                    "Каждый год 5 марта в 12 поздравить Анну"),
+                "В течение дня" to listOf("Каждый час с 9 до 18 сделать перерыв",
+                    "Каждые полчаса пить воду", "Принять таблетки в 13:00, повторять каждые 4 часа"),
+                "Числа и дни месяца" to listOf("Каждое 15 число в 10 оплатить интернет",
+                    "В первый понедельник месяца в 10 планёрка", "В последний день месяца в 18 снять показания",
+                    "В предпоследний рабочий день месяца в 10 проверить счета")
+            )) {
+                fill(sectionHeader(heading))
+                phrases.forEach { fill(label(it, SIZE_BODY, INK).apply { setPadding(0, dp(4), 0, dp(6)) }) }
+            }
+        }
+        AlertDialog.Builder(this).setTitle("Голосовые команды").setView(scroll(examples))
+            .setPositiveButton("Закрыть", null).show()
+    }
+
+    private companion object {
+        const val LISTS = 1
+        const val FILES = 2
+        const val APP = 3
+    }
 }

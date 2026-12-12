@@ -243,16 +243,12 @@ internal fun Activity.editRecurrence(initial: Recurrence, start: LocalDateTime, 
     }
     content.addView(hoursBlock, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
 
-    val summary = label("", SIZE_BODY, ACCENT, medium = true).apply {
-        setPadding(0, dp(12), 0, 0)
-        accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-    }
-    val upcoming = column().apply { setPadding(0, dp(6), 0, 0) }
+    // The fields above already say what the rule is; the next times show it in dates.
+    val upcoming = column().apply { setPadding(0, dp(16), 0, 0) }
     val warning = label("", SIZE_SMALL, ALERT).apply {
         setPadding(0, dp(8), 0, 0)
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
     }
-    content.fill(summary)
     content.fill(upcoming)
     content.fill(warning)
 
@@ -298,11 +294,10 @@ internal fun Activity.editRecurrence(initial: Recurrence, start: LocalDateTime, 
 
         val issue = problem()
         val rule = build()
-        summary.text = rule.label
-        summary.visibility = if (repeating && issue == null) View.VISIBLE else View.GONE
         warning.text = issue.orEmpty()
         warning.visibility = if (issue == null) View.GONE else View.VISIBLE
         upcoming.removeAllViews()
+        upcoming.visibility = if (repeating && issue == null) View.VISIBLE else View.GONE
         if (repeating && issue == null) {
             val now = ZonedDateTime.now(ZoneId.systemDefault())
             upcoming.fill(label("Ближайшие", SIZE_SMALL, MUTED))
