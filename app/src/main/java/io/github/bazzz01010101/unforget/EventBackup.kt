@@ -27,7 +27,7 @@ internal data class EventBackup(val events: List<Reminder>, val completedDays: I
                 require(row.get("title") is String && row.get("timer") is Boolean && row.get("fired") is Boolean)
                 require(row.get("list") is String && row.get("recurrence") is String)
                 EventList.valueOf(row.getString("list"))
-                Recurrence.valueOf(row.getString("recurrence"))
+                requireNotNull(Recurrence.parse(row.getString("recurrence")))
                 require(row.getLong("id") in 1..Int.MAX_VALUE.toLong())
                 require(row.getLong("eventAt") in timestamps && row.getLong("nextAlertAt") in timestamps)
                 require(row.getLong("advanceMinutes") in 0..(timestamps.last - timestamps.first) / 60000)
@@ -52,7 +52,7 @@ internal data class EventBackup(val events: List<Reminder>, val completedDays: I
         fun writeRecords(events: List<Reminder>) = JSONArray().apply {
             for (r in events) put(JSONObject().put("id", r.id).put("title", r.title).put("eventAt", r.eventAt)
                 .put("nextAlertAt", r.nextAlertAt).put("advanceMinutes", r.advanceMinutes).put("timer", r.timer)
-                .put("fired", r.fired).put("revision", r.revision).put("recurrence", r.recurrence.name)
+                .put("fired", r.fired).put("revision", r.revision).put("recurrence", r.recurrence.encode())
                 .put("seriesAnchor", r.seriesAnchor?.toString()).put("list", r.list.name).put("archivedAt", r.archivedAt)
                 .put("triggeredAt", r.triggeredAt))
         }

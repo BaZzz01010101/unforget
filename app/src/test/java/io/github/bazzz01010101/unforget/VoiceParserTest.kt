@@ -1,5 +1,6 @@
 package io.github.bazzz01010101.unforget
 
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZonedDateTime
@@ -171,5 +172,81 @@ class VoiceParserTest {
         check("напомни, что надо купить молоко", "надо купить молоко", null, null)
         check("каждый будний день в 9:00 стендап", "стендап", "2026-12-17", LocalTime.of(9, 0), repeat = Recurrence.WEEKDAYS)
         check("раз в неделю в 10:00 уборка", "уборка", "2026-12-23", LocalTime.of(10, 0), repeat = Recurrence.WEEKLY)
+    }
+
+    @Test fun repeatsOnChosenDays() {
+        val monFri = Recurrence(Frequency.WEEKS, 1, setOf(DayOfWeek.MONDAY, DayOfWeek.FRIDAY))
+        check("по понедельникам и пятницам в 9:00 спорт", "спорт", "2026-12-18", LocalTime.of(9, 0), repeat = monFri)
+        check("спорт в 9:00 по понедельникам и пятницам", "спорт", "2026-12-18", LocalTime.of(9, 0), repeat = monFri)
+        check("в 9:00 спорт каждый понедельник и пятницу", "спорт", "2026-12-18", LocalTime.of(9, 0), repeat = monFri)
+        check("спорт в 9:00 по понедельникам, средам и пятницам", "спорт", "2026-12-18", LocalTime.of(9, 0),
+            repeat = Recurrence(Frequency.WEEKS, 1, setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY)))
+        check("каждый вторник и четверг в 19:00 английский", "английский", "2026-12-17", LocalTime.of(19, 0),
+            repeat = Recurrence(Frequency.WEEKS, 1, setOf(DayOfWeek.TUESDAY, DayOfWeek.THURSDAY)))
+        check("по выходным в 10:00 рынок", "рынок", "2026-12-19", LocalTime.of(10, 0),
+            repeat = Recurrence(Frequency.WEEKS, weekdays = Recurrence.WEEKEND))
+        check("рынок каждые выходные в 10:00", "рынок", "2026-12-19", LocalTime.of(10, 0),
+            repeat = Recurrence(Frequency.WEEKS, weekdays = Recurrence.WEEKEND))
+        check("каждые 2 недели в субботу в 10:00 уборка", "уборка", "2026-12-19", LocalTime.of(10, 0),
+            repeat = Recurrence(Frequency.WEEKS, 2, setOf(DayOfWeek.SATURDAY)))
+        check("бассейн раз в две недели по средам в 18:00", "бассейн", "2026-12-16", LocalTime.of(18, 0),
+            repeat = Recurrence(Frequency.WEEKS, 2, setOf(DayOfWeek.WEDNESDAY)))
+        check("каждые 3 дня полить цветы", "полить цветы", "2026-12-19", LocalTime.of(9, 0),
+            repeat = Recurrence(Frequency.DAYS, 3))
+        // A weekday or weekend without a repeat cue selects one day.
+        check("в выходные съездить на дачу", "в выходные съездить на дачу", null, null)
+    }
+
+    @Test fun repeatsOnDaysOfTheMonth() {
+        val firstMonday = Recurrence(Frequency.MONTHS, 1, setOf(DayOfWeek.MONDAY), MonthRule.WEEKDAY, 1)
+        check("в первый понедельник месяца в 10:00 планёрка", "планёрка", "2027-01-04", LocalTime.of(10, 0), repeat = firstMonday)
+        check("планёрка каждый месяц в первый понедельник в 10:00", "планёрка", "2027-01-04", LocalTime.of(10, 0), repeat = firstMonday)
+        check("в 1-й понедельник месяца в 10:00 планёрка", "планёрка", "2027-01-04", LocalTime.of(10, 0), repeat = firstMonday)
+        check("в последнюю пятницу каждого месяца в 17:00 отчёт", "отчёт", "2026-12-25", LocalTime.of(17, 0),
+            repeat = Recurrence(Frequency.MONTHS, 1, setOf(DayOfWeek.FRIDAY), MonthRule.WEEKDAY, -1))
+        for (phrase in listOf("каждое 15 число в 10:00 оплатить интернет", "оплатить интернет каждого 15 числа в 10:00",
+            "в 10:00 оплатить интернет 15 числа каждого месяца", "каждый месяц 15-го в 10:00 оплатить интернет",
+            "ежемесячно 15 числа в 10:00 оплатить интернет")) {
+            check(phrase, "оплатить интернет", "2027-01-15", LocalTime.of(10, 0), repeat = Recurrence.MONTHLY)
+        }
+        check("оплатить интернет 20 числа каждого месяца", "оплатить интернет", "2026-12-20", LocalTime.of(9, 0),
+            repeat = Recurrence.MONTHLY)
+        check("каждые 3 месяца 20 числа поверить счётчик", "поверить счётчик", "2026-12-20", LocalTime.of(9, 0),
+            repeat = Recurrence(Frequency.MONTHS, 3))
+        // A day of the month without a repeat word is the next such day.
+        check("15 числа позвонить", "позвонить", "2027-01-15", LocalTime.of(9, 0))
+        check("20 числа в 10:00 позвонить", "позвонить", "2026-12-20", LocalTime.of(10, 0))
+        check("16 числа в 10:00 позвонить", "позвонить", "2027-01-16", LocalTime.of(10, 0))
+    }
+
+    @Test fun repeatsWithinADay() {
+        fun hourly(phrase: String, title: String, time: LocalTime, rule: Recurrence, advance: Long = 0) {
+            val draft = VoiceParser.parse(phrase, wednesday, LocalTime.of(9, 0))
+            assertEquals(phrase, Draft(title, wednesday.toLocalDate(), time, advance, false, rule, wednesday.toLocalDate()), draft)
+        }
+        val nine = LocalTime.of(9, 0)
+        val six = LocalTime.of(18, 0)
+        hourly("каждый час с 9 до 18 сделать перерыв", "сделать перерыв", LocalTime.of(16, 0),
+            Recurrence(Frequency.HOURS, from = nine, until = six))
+        hourly("сделать перерыв с 9:00 до 18:00, повторять каждый час", "сделать перерыв", LocalTime.of(16, 0),
+            Recurrence(Frequency.HOURS, from = nine, until = six))
+        hourly("сделать перерыв каждый час с 9 утра до 6 вечера", "сделать перерыв", LocalTime.of(16, 0),
+            Recurrence(Frequency.HOURS, from = nine, until = six))
+        hourly("сделать перерыв, повторять каждый час", "сделать перерыв", LocalTime.of(16, 0),
+            Recurrence(Frequency.HOURS, from = LocalTime.of(16, 0)))
+        hourly("по будням с 9 до 18 каждые 2 часа размяться", "размяться", LocalTime.of(17, 0),
+            Recurrence(Frequency.HOURS, 2, Recurrence.WORKWEEK, from = nine, until = six))
+        hourly("принять таблетки в 13:00, повторять каждые 4 часа, предупреди за 10 минут", "принять таблетки",
+            LocalTime.of(17, 0), Recurrence(Frequency.HOURS, 4, from = LocalTime.of(13, 0)), advance = 10)
+        hourly("каждые полчаса пить воду", "пить воду", LocalTime.of(15, 30),
+            Recurrence(Frequency.MINUTES, 30, from = LocalTime.of(15, 30)))
+        hourly("пить воду каждые 2 часа до 20:00", "пить воду", LocalTime.of(17, 0),
+            Recurrence(Frequency.HOURS, 2, from = LocalTime.of(17, 0), until = LocalTime.of(20, 0)))
+        hourly("каждые 15 минут с 15:00 до 16:00 проверить духовку", "проверить духовку", LocalTime.of(15, 15),
+            Recurrence(Frequency.MINUTES, 15, from = LocalTime.of(15, 0), until = LocalTime.of(16, 0)))
+        // A window that has closed for today starts tomorrow.
+        val late = VoiceParser.parse("каждый час с 9 до 12 сделать перерыв", wednesday, null)
+        assertEquals(LocalDate.of(2026, 12, 17), late.date)
+        assertEquals(nine, late.time)
     }
 }

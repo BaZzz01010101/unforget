@@ -57,16 +57,11 @@ internal data class Reminder(
     )
 
     fun nextInSeries(now: Instant, zone: ZoneId): Reminder? {
-        if (recurrence == Recurrence.ONCE) return null
+        if (recurrence.once) return null
         val current = Instant.ofEpochMilli(eventAt).atZone(zone)
         val anchor = seriesAnchor ?: current.toLocalDateTime()
         val threshold = maxOf(current.toInstant(), now)
-        val date = recurrence.onOrAfter(threshold.atZone(zone).toLocalDate(), anchor.toLocalDate())
-        var event = date.atTime(anchor.toLocalTime()).atZone(zone)
-        if (!event.toInstant().isAfter(threshold)) {
-            event = recurrence.onOrAfter(date.plusDays(1), anchor.toLocalDate()).atTime(anchor.toLocalTime()).atZone(zone)
-        }
-        val next = withEvent(event)
+        val next = withEvent(recurrence.next(threshold.atZone(zone), anchor))
         return next.copy(seriesAnchor = anchor, nextAlertAt = maxOf(next.nextAlertAt, now.toEpochMilli()))
     }
 

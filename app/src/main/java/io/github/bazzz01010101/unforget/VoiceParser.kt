@@ -23,6 +23,8 @@ internal object VoiceParser {
     private val tens = numbers.filterValues { it in 20..90 }.keys.joinToString("|")
     private val ones = numbers.filterValues { it in 1..9 }.keys.joinToString("|")
     private val number = """(?:\d{1,5}|(?:$tens)\s+(?:$ones)|$wordNumber)"""
+    /** A count expressed in digits or words up to one hundred. */
+    internal val countPattern = number
     private val unit = """минут(?:а|у|ы)?|час(?:а|ов)?|день|дня|дней|сутки|суток|недел(?:ю|и|ь)|месяц(?:а|ев)?|год(?:а)?|лет"""
     private val portion = """(?:(?:$number)\s+)?(?:$unit)(?![\p{L}\d])"""
     private val units = Regex("""(?:($number)\s+)?($unit)(?![\p{L}\d])""")
@@ -80,16 +82,27 @@ internal object VoiceParser {
         }
         fun passed(date: LocalDate, time: LocalTime) = !date.atTime(time).atZone(now.zone).isAfter(now)
 
-        val repeat = RepeatSpeech.find(title, today)
-        if (repeat != null) {
-            remove(repeat.range)
-            hear(repeat.period)
-        }
+        val spoken = RepeatSpeech.find(title, today)
+        // Cut from the end, so the earlier ranges still point at the same words.
+        spoken?.ranges?.sortedByDescending { it.first }?.forEach(::remove)
+        spoken?.let { hear(it.period) }
+        val repeat = spoken?.takeUnless { it.rule.once }
+        val namedMonthDay = spoken?.dayOfMonth.takeIf { repeat == null }
         val advanceMatch = match(advance)
         val warning = advanceMatch?.let { interval(it.groupValues[1].ifEmpty { it.groupValues[2] }) }
         if (advanceMatch != null) remove(advanceMatch.range)
 
         fun result(date: LocalDate?, time: LocalTime?): Draft {
+            val rule = repeat?.rule
+            if (rule != null && rule.intraday) {
+                // Without a start, an hourly repeat starts one step from now; the window opens at the start.
+                val start = time ?: rule.from ?: now.plusMinutes(rule.stepMinutes).toLocalTime().truncatedTo(ChronoUnit.MINUTES)
+                val window = rule.copy(from = rule.from ?: start)
+                val first = window.firstAt((date ?: today).atTime(start), now)
+                val advanceMinutes = warning?.let { Duration.between(it.shift(first, -1), first).toMinutes() } ?: 0L
+                return Draft(clean(title), first.toLocalDate(), first.toLocalTime(), advanceMinutes, false,
+                    window, first.toLocalDate())
+            }
             val anchor = repeat?.anchor ?: date ?: today
             var first = repeat?.rule?.onOrAfter(date ?: today, anchor) ?: date
             if (repeat != null && first == today && time != null && passed(today, time)) {
@@ -131,6 +144,9 @@ internal object VoiceParser {
                 match(weekday)?.takeIf { dayOfWeek(it) == found.dayOfWeek }?.let { remove(it.range) }
             }
         }
+        // A request to call on the 15th means the next 15th.
+        val monthDay = namedMonthDay?.takeIf { date == null && dateMatch == null }
+        if (monthDay != null) date = nextMonthDay(monthDay, today)
         if (date == null && dateMatch == null) {
             match(dateWords)?.let {
                 val days = when (it.groupValues[1]) {
@@ -161,14 +177,14 @@ internal object VoiceParser {
             }
             val hour = hourOf(clockHit.hour, period)
             time = LocalTime.of(hour, clockHit.minute)
-            if (repeat == null && dateMatch == null && (date == null || saidToday)) {
+            if (repeat == null && dateMatch == null && monthDay == null && (date == null || saidToday)) {
                 val next = nextTime(hour, clockHit.minute, period.isNotEmpty() || clockHit.fixed, now)
                 if (date == null || next.toLocalDate() == today) {
                     date = next.toLocalDate()
                     time = next.toLocalTime()
                 }
             }
-        } else if (date != null || repeat != null) {
+        } else if ((date != null || repeat != null) && repeat?.rule?.intraday != true) {
             time = dayPartTime(period, defaultTime)
                 ?: relativeTime?.toLocalTime()?.truncatedTo(ChronoUnit.MINUTES)
                 ?: defaultTime
@@ -177,6 +193,7 @@ internal object VoiceParser {
         }
         val day = date
         if (namedWeekday && day == today && time != null && passed(today, time)) date = today.plusWeeks(1)
+        if (monthDay != null && day == today && time != null && passed(today, time)) date = nextMonthDay(monthDay, today.plusDays(1))
         return result(date, time)
     }
 
@@ -207,7 +224,7 @@ internal object VoiceParser {
         }
     }
 
-    private fun hourOf(hour: Int, period: String): Int = when (period) {
+    internal fun hourOf(hour: Int, period: String): Int = when (period) {
         "утра", "утром" -> if (hour == 12) 0 else hour
         "ночи", "ночью" -> when (hour) {
             12 -> 0
@@ -236,7 +253,7 @@ internal object VoiceParser {
         .trim(' ', ',', '.', ':', '—', '-')
         .replace(Regex("""\s{2,}"""), " ")
 
-    private fun numeric(value: String): Int = value.toIntOrNull()
+    internal fun numeric(value: String): Int = value.toIntOrNull()
         ?: value.split(Regex("""\s+""")).sumOf { numbers[it] ?: 0 }
 
     internal fun dayOfMonth(value: String): Int = value.toIntOrNull() ?: when {
@@ -245,6 +262,11 @@ internal object VoiceParser {
         value.startsWith("двадцать ") -> 21 + ordinal.indexOf(value.substringAfterLast(' '))
         else -> ordinal.indexOf(value) + 1
     }
+
+    /** The first day on or after [from] that is the [day]th of its month; months without that day are skipped. */
+    private fun nextMonthDay(day: Int, from: LocalDate): LocalDate =
+        generateSequence(java.time.YearMonth.from(from)) { it.plusMonths(1) }
+            .filter { day <= it.lengthOfMonth() }.map { it.atDay(day) }.first { !it.isBefore(from) }
 
     private data class Interval(val months: Long = 0, val weeks: Long = 0, val days: Long = 0, val minutes: Long = 0) {
         fun shift(base: ZonedDateTime, direction: Int): ZonedDateTime = base

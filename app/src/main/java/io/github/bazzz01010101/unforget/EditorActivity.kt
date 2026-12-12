@@ -24,6 +24,7 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 
 open class EditorActivity : Activity() {
     protected open val compact = false
@@ -146,19 +147,22 @@ open class EditorActivity : Activity() {
         }
         body.fill(morningHint)
         repeatField = field("Повторять") {
-            val rules = Recurrence.entries
-            AlertDialog.Builder(this).setTitle("Повторять")
-                .setSingleChoiceItems(rules.map { it.label }.toTypedArray(), draft.recurrence.ordinal) { dialog, index ->
-                    val rule = rules[index]
-                    if (rule != draft.recurrence) {
-                        val base = draft.date ?: LocalDate.now(zone)
-                        draft = draft.copy(recurrence = rule, anchorDate = base,
-                            date = if (rule == Recurrence.ONCE) draft.date else rule.onOrAfter(base, base))
-                        applyAdvance()
-                        updateFields()
+            val base = draft.date ?: LocalDate.now(zone)
+            // Without a time, repeats within a day start on the next whole hour.
+            val start = base.atTime(draft.time ?: LocalTime.now(zone).truncatedTo(ChronoUnit.HOURS).plusHours(1))
+            editRecurrence(draft.recurrence, start) { rule ->
+                if (rule != draft.recurrence) {
+                    draft = if (rule.once) draft.copy(recurrence = rule, anchorDate = base) else {
+                        val first = rule.firstAt(start, ZonedDateTime.now(zone))
+                        // Repeats within a day set the hour too; the others keep the hour as it was.
+                        draft.copy(recurrence = rule, date = first.toLocalDate(),
+                            time = if (rule.intraday) first.toLocalTime() else draft.time,
+                            anchorDate = if (rule.intraday) first.toLocalDate() else base)
                     }
-                    dialog.dismiss()
-                }.show()
+                    applyAdvance()
+                    updateFields()
+                }
+            }
         }
         body.gap(8)
         body.fill(repeatField.view)
@@ -239,7 +243,7 @@ open class EditorActivity : Activity() {
             state.putString("date", draft.date?.toString())
             state.putString("time", draft.time?.toString())
             state.putBoolean("checkMorning", draft.checkMorning)
-            state.putString("recurrence", draft.recurrence.name)
+            state.putString("recurrence", draft.recurrence.encode())
             state.putString("anchorDate", draft.anchorDate?.toString())
             state.putLong("advance", draft.advanceMinutes)
         }
@@ -385,7 +389,7 @@ open class EditorActivity : Activity() {
             finish()
             return
         }
-        val anchor = if (draft.recurrence == Recurrence.ONCE) null else {
+        val anchor = if (draft.recurrence.once) null else {
             val previousEvent = current?.let { Instant.ofEpochMilli(it.eventAt).atZone(zone).toLocalTime() }
             val time = if (current?.recurrence == draft.recurrence && previousEvent == event.toLocalTime())
                 current.seriesAnchor?.toLocalTime() ?: event.toLocalTime() else event.toLocalTime()

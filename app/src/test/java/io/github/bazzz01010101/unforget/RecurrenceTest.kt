@@ -1,5 +1,6 @@
 package io.github.bazzz01010101.unforget
 
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -82,6 +83,84 @@ class RecurrenceTest {
         assertEquals(now.plusDays(1).toInstant().toEpochMilli(), next.eventAt)
         assertEquals(ms, next.nextAlertAt)
         assertEquals(2880, next.advanceMinutes)
+    }
+
+    @Test fun everyFewDaysWeeksMonthsAndYearsCountFromTheAnchor() {
+        val wednesday = LocalDate.parse("2026-12-16")
+        assertEquals(LocalDate.parse("2026-12-19"), Recurrence(Frequency.DAYS, 3).onOrAfter(wednesday.plusDays(1), wednesday))
+        val monFri = Recurrence(Frequency.WEEKS, 2, setOf(DayOfWeek.MONDAY, DayOfWeek.FRIDAY))
+        assertEquals(LocalDate.parse("2026-12-18"), monFri.onOrAfter(wednesday, wednesday))
+        assertEquals(LocalDate.parse("2026-12-28"), monFri.onOrAfter(LocalDate.parse("2026-12-19"), wednesday))
+        val everyOtherMonth = Recurrence(Frequency.MONTHS, 2)
+        val jan = LocalDate.parse("2026-01-31")
+        assertEquals(LocalDate.parse("2026-03-31"), everyOtherMonth.onOrAfter(jan.plusDays(1), jan))
+        assertEquals(LocalDate.parse("2026-05-31"), everyOtherMonth.onOrAfter(LocalDate.parse("2026-04-01"), jan))
+        val leap = LocalDate.parse("2024-02-29")
+        assertEquals(LocalDate.parse("2026-02-28"), Recurrence(Frequency.YEARS, 2).onOrAfter(leap.plusDays(1), leap))
+        val firstMonday = Recurrence(Frequency.MONTHS, 1, setOf(DayOfWeek.MONDAY), MonthRule.WEEKDAY, 1)
+        assertEquals(LocalDate.parse("2027-01-04"), firstMonday.onOrAfter(wednesday, wednesday))
+        val lastFriday = Recurrence(Frequency.MONTHS, 1, setOf(DayOfWeek.FRIDAY), MonthRule.WEEKDAY, -1)
+        assertEquals(LocalDate.parse("2026-12-25"), lastFriday.onOrAfter(wednesday, wednesday))
+        assertEquals(LocalDate.parse("2027-01-29"), lastFriday.onOrAfter(LocalDate.parse("2026-12-26"), wednesday))
+    }
+
+    @Test fun repeatsWithinADayStayInsideTheirWindowAndDays() {
+        val nineToSix = Recurrence(Frequency.HOURS, 2, Recurrence.WORKWEEK, from = LocalTime.of(9, 0), until = LocalTime.of(18, 0))
+        val anchor = LocalDate.parse("2026-12-16").atTime(9, 0)
+        fun at(text: String) = ZonedDateTime.parse("${text}+01:00[Europe/Madrid]")
+        assertEquals(at("2026-12-16T11:00"), nineToSix.next(at("2026-12-16T10:00"), anchor))
+        assertEquals(at("2026-12-17T09:00"), nineToSix.next(at("2026-12-16T17:00"), anchor))
+        assertEquals(at("2026-12-21T09:00"), nineToSix.next(at("2026-12-18T17:30"), anchor))
+        val quarters = Recurrence(Frequency.MINUTES, 45, from = LocalTime.of(9, 0), until = LocalTime.of(10, 30))
+        assertEquals(at("2026-12-16T10:30"), quarters.next(at("2026-12-16T09:45"), anchor))
+        assertEquals(at("2026-12-17T09:00"), quarters.next(at("2026-12-16T10:30"), anchor))
+        // Without an end the slots run to midnight and start again at the window's start.
+        val evening = Recurrence(Frequency.HOURS, 5, from = LocalTime.of(9, 0))
+        assertEquals(at("2026-12-17T09:00"), evening.next(at("2026-12-16T19:00"), anchor))
+
+        val ms = at("2026-12-16T17:00").toInstant().toEpochMilli()
+        val reminder = Reminder(1, "Размяться", ms, ms - 600000, 10, recurrence = nineToSix, seriesAnchor = anchor)
+        val next = reminder.nextInSeries(at("2026-12-16T17:00").toInstant(), zone)!!
+        assertEquals(at("2026-12-17T09:00").toInstant().toEpochMilli(), next.eventAt)
+        assertEquals(next.eventAt - 600000, next.nextAlertAt)
+    }
+
+    @Test fun storedRulesKeepTheOldNamesAndReadBackTheNewOnes() {
+        assertEquals("WEEKDAYS", Recurrence.WEEKDAYS.encode())
+        assertEquals("LAST_TWO_WORKDAYS", Recurrence.LAST_TWO_WORKDAYS.encode())
+        assertEquals("ONCE", Recurrence.ONCE.encode())
+        for (rule in listOf(
+            Recurrence(Frequency.WEEKS, 2, setOf(DayOfWeek.MONDAY, DayOfWeek.FRIDAY)),
+            Recurrence(Frequency.WEEKS, weekdays = Recurrence.WEEKEND),
+            Recurrence(Frequency.DAYS, 3),
+            Recurrence(Frequency.MONTHS, 3, monthRule = MonthRule.LAST_WORKDAY),
+            Recurrence(Frequency.MONTHS, 1, setOf(DayOfWeek.FRIDAY), MonthRule.WEEKDAY, -1),
+            Recurrence(Frequency.HOURS, 2, Recurrence.WORKWEEK, from = LocalTime.of(9, 0), until = LocalTime.of(18, 0)),
+            Recurrence(Frequency.MINUTES, 30, from = LocalTime.of(8, 15))
+        )) assertEquals(rule.encode(), rule, Recurrence.parse(rule.encode()))
+        for (key in Recurrence.LEGACY_NAMES) assertEquals(key, key, Recurrence.parse(key)!!.encode())
+        assertEquals(Recurrence(Frequency.WEEKS, 2, setOf(DayOfWeek.MONDAY, DayOfWeek.FRIDAY)), Recurrence.parse("WEEKS:2;days=1,5"))
+        for (bad in listOf("", "SOMETIMES", "DAYS:0", "HOURS:1;from=18:00;until=09:00", "WEEKS:1;days=9", "MONTHS:1;month=WEEKDAY"))
+            assertNull(bad, Recurrence.parse(bad))
+        assertEquals(Recurrence.ONCE, Recurrence.decode(null))
+    }
+
+    @Test fun labelsNameTheRule() {
+        assertEquals("По будням", Recurrence.WEEKDAYS.label)
+        assertEquals("Каждую неделю", Recurrence.WEEKLY.label)
+        assertEquals("Последний день месяца", Recurrence.LAST.label)
+        assertEquals("По выходным", Recurrence(Frequency.WEEKS, weekdays = Recurrence.WEEKEND).label)
+        assertEquals("Каждые 2 недели · пн, пт", Recurrence(Frequency.WEEKS, 2, setOf(DayOfWeek.MONDAY, DayOfWeek.FRIDAY)).label)
+        assertEquals("Каждые 3 дня", Recurrence(Frequency.DAYS, 3).label)
+        assertEquals("Каждый час · 09:00–18:00 · по будням",
+            Recurrence(Frequency.HOURS, 1, Recurrence.WORKWEEK, from = LocalTime.of(9, 0), until = LocalTime.of(18, 0)).label)
+        assertEquals("Каждые 30 минут · с 08:15", Recurrence(Frequency.MINUTES, 30, from = LocalTime.of(8, 15)).label)
+        assertEquals("Каждый месяц · первый понедельник",
+            Recurrence(Frequency.MONTHS, 1, setOf(DayOfWeek.MONDAY), MonthRule.WEEKDAY, 1).label)
+        assertEquals("Каждые 2 месяца · последняя пятница",
+            Recurrence(Frequency.MONTHS, 2, setOf(DayOfWeek.FRIDAY), MonthRule.WEEKDAY, -1).label)
+        assertEquals("Каждый месяц · третье воскресенье",
+            Recurrence(Frequency.MONTHS, 1, setOf(DayOfWeek.SUNDAY), MonthRule.WEEKDAY, 3).label)
     }
 
     @Test fun durationLabelsKeepTheirAlignmentBoundary() {
