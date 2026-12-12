@@ -56,7 +56,7 @@ internal const val SIZE_LARGE = 17f
 internal const val SIZE_BODY = 15f
 internal const val SIZE_SMALL = 13f
 
-private val MEDIUM: Typeface by lazy { Typeface.create("sans-serif-medium", Typeface.NORMAL) }
+internal val MEDIUM: Typeface by lazy { Typeface.create("sans-serif-medium", Typeface.NORMAL) }
 
 internal fun Context.dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
 internal fun Context.column() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }

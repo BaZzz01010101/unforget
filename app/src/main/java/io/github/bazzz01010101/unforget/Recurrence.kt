@@ -26,8 +26,11 @@ internal enum class MonthRule(val label: String) {
  * every N days, every N weeks on [weekdays] (empty: the anchor's weekday), every N months by [monthRule],
  * every N years on the anchor's date.
  *
- * [Frequency.MINUTES] and [Frequency.HOURS] repeat inside a daily window from [from] (the anchor's time when
- * null) to [until] (the end of the day when null), on [weekdays] (empty: every day).
+ * [Frequency.MINUTES] and [Frequency.HOURS] repeat inside a daily window from [from] (midnight when null) to
+ * [until] (midnight when null), on [weekdays] (empty: every day). Both ends are included, except that a window to
+ * midnight ends with its own day. An [until] at or before [from] is the next day: 09:00–01:00 runs past midnight,
+ * and its times after midnight belong to the day the window opened. The times fall on a grid through the anchor's time: every 3 hours from 13:00 within 09:00–22:00 is
+ * 10:00, 13:00, 16:00, 19:00 and 22:00.
  *
  * [MonthRule.WEEKDAY] uses the single day in [weekdays] and [week]: 1 to 4, or -1 for the last one.
  */
@@ -79,14 +82,14 @@ internal data class Recurrence(
 
     /**
      * Where a series that starts at [start] first occurs: date rules keep the time of [start] and may land in the past;
-     * hourly rules take the first slot of the window from the start of [start]'s day that is not before [now].
+     * repeats within a day take the first time from [start] on that is not before [now].
      */
     fun firstAt(start: LocalDateTime, now: ZonedDateTime): ZonedDateTime {
         if (!intraday) {
             val day = onOrAfter(start.toLocalDate(), start.toLocalDate())
             return day.atTime(start.toLocalTime()).atZone(now.zone)
         }
-        val opening = start.toLocalDate().atTime(from ?: start.toLocalTime()).atZone(now.zone).minusMinutes(1)
+        val opening = start.atZone(now.zone).minusSeconds(1)
         return next(if (opening.isAfter(now)) opening else now, start)
     }
 
@@ -98,19 +101,21 @@ internal data class Recurrence(
             if (event.isAfter(after)) return event
             return onOrAfter(date.plusDays(1), anchor.toLocalDate()).atTime(anchor.toLocalTime()).atZone(after.zone)
         }
-        val start = from ?: anchor.toLocalTime()
-        val end = until ?: LocalTime.MAX
-        var day = after.toLocalDate()
-        repeat(8) {
+        // Minutes from the midnight the window opens after; the end may be past the next midnight.
+        // A window to midnight runs to the end of its day, without the next day's 00:00.
+        val step = stepMinutes.toInt()
+        val hours = DayWindow.of(from, until)
+        val close = if (hours.end == DAY_MINUTES) DAY_MINUTES - 1 else hours.end
+        val phase = anchor.toLocalTime().toSecondOfDay() / 60
+        // A window narrower than a step still gets its opening time.
+        val first = (hours.start + Math.floorMod(phase - hours.start, step)).takeIf { it <= close } ?: hours.start
+        // The window of the day before may still be open after midnight.
+        var day = after.toLocalDate().minusDays(1)
+        repeat(9) {
             if (runsOn(day)) {
-                var time = start
-                while (true) {
-                    val candidate = day.atTime(time).atZone(after.zone)
+                for (minute in first..close step step) {
+                    val candidate = day.atStartOfDay().plusMinutes(minute.toLong()).atZone(after.zone)
                     if (candidate.isAfter(after)) return candidate
-                    val later = time.plusMinutes(stepMinutes)
-                    // Stop at the end of the window or when the step runs past midnight.
-                    if (later <= time || later > end) break
-                    time = later
                 }
             }
             day = day.plusDays(1)
@@ -181,17 +186,14 @@ internal data class Recurrence(
         Frequency.YEARS -> Formats.count(interval, "год", "года", "лет")
     }
 
-    private val window: String? get() {
-        val start = from ?: return until?.let { "до ${it.format(CLOCK)}" }
-        return if (until == null) "с ${start.format(CLOCK)}" else "${start.format(CLOCK)}–${until.format(CLOCK)}"
-    }
+    private val window: String? get() =
+        if (from == null && until == null) null else DayWindow.of(from, until).label
 
     /** Problems that keep this rule from being saved, as a short sentence; null when the rule is fine. */
     fun problem(): String? = when {
         interval !in intervals(frequency) -> "Интервал: от ${intervals(frequency).first} до ${intervals(frequency).last}"
         frequency == Frequency.MONTHS && monthRule == MonthRule.WEEKDAY && (weekdays.size != 1 || week !in setOf(-1, 1, 2, 3, 4)) ->
             "Выбери день недели месяца"
-        intraday && from != null && until != null && until <= from -> "Конец окна должен быть позже начала"
         else -> null
     }
 
@@ -206,6 +208,7 @@ internal data class Recurrence(
     }
 
     companion object {
+        const val DAY_MINUTES = 24 * 60
         val WORKWEEK = DayOfWeek.entries.take(5).toSet()
         val WEEKEND = setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)
         private val CLOCK = java.time.format.DateTimeFormatter.ofPattern("HH:mm")
@@ -229,6 +232,17 @@ internal data class Recurrence(
             "LAST_TWO" to LAST_TWO, "LAST_TWO_WORKDAYS" to LAST_TWO_WORKDAYS)
         /** The names earlier versions stored. */
         val LEGACY_NAMES: Set<String> get() = LEGACY.keys
+
+        /** The counts the interval slider stops at; others can be typed in. */
+        fun intervalStops(frequency: Frequency): List<Int> = when (frequency) {
+            Frequency.ONCE -> listOf(1)
+            Frequency.MINUTES -> (5..60 step 5) + listOf(75, 90, 105, 120, 150, 180, 240, 360, 480, 720)
+            Frequency.HOURS -> (1..12).toList()
+            Frequency.DAYS -> (1..10) + listOf(14, 15, 20, 21, 28, 30, 45, 60, 90, 120, 180, 365)
+            Frequency.WEEKS -> (1..8) + listOf(10, 12, 13, 16, 20, 26, 52)
+            Frequency.MONTHS -> (1..12) + listOf(18, 24)
+            Frequency.YEARS -> (1..10).toList()
+        }
 
         fun intervals(frequency: Frequency): IntRange = when (frequency) {
             Frequency.ONCE -> 1..1
@@ -289,6 +303,79 @@ internal data class Recurrence(
             }
             return "$stem$ending ${dayNames[day.value - 1]}"
         }
+    }
+}
+
+/**
+ * Hours of a day as minutes from the midnight they open after, [start] to [end]. The end may pass the next
+ * midnight: 09:00–01:00 is 540 to 1500. Repeats within a day run inside such a window: by default the waking
+ * hours, 09:00–22:00.
+ *
+ * On screen the day runs from [ORIGIN] to [ORIGIN] the next morning, so a window that ends after midnight fits.
+ */
+internal data class DayWindow(val start: Int, val end: Int) {
+    init {
+        require(start in 0 until DAY && end in start + 1..start + DAY)
+    }
+
+    val from: LocalTime get() = time(start)
+    /** Where the window closes; null at midnight, the end of the day, as earlier versions stored it. */
+    val until: LocalTime? get() = if (end == DAY) null else time(end)
+    /** "09:00–22:00", "09:00–24:00", "21:00–02:00". */
+    val label: String get() = "${clock(start)}–${clock(end)}"
+
+    /** The window on the scale from [ORIGIN] to [ORIGIN] the next day; one that does not fit there is cut. */
+    val onScale: IntRange get() {
+        val shift = if (start < ORIGIN) DAY else 0
+        return when {
+            end + shift <= ORIGIN + DAY -> start + shift..end + shift
+            end - start >= DAY -> ORIGIN..ORIGIN + DAY
+            start < ORIGIN -> ORIGIN..end
+            else -> start..ORIGIN + DAY
+        }
+    }
+
+    /** The window as the scale can show it. */
+    val fitted: DayWindow get() = onScale.let { fromScale(it.first, it.last) }
+
+    /** The window stretched to take in [time]: an earlier time on the scale moves the start, a later one the end. */
+    fun including(time: LocalTime): DayWindow {
+        val range = onScale
+        val at = scaled(time)
+        return when {
+            at < range.first -> fromScale(at, range.last)
+            at > range.last -> fromScale(range.first, at)
+            else -> this
+        }
+    }
+
+    companion object {
+        const val STEP = 15
+        /** Where the scale starts: few people get up before 04:00 or stay up past it. */
+        const val ORIGIN = 4 * 60
+        private const val DAY = Recurrence.DAY_MINUTES
+        val WAKING = DayWindow(9 * 60, 22 * 60)
+
+        /** From [from] to [until], each midnight when null; an end at or before the start is the next day. */
+        fun of(from: LocalTime?, until: LocalTime?): DayWindow {
+            val start = minutes(from ?: LocalTime.MIDNIGHT)
+            val end = until?.let(::minutes)?.let { if (it <= start) it + DAY else it } ?: DAY
+            return DayWindow(start, end)
+        }
+
+        /** Where [time] is on the scale: times before [ORIGIN] are the night after the day. */
+        fun scaled(time: LocalTime): Int = minutes(time).let { if (it < ORIGIN) it + DAY else it }
+
+        /** The window between two places on the scale. */
+        fun fromScale(first: Int, last: Int) =
+            if (first >= DAY) DayWindow(first - DAY, last - DAY) else DayWindow(first, last)
+
+        /** "09:00"; 1440 is "24:00", and later minutes are the next day's. */
+        fun clock(minutes: Int): String =
+            if (minutes == DAY) "24:00" else (minutes % DAY).let { "%02d:%02d".format(it / 60, it % 60) }
+
+        private fun minutes(time: LocalTime) = time.toSecondOfDay() / 60
+        private fun time(minutes: Int) = LocalTime.of(minutes % DAY / 60, minutes % 60)
     }
 }
 
@@ -366,12 +453,14 @@ internal object RepeatSpeech {
     private val leftoverVerb = words("""повтор(?:ять|яй|ение|ом)""")
 
     // The window of an hourly repeat.
-    private val clockToken = """(\d{1,2}:\d{2}|${VoiceParser.countPattern})(?:\s+час(?:а|ов)?)?(?:\s+(утра|дня|вечера|ночи))?"""
+    // A bare inflected singular hour can mean one o'clock, as in until 1 am or from 1 pm.
+    private val clockToken = """(\d{1,2}:\d{2}|${VoiceParser.countPattern}|полуночи|полудня|часу|часа(?=\s+(?:ночи|дня)))(?:\s+час(?:а|ов)?)?(?:\s+(утра|дня|вечера|ночи))?"""
     private val window = words("""(?:с|от)\s+$clockToken\s+(?:до|по)\s+$clockToken""")
     private val untilOnly = words("""до\s+(?:конца\s+дня|$clockToken)""")
     private val fromOnly = words("""(?:начиная\s+)?с\s+$clockToken""")
 
-    fun find(text: String, today: LocalDate): SpokenRepeat? {
+    /** [waking] fills in the hours of a repeat within a day where the phrase names none. */
+    fun find(text: String, today: LocalDate, waking: DayWindow = DayWindow.WAKING): SpokenRepeat? {
         var phrase = text.map { it.lowercaseChar() }.joinToString("").replace('ё', 'е')
         val ranges = mutableListOf<IntRange>()
         fun take(pattern: Regex): MatchResult? = pattern.find(phrase)?.also {
@@ -413,14 +502,16 @@ internal object RepeatSpeech {
         }
         if (frequency == null) {
             // Parse intraday repeats before the optional daily qualifier.
-            take(halfCue)?.let {
+            val half = take(halfCue)
+            val hourly = if (half == null) take(hourCue) else null
+            if (half != null) {
                 frequency = Frequency.MINUTES
-                interval = if (it.groupValues[1] == "полчаса") 30 else 90
-            } ?: take(hourCue)?.let {
-                interval = it.groupValues[1].takeIf(String::isNotEmpty)?.let(VoiceParser::numeric) ?: 1
-                frequency = unitOf(it.groupValues[2])
+                interval = if (half.groupValues[1] == "полчаса") 30 else 90
+            } else if (hourly != null) {
+                interval = hourly.groupValues[1].takeIf(String::isNotEmpty)?.let(VoiceParser::numeric) ?: 1
+                frequency = unitOf(hourly.groupValues[2])
             }
-            if (frequency != null) take(everyDay)
+            if (half != null || hourly != null) take(everyDay)
         }
         if (frequency == null) {
             take(cue)?.let {
@@ -447,19 +538,33 @@ internal object RepeatSpeech {
         var from: LocalTime? = null
         var until: LocalTime? = null
         if (frequency == Frequency.MINUTES || frequency == Frequency.HOURS) {
-            take(window)?.let {
-                from = clockOf(it.groupValues[1], it.groupValues[2])
-                until = clockOf(it.groupValues[3], it.groupValues[4])
-            } ?: run {
-                take(untilOnly)?.let { until = if (it.groupValues[1].isEmpty()) null else clockOf(it.groupValues[1], it.groupValues[2]) }
-                take(fromOnly)?.let { from = clockOf(it.groupValues[1], it.groupValues[2]) }
+            val both = take(window)
+            val end = if (both == null) take(untilOnly) else null
+            val begin = if (both == null) take(fromOnly) else null
+            val opening = when {
+                both != null -> clockOf(both.groupValues[1], both.groupValues[2])
+                begin != null -> clockOf(begin.groupValues[1], begin.groupValues[2])
+                else -> null
+            } ?: waking.from
+            // The end as said: the hour and the part of the day.
+            val said = both?.let { it.groupValues[3] to it.groupValues[4] }
+                ?: end?.takeIf { it.groupValues[1].isNotEmpty() }?.let { it.groupValues[1] to it.groupValues[2] }
+            // Midnight stands for the end of the day.
+            var closing = when {
+                said != null -> clockOf(said.first, said.second) ?: LocalTime.MIDNIGHT
+                end != null -> LocalTime.MIDNIGHT // Until the end of the day
+                else -> waking.until ?: LocalTime.MIDNIGHT
             }
-            val start = from
-            val end = until
-            // Interpret a 9 to 6 range as 09:00 to 18:00.
-            if (start != null && end != null && end <= start && end.hour < 12 && end.hour + 12 > start.hour) {
-                until = end.plusHours(12)
+            // Default to 09:00–18:00 for a 9 to 6 range. Explicit night and midnight cues take priority.
+            if (said != null && said.second.isEmpty() && said.first !in setOf("полуночи", "полудня") &&
+                closing <= opening && closing.hour < 12 && closing.hour + 12 > opening.hour) {
+                closing = closing.plusHours(12)
             }
+            // A 23:00 start after waking hours runs until midnight.
+            if (DayWindow.scaled(closing) <= DayWindow.scaled(opening)) closing = LocalTime.MIDNIGHT
+            val hours = DayWindow.of(opening, closing)
+            from = hours.from
+            until = hours.until
         }
 
         val monthly = frequency == Frequency.MONTHS
@@ -532,8 +637,13 @@ internal object RepeatSpeech {
     }
 
     private fun clockOf(token: String, suffix: String): LocalTime? {
-        val (hour, minute) = if (':' in token) token.split(':').let { it[0].toInt() to it[1].toInt() }
-            else VoiceParser.numeric(token) to 0
+        if (token == "полуночи") return LocalTime.MIDNIGHT
+        if (token == "полудня") return LocalTime.NOON
+        val (hour, minute) = when {
+            ':' in token -> token.split(':').let { it[0].toInt() to it[1].toInt() }
+            token == "часу" || token == "часа" -> 1 to 0
+            else -> VoiceParser.numeric(token) to 0
+        }
         val adjusted = VoiceParser.hourOf(hour, suffix)
         return if (adjusted in 0..23 && minute in 0..59) LocalTime.of(adjusted, minute) else null
     }

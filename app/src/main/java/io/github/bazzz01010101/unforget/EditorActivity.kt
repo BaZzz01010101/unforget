@@ -275,7 +275,8 @@ open class EditorActivity : Activity() {
             FULL_SPEECH -> if (awaitingSpeech) {
                 awaitingSpeech = false
                 if (spoken != null) {
-                    draft = VoiceParser.parse(spoken, ZonedDateTime.now(zone), Preferences(this).defaultTime)
+                    val preferences = Preferences(this)
+                    draft = VoiceParser.parse(spoken, ZonedDateTime.now(zone), preferences.defaultTime, preferences.waking)
                     applyAdvance()
                 }
                 showForm()

@@ -27,6 +27,7 @@ class SettingsActivity : Activity() {
     private lateinit var dictation: ListLine
     private lateinit var resetDictation: View
     private lateinit var driveBackup: ListLine
+    private lateinit var waking: ListLine
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -62,6 +63,7 @@ class SettingsActivity : Activity() {
         }
         dictation.view.addView(resetDictation)
         driveBackup = line("Google Диск", "") { explainDriveBackup() }
+        waking = line("Время бодрствования", "") { chooseWaking() }
 
         val content = column().apply {
             setPadding(dp(16), dp(4), dp(16), dp(24))
@@ -90,6 +92,8 @@ class SettingsActivity : Activity() {
             })
             fill(sectionHeader("Диктовка"))
             fill(group { fill(dictation.view) })
+            fill(sectionHeader("Повторы в течение дня"))
+            fill(group { fill(waking.view) })
             fill(sectionHeader("Срок хранения"))
             fill(group {
                 fill(retentionRows.getValue(EventList.COMPLETED).view)
@@ -135,6 +139,7 @@ class SettingsActivity : Activity() {
         repeat.value = "Через ${Formats.duration(preferences.repeatMinutes.toLong())}"
         firstSnooze.value = "+${Formats.duration(preferences.firstSnooze.toLong())}"
         secondSnooze.value = "+${Formats.duration(preferences.secondSnooze.toLong())}"
+        waking.value = preferences.waking.label
         val time = preferences.defaultTime
         dictation.value = time?.format(CLOCK) ?: "Не подставлять"
         resetDictation.visibility = if (time == null) View.GONE else View.VISIBLE
@@ -265,6 +270,28 @@ class SettingsActivity : Activity() {
             preferences.defaultTime = LocalTime.of(hour, minute)
             refresh()
         }, time.hour, time.minute, true).show()
+    }
+
+    /** The hours repeats within a day run in unless their own hours are set. */
+    private fun chooseWaking() {
+        val slider = HoursSlider(this, preferences.waking, waking = null)
+        val reset = button("Вернуть ${DayWindow.WAKING.label}", ButtonStyle.TEXT) { slider.set(DayWindow.WAKING) }
+        reset.available(slider.window != DayWindow.WAKING)
+        slider.onChange = { reset.available(it != DayWindow.WAKING) }
+        val content = column().apply {
+            setPadding(dp(20), dp(8), dp(20), 0)
+            fill(label("Повторы по часам и минутам идут в эти часы, если в голосовой команде или в повторе не указано другое.",
+                SIZE_BODY, MUTED))
+            addView(slider, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
+            addView(reset, LinearLayout.LayoutParams(-2, -2).apply { marginStart = -dp(12) })
+        }
+        val dialog = AlertDialog.Builder(this).setTitle("Время бодрствования").setView(content)
+            .setNegativeButton("Отмена", null)
+            .setPositiveButton("Сохранить") { _, _ ->
+                preferences.waking = slider.window
+                refresh()
+            }.show()
+        sizePopup(dialog)
     }
 
     private fun chooseSound() {

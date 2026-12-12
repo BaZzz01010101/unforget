@@ -125,14 +125,11 @@ class MainActivity : Activity() {
             val move = iconButton(R.drawable.ic_next_day, "Перенести") {}
             move.setOnClickListener { showMovePanel(move) }
             actions.addView(move)
+            // A repeating event finishes only this time; deleting it ends the whole series.
             actions.addView(iconButton(R.drawable.ic_check, "Завершить") {
-                val chosen = records.filter { it.id in selected }
-                if (chosen.any { it.recurrence != Recurrence.ONCE }) {
-                    AlertDialog.Builder(this).setTitle("Завершить повторяющиеся события")
-                        .setItems(arrayOf("Только текущий повтор", "Всю серию")) { _, choice ->
-                            finishSelected(chosen, wholeSeries = choice == 1)
-                        }.show()
-                } else finishSelected(chosen, wholeSeries = false)
+                records.filter { it.id in selected }.forEach(alarms::finish)
+                selected.clear()
+                draw()
             })
             actions.addView(iconButton(R.drawable.ic_delete, "В корзину") {
                 val chosen = records.filter { it.id in selected }
@@ -281,12 +278,6 @@ class MainActivity : Activity() {
         if (missed > 0) {
             message("Сигнал уже прошёл у ${Formats.count(missed, "напоминания", "напоминаний", "напоминаний")}. Измени их по одному.")
         }
-        draw()
-    }
-
-    private fun finishSelected(records: List<Reminder>, wholeSeries: Boolean) {
-        records.forEach { if (wholeSeries) alarms.archive(it, EventList.COMPLETED) else alarms.finish(it) }
-        selected.clear()
         draw()
     }
 

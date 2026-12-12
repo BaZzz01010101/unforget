@@ -232,21 +232,54 @@ class VoiceParserTest {
             Recurrence(Frequency.HOURS, from = nine, until = six))
         hourly("сделать перерыв каждый час с 9 утра до 6 вечера", "сделать перерыв", LocalTime.of(16, 0),
             Recurrence(Frequency.HOURS, from = nine, until = six))
+        // Without named hours the waking hours apply, and the times count from their start.
+        val ten = LocalTime.of(22, 0)
         hourly("сделать перерыв, повторять каждый час", "сделать перерыв", LocalTime.of(16, 0),
-            Recurrence(Frequency.HOURS, from = LocalTime.of(16, 0)))
+            Recurrence(Frequency.HOURS, from = nine, until = ten))
         hourly("по будням с 9 до 18 каждые 2 часа размяться", "размяться", LocalTime.of(17, 0),
             Recurrence(Frequency.HOURS, 2, Recurrence.WORKWEEK, from = nine, until = six))
         hourly("принять таблетки в 13:00, повторять каждые 4 часа, предупреди за 10 минут", "принять таблетки",
-            LocalTime.of(17, 0), Recurrence(Frequency.HOURS, 4, from = LocalTime.of(13, 0)), advance = 10)
+            LocalTime.of(17, 0), Recurrence(Frequency.HOURS, 4, from = nine, until = ten), advance = 10)
         hourly("каждые полчаса пить воду", "пить воду", LocalTime.of(15, 30),
-            Recurrence(Frequency.MINUTES, 30, from = LocalTime.of(15, 30)))
+            Recurrence(Frequency.MINUTES, 30, from = nine, until = ten))
         hourly("пить воду каждые 2 часа до 20:00", "пить воду", LocalTime.of(17, 0),
-            Recurrence(Frequency.HOURS, 2, from = LocalTime.of(17, 0), until = LocalTime.of(20, 0)))
+            Recurrence(Frequency.HOURS, 2, from = nine, until = LocalTime.of(20, 0)))
+        hourly("каждый час пить воду до конца дня", "пить воду", LocalTime.of(16, 0),
+            Recurrence(Frequency.HOURS, from = nine))
+        hourly("каждый час с 23 смотреть на звёзды", "смотреть на звёзды", LocalTime.of(23, 0),
+            Recurrence(Frequency.HOURS, from = LocalTime.of(23, 0)))
+        // A named hour is one of the times: every 3 hours from 13:00 is 10, 13, 16, 19 and 22.
+        hourly("в 13:00 каждые 3 часа выпить воды", "выпить воды", LocalTime.of(16, 0),
+            Recurrence(Frequency.HOURS, 3, from = nine, until = ten))
+        // An hour before the waking hours stretches them.
+        hourly("в 7:00 каждые 2 часа таблетки", "таблетки", LocalTime.of(17, 0),
+            Recurrence(Frequency.HOURS, 2, from = LocalTime.of(7, 0), until = ten))
         hourly("каждые 15 минут с 15:00 до 16:00 проверить духовку", "проверить духовку", LocalTime.of(15, 15),
             Recurrence(Frequency.MINUTES, 15, from = LocalTime.of(15, 0), until = LocalTime.of(16, 0)))
+        // Explicit night and midnight cues extend the window past midnight.
+        val one = LocalTime.of(1, 0)
+        hourly("каждый час до часу ночи читать", "читать", LocalTime.of(16, 0),
+            Recurrence(Frequency.HOURS, from = nine, until = one))
+        hourly("каждые 2 часа с 8 вечера до 2 ночи дежурство", "дежурство", LocalTime.of(20, 0),
+            Recurrence(Frequency.HOURS, 2, from = LocalTime.of(20, 0), until = LocalTime.of(2, 0)))
+        hourly("каждый час с 22 до 2 проверить сервер", "проверить сервер", LocalTime.of(22, 0),
+            Recurrence(Frequency.HOURS, from = ten, until = LocalTime.of(2, 0)))
+        hourly("каждый час до полуночи пить воду", "пить воду", LocalTime.of(16, 0),
+            Recurrence(Frequency.HOURS, from = nine))
+        hourly("каждый час с полудня до 11 ночи пить воду", "пить воду", LocalTime.of(16, 0),
+            Recurrence(Frequency.HOURS, from = LocalTime.NOON, until = LocalTime.of(23, 0)))
+        // A named hour after midnight stretches the waking hours into the night.
+        hourly("в 0:30 каждый час проверить тесто", "проверить тесто", LocalTime.of(15, 30),
+            Recurrence(Frequency.HOURS, from = nine, until = LocalTime.of(0, 30)))
         // A window that has closed for today starts tomorrow.
         val late = VoiceParser.parse("каждый час с 9 до 12 сделать перерыв", wednesday, null)
         assertEquals(LocalDate.of(2026, 12, 17), late.date)
         assertEquals(nine, late.time)
+        // The waking hours come from the settings.
+        val own = VoiceParser.parse("каждые 2 часа пить воду", wednesday, null, DayWindow(8 * 60, 20 * 60))
+        assertEquals(Recurrence(Frequency.HOURS, 2, from = LocalTime.of(8, 0), until = LocalTime.of(20, 0)), own.recurrence)
+        assertEquals(LocalTime.of(16, 0), own.time)
+        val owl = VoiceParser.parse("каждый час пить воду", wednesday, null, DayWindow(10 * 60, 26 * 60))
+        assertEquals(Recurrence(Frequency.HOURS, from = LocalTime.of(10, 0), until = LocalTime.of(2, 0)), owl.recurrence)
     }
 }

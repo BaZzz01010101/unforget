@@ -100,6 +100,11 @@ internal class Preferences(context: Context) {
     var defaultTime: LocalTime?
         get() = data.getString("defaultTime", null)?.let(LocalTime::parse)
         set(value) { data.edit().putString("defaultTime", value?.toString()).apply() }
+    /** The hours repeats within a day run in unless told otherwise. */
+    var waking: DayWindow
+        get() = runCatching { DayWindow(data.getInt("wakeStart", DayWindow.WAKING.start), data.getInt("wakeEnd", DayWindow.WAKING.end)) }
+            .getOrDefault(DayWindow.WAKING)
+        set(value) { data.edit().putInt("wakeStart", value.start).putInt("wakeEnd", value.end).apply() }
 
     fun preset(index: Int) = data.getInt("preset$index", TimerScale.defaults[index])
     fun savePreset(index: Int, minutes: Int) {

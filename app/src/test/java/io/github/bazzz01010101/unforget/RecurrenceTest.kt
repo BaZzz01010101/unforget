@@ -118,6 +118,43 @@ class RecurrenceTest {
         val evening = Recurrence(Frequency.HOURS, 5, from = LocalTime.of(9, 0))
         assertEquals(at("2026-12-17T09:00"), evening.next(at("2026-12-16T19:00"), anchor))
 
+        // The times fall on a grid through the series' own time, inside the window.
+        val everyThree = Recurrence(Frequency.HOURS, 3, from = LocalTime.of(9, 0), until = LocalTime.of(22, 0))
+        val atOne = LocalDate.parse("2026-12-16").atTime(13, 0)
+        assertEquals(at("2026-12-16T16:00"), everyThree.next(at("2026-12-16T13:00"), atOne))
+        assertEquals(at("2026-12-16T22:00"), everyThree.next(at("2026-12-16T19:00"), atOne))
+        assertEquals(at("2026-12-17T10:00"), everyThree.next(at("2026-12-16T22:00"), atOne))
+        assertEquals(at("2026-12-17T13:00"), everyThree.firstAt(LocalDate.parse("2026-12-17").atTime(13, 0), at("2026-12-16T15:00")))
+        // A window narrower than a step keeps its opening time.
+        val narrow = Recurrence(Frequency.HOURS, 2, from = LocalTime.of(9, 0), until = LocalTime.of(9, 30))
+        assertEquals(at("2026-12-17T09:00"), narrow.next(at("2026-12-16T15:00"), atOne))
+        assertEquals("09:00–22:00", DayWindow.WAKING.label)
+        assertEquals(DayWindow(0, Recurrence.DAY_MINUTES), DayWindow.of(null, null))
+        assertNull(DayWindow(9 * 60, Recurrence.DAY_MINUTES).until)
+
+        // A window past midnight: its night times belong to the day it opened.
+        val lateNights = Recurrence(Frequency.HOURS, 1, Recurrence.WORKWEEK, from = LocalTime.of(21, 0), until = LocalTime.of(1, 0))
+        assertEquals("Каждый час · 21:00–01:00 · по будням", lateNights.label)
+        assertEquals(at("2026-12-17T00:00"), lateNights.next(at("2026-12-16T23:30"), anchor))
+        assertEquals(at("2026-12-19T00:00"), lateNights.next(at("2026-12-18T23:00"), anchor))
+        assertEquals(at("2026-12-19T01:00"), lateNights.next(at("2026-12-19T00:00"), anchor))
+        assertEquals(at("2026-12-21T21:00"), lateNights.next(at("2026-12-19T01:00"), anchor))
+        // Sunday's night is not a weekday's: Monday's times start in the evening.
+        assertEquals(at("2026-12-21T21:00"), lateNights.next(at("2026-12-20T23:30"), anchor))
+        assertEquals(DayWindow(21 * 60, 25 * 60), DayWindow.of(LocalTime.of(21, 0), LocalTime.of(1, 0)))
+        assertEquals(LocalTime.of(1, 0), DayWindow(21 * 60, 25 * 60).until)
+        assertEquals("21:00–01:00", DayWindow(21 * 60, 25 * 60).label)
+
+        // The scale runs from 04:00 to 04:00: a window after midnight sits in the night, one that does not fit is cut.
+        assertEquals(540..1320, DayWindow.WAKING.onScale)
+        assertEquals(1500..1620, DayWindow(60, 180).onScale)
+        assertEquals(DayWindow(60, 180), DayWindow.fromScale(1500, 1620))
+        assertEquals(DayWindow(4 * 60, 28 * 60), DayWindow.of(null, null).fitted)
+        assertEquals(DayWindow(4 * 60, 10 * 60), DayWindow(2 * 60, 10 * 60).fitted)
+        assertEquals(DayWindow(9 * 60, 25 * 60), DayWindow.WAKING.including(LocalTime.of(1, 0)))
+        assertEquals(DayWindow(7 * 60, 22 * 60), DayWindow.WAKING.including(LocalTime.of(7, 0)))
+        assertEquals(DayWindow.WAKING, DayWindow.WAKING.including(LocalTime.of(13, 0)))
+
         val ms = at("2026-12-16T17:00").toInstant().toEpochMilli()
         val reminder = Reminder(1, "Размяться", ms, ms - 600000, 10, recurrence = nineToSix, seriesAnchor = anchor)
         val next = reminder.nextInSeries(at("2026-12-16T17:00").toInstant(), zone)!!
@@ -136,11 +173,12 @@ class RecurrenceTest {
             Recurrence(Frequency.MONTHS, 3, monthRule = MonthRule.LAST_WORKDAY),
             Recurrence(Frequency.MONTHS, 1, setOf(DayOfWeek.FRIDAY), MonthRule.WEEKDAY, -1),
             Recurrence(Frequency.HOURS, 2, Recurrence.WORKWEEK, from = LocalTime.of(9, 0), until = LocalTime.of(18, 0)),
-            Recurrence(Frequency.MINUTES, 30, from = LocalTime.of(8, 15))
+            Recurrence(Frequency.MINUTES, 30, from = LocalTime.of(8, 15)),
+            Recurrence(Frequency.HOURS, 1, from = LocalTime.of(18, 0), until = LocalTime.of(2, 0))
         )) assertEquals(rule.encode(), rule, Recurrence.parse(rule.encode()))
         for (key in Recurrence.LEGACY_NAMES) assertEquals(key, key, Recurrence.parse(key)!!.encode())
         assertEquals(Recurrence(Frequency.WEEKS, 2, setOf(DayOfWeek.MONDAY, DayOfWeek.FRIDAY)), Recurrence.parse("WEEKS:2;days=1,5"))
-        for (bad in listOf("", "SOMETIMES", "DAYS:0", "HOURS:1;from=18:00;until=09:00", "WEEKS:1;days=9", "MONTHS:1;month=WEEKDAY"))
+        for (bad in listOf("", "SOMETIMES", "DAYS:0", "HOURS:1;from=25:00", "WEEKS:1;days=9", "MONTHS:1;month=WEEKDAY"))
             assertNull(bad, Recurrence.parse(bad))
         assertEquals(Recurrence.ONCE, Recurrence.decode(null))
     }
@@ -154,7 +192,7 @@ class RecurrenceTest {
         assertEquals("Каждые 3 дня", Recurrence(Frequency.DAYS, 3).label)
         assertEquals("Каждый час · 09:00–18:00 · по будням",
             Recurrence(Frequency.HOURS, 1, Recurrence.WORKWEEK, from = LocalTime.of(9, 0), until = LocalTime.of(18, 0)).label)
-        assertEquals("Каждые 30 минут · с 08:15", Recurrence(Frequency.MINUTES, 30, from = LocalTime.of(8, 15)).label)
+        assertEquals("Каждые 30 минут · 08:15–24:00", Recurrence(Frequency.MINUTES, 30, from = LocalTime.of(8, 15)).label)
         assertEquals("Каждый месяц · первый понедельник",
             Recurrence(Frequency.MONTHS, 1, setOf(DayOfWeek.MONDAY), MonthRule.WEEKDAY, 1).label)
         assertEquals("Каждые 2 месяца · последняя пятница",

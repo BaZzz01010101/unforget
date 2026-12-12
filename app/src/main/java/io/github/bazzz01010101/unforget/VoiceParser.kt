@@ -67,7 +67,8 @@ internal object VoiceParser {
     /** [fixed] marks an unambiguous time of day such as noon. */
     private data class ClockHit(val range: IntRange, val hour: Int, val minute: Int, val period: String, val fixed: Boolean = false)
 
-    fun parse(input: String, now: ZonedDateTime, defaultTime: LocalTime?): Draft {
+    /** [waking] are the hours a repeat within a day runs in when the phrase names none. */
+    fun parse(input: String, now: ZonedDateTime, defaultTime: LocalTime?, waking: DayWindow = DayWindow.WAKING): Draft {
         var title = input.trim()
         fun remove(range: IntRange) {
             title = title.replaceRange(range, " ")
@@ -82,7 +83,7 @@ internal object VoiceParser {
         }
         fun passed(date: LocalDate, time: LocalTime) = !date.atTime(time).atZone(now.zone).isAfter(now)
 
-        val spoken = RepeatSpeech.find(title, today)
+        val spoken = RepeatSpeech.find(title, today, waking)
         // Cut from the end, so the earlier ranges still point at the same words.
         spoken?.ranges?.sortedByDescending { it.first }?.forEach(::remove)
         spoken?.let { hear(it.period) }
@@ -95,10 +96,15 @@ internal object VoiceParser {
         fun result(date: LocalDate?, time: LocalTime?): Draft {
             val rule = repeat?.rule
             if (rule != null && rule.intraday) {
-                // Without a start, an hourly repeat starts one step from now; the window opens at the start.
-                val start = time ?: rule.from ?: now.plusMinutes(rule.stepMinutes).toLocalTime().truncatedTo(ChronoUnit.MINUTES)
-                val window = rule.copy(from = rule.from ?: start)
-                val first = window.firstAt((date ?: today).atTime(start), now)
+                // A named hour is one of the times, and the hours stretch to take it in.
+                // Without one the times count from the start of the hours.
+                var window = rule
+                if (time != null) {
+                    val hours = DayWindow.of(rule.from, rule.until)
+                    val stretched = hours.including(time)
+                    if (stretched != hours) window = rule.copy(from = stretched.from, until = stretched.until)
+                }
+                val first = window.firstAt((date ?: today).atTime(time ?: window.from ?: LocalTime.MIDNIGHT), now)
                 val advanceMinutes = warning?.let { Duration.between(it.shift(first, -1), first).toMinutes() } ?: 0L
                 return Draft(clean(title), first.toLocalDate(), first.toLocalTime(), advanceMinutes, false,
                     window, first.toLocalDate())
