@@ -207,13 +207,13 @@ internal class HoursSlider(context: Context, initial: DayWindow, private val wak
         onChange(window)
     }
 
-    fun set(value: DayWindow) {
+    fun set(value: DayWindow, notify: Boolean = true) {
         val range = value.onScale
         if (range.first == first && range.last == last) return
         first = range.first
         last = range.last
         invalidate()
-        onChange(window)
+        if (notify) onChange(window)
     }
 
     private fun useWaking() {

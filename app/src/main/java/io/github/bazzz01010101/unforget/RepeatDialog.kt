@@ -290,6 +290,7 @@ internal fun Activity.editRecurrence(initial: Recurrence, start: LocalDateTime, 
             else -> monthRule.label
         })
 
+        hoursBlock.set(hours, notify = false)
         hoursBlock.visibility = if (intraday()) View.VISIBLE else View.GONE
 
         val issue = problem()
