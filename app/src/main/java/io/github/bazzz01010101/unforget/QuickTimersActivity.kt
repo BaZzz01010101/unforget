@@ -49,8 +49,8 @@ class QuickTimersActivity : Activity() {
 
     private fun startTimer(minutes: Int) {
         val end = Instant.now().plusSeconds(minutes * 60L).toEpochMilli()
-        val timer = ReminderStore(this).insert("Таймер · ${Formats.duration(minutes.toLong())}", end, end, timer = true)
-        ReminderAlarms(this).schedule(timer)
+        ReminderStore(this).insert("Таймер · ${Formats.duration(minutes.toLong())}", end, end, timer = true)
+        ReminderAlarms(this).scheduleNext()
         message("Таймер запущен · ${Formats.duration(minutes.toLong())}")
         finish()
     }

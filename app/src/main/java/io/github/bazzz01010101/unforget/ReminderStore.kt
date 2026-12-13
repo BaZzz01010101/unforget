@@ -45,6 +45,13 @@ internal class ReminderStore(context: Context) {
         return r
     }
 
+    fun markDue(now: Long, repeatMinutes: Int): List<Reminder> {
+        val due = mutableListOf<Reminder>()
+        val after = records().map { r -> r.fireIfDue(now, repeatMinutes)?.also { due.add(it) } ?: r }
+        if (due.isNotEmpty()) persist(after)
+        return due
+    }
+
     fun syncZone() {
         val zone = java.time.ZoneId.systemDefault()
         val before = records()

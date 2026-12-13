@@ -31,6 +31,13 @@ internal data class Reminder(
     val localTime: Boolean = !timer && !recurrence.once,
     val scheduledZone: ZoneId? = null
 ) {
+    fun fireIfDue(now: Long, repeatMinutes: Int): Reminder? {
+        if (list != EventList.ACTIVE || nextAlertAt > now + 500) return null
+        return copy(fired = true,
+            triggeredAt = triggeredAt.takeIf { fired && it > 0 } ?: nextAlertAt,
+            nextAlertAt = now + repeatMinutes * 60_000L, revision = revision + 1)
+    }
+
     fun archived(destination: EventList, now: Long): Reminder {
         require(list == EventList.ACTIVE && destination != EventList.ACTIVE)
         // The retry after an unanswered alarm is not the originally requested signal.

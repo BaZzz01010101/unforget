@@ -456,8 +456,9 @@ open class EditorActivity : Activity() {
                 if (!alarms.update(updated.copy(nextAlertAt = alert.toEpochMilli()))) return
             }
         } else if (reminderId == 0) {
-            alarms.schedule(store.insert(title, event.toInstant().toEpochMilli(), alert.toEpochMilli(), draft.advanceMinutes,
-                recurrence = draft.recurrence, seriesAnchor = anchor, localTime = useLocalTime))
+            store.insert(title, event.toInstant().toEpochMilli(), alert.toEpochMilli(), draft.advanceMinutes,
+                recurrence = draft.recurrence, seriesAnchor = anchor, localTime = useLocalTime)
+            alarms.scheduleNext()
         }
         setResult(RESULT_OK)
         finish()

@@ -24,26 +24,51 @@ internal class ReminderAlarms(private val context: Context) {
 
     fun hasExactAccess(): Boolean = Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()
 
-    fun schedule(reminder: Reminder) {
-        val operation = broadcast(reminder, ACTION_FIRE)
-        val time = maxOf(System.currentTimeMillis() + 500, reminder.nextAlertAt)
-        if (hasExactAccess()) {
-            try {
-                val details = AlertActivity.intent(context, reminder.id, fromList = true)
-                    .setAction("scheduled:${reminder.id}")
-                val show = PendingIntent.getActivity(context, reminder.id, details, FLAGS)
-                alarms.setAlarmClock(AlarmManager.AlarmClockInfo(time, show), operation)
-                return
-            } catch (_: SecurityException) {
-                // Android can revoke exact-alarm access between the check and scheduling.
-            }
+    private fun wakeup(action: String) = PendingIntent.getBroadcast(context, 0,
+        Intent(context, ReminderReceiver::class.java).setAction(action), FLAGS)
+
+    /** One system alarm wakes the queue. A stale delivery can only process currently due records. */
+    fun scheduleNext() {
+        val reminder = store.all().minByOrNull { it.nextAlertAt }
+        val operation = wakeup(ACTION_FIRE)
+        if (reminder == null) {
+            alarms.cancel(operation)
+            return
         }
-        alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, operation)
+        val time = maxOf(System.currentTimeMillis() + 500, reminder.nextAlertAt)
+        try {
+            if (hasExactAccess()) {
+                try {
+                    val details = AlertActivity.intent(context, reminder.id, fromList = true)
+                        .setAction("scheduled:${reminder.id}")
+                    val show = PendingIntent.getActivity(context, reminder.id, details, FLAGS)
+                    alarms.setAlarmClock(AlarmManager.AlarmClockInfo(time, show), operation)
+                    return
+                } catch (_: SecurityException) {
+                    // Access changed during registration.
+                }
+            }
+            alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, operation)
+        } catch (e: IllegalStateException) {
+            android.util.Log.e("Unforget", "Cannot register next reminder", e)
+            context.message("Не удалось назначить сигнал. Откройте приложение повторно.")
+        }
+    }
+
+    private fun removeLegacyAlarms() {
+        val migration = context.getSharedPreferences("alarm_state", Context.MODE_PRIVATE)
+        if (migration.getBoolean("queue", false)) return
+        val intent = Intent(context, ReminderReceiver::class.java).setAction(ACTION_FIRE)
+        for (r in store.all()) {
+            PendingIntent.getBroadcast(context, r.id, intent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_NO_CREATE)?.let { alarms.cancel(it) }
+        }
+        migration.edit().putBoolean("queue", true).apply()
     }
 
     fun update(reminder: Reminder): Boolean {
         if (!store.update(reminder)) return false
-        schedule(reminder)
+        scheduleNext()
         Ringer.stop(reminder.id)
         notifications.cancel(reminder.id)
         return true
@@ -61,6 +86,7 @@ internal class ReminderAlarms(private val context: Context) {
     fun archive(reminder: Reminder, destination: EventList) {
         if (!store.update(reminder.archived(destination, System.currentTimeMillis()))) return
         cancel(reminder)
+        scheduleNext()
         refreshArchiveExpiry()
     }
 
@@ -69,7 +95,7 @@ internal class ReminderAlarms(private val context: Context) {
         if (original.list == EventList.ACTIVE || !restored.canReactivate(System.currentTimeMillis())) return false
         val active = restored.copy(list = EventList.ACTIVE, archivedAt = 0, fired = false, triggeredAt = 0, revision = original.revision + 1)
         if (!store.update(active, original.list)) return false
-        schedule(active)
+        scheduleNext()
         refreshArchiveExpiry()
         return true
     }
@@ -90,23 +116,15 @@ internal class ReminderAlarms(private val context: Context) {
     }
 
     private fun cancel(reminder: Reminder) {
-        alarms.cancel(broadcast(reminder, ACTION_FIRE))
         Ringer.stop(reminder.id)
         notifications.cancel(reminder.id)
     }
 
-    fun fire(id: Int, revision: Long) {
-        val active = store.find(id) ?: return
-        if (active.revision != revision || active.nextAlertAt > System.currentTimeMillis() + 500) return
-        val next = active.copy(
-            fired = true,
-            triggeredAt = active.triggeredAt.takeIf { active.fired && it > 0 } ?: active.nextAlertAt,
-            nextAlertAt = Instant.now().plusSeconds(preferences.repeatMinutes * 60L).toEpochMilli(),
-            revision = revision + 1
-        )
-        if (!store.update(next)) return
-        schedule(next)
-        signal(next)
+    fun fire() {
+        val now = System.currentTimeMillis()
+        val due = store.markDue(now, preferences.repeatMinutes)
+        scheduleNext()
+        due.forEach(::signal)
     }
 
     /**
@@ -135,8 +153,9 @@ internal class ReminderAlarms(private val context: Context) {
 
     fun restore() {
         ensureChannel()
+        removeLegacyAlarms()
         store.syncZone()
-        store.all().forEach(::schedule)
+        scheduleNext()
         refreshArchiveExpiry()
     }
 
@@ -240,7 +259,7 @@ class ReminderReceiver : BroadcastReceiver() {
         val revision = intent.getLongExtra(EXTRA_REVISION, 0)
         when (intent.action) {
             ReminderAlarms.ACTION_PURGE -> alarms.refreshArchiveExpiry()
-            ReminderAlarms.ACTION_FIRE -> alarms.fire(id, revision)
+            ReminderAlarms.ACTION_FIRE -> alarms.fire()
             ReminderAlarms.ACTION_SILENCE -> Ringer.stop(id) // The notification was swiped away.
             ReminderAlarms.ACTION_FINISH, ReminderAlarms.ACTION_FIRST, ReminderAlarms.ACTION_SECOND -> {
                 val reminder = ReminderStore(context).find(id) ?: return

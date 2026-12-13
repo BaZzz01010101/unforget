@@ -8,6 +8,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ScheduleTest {
+    @Test fun oneWakeupIncludesAllDueActiveEventsAndIgnoresDuplicateDelivery() {
+        val events = (1..501).map { Reminder(it, "Event", 10000, if (it <= 2) 10000 else 20000) }
+        val due = (events + events.first().archived(EventList.TRASH, 9000)).mapNotNull { it.fireIfDue(10000, 5) }
+        assertEquals(listOf(1, 2), due.map { it.id })
+        assertEquals(emptyList<Reminder>(), due.mapNotNull { it.fireIfDue(10100, 5) })
+        assertEquals(10000L, due.first().fireIfDue(310000, 5)!!.triggeredAt)
+    }
+
     @Test fun travelUsesTheSameZonePolicyForPendingAndFollowingOccurrences() {
         val madrid = ZoneId.of("Europe/Madrid")
         val ny = ZoneId.of("America/New_York")
