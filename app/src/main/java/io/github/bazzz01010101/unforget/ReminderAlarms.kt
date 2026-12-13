@@ -31,8 +31,10 @@ internal class ReminderAlarms(private val context: Context) {
     fun scheduleNext() {
         val reminder = store.all().minByOrNull { it.nextAlertAt }
         val operation = wakeup(ACTION_FIRE)
+        val recovery = wakeup(ACTION_RECOVER)
         if (reminder == null) {
             alarms.cancel(operation)
+            alarms.cancel(recovery)
             return
         }
         val time = maxOf(System.currentTimeMillis() + 500, reminder.nextAlertAt)
@@ -43,12 +45,18 @@ internal class ReminderAlarms(private val context: Context) {
                         .setAction("scheduled:${reminder.id}")
                     val show = PendingIntent.getActivity(context, reminder.id, details, FLAGS)
                     alarms.setAlarmClock(AlarmManager.AlarmClockInfo(time, show), operation)
+                    // Android cancels exact alarms and kills the app on revocation. This
+                    // independent inexact wakeup survives and is replaced on normal delivery.
+                    if (Build.VERSION.SDK_INT >= 31) {
+                        alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time + 30_000, recovery)
+                    }
                     return
                 } catch (_: SecurityException) {
                     // Access changed during registration.
                 }
             }
             alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, operation)
+            alarms.cancel(recovery)
         } catch (e: IllegalStateException) {
             android.util.Log.e("Unforget", "Cannot register next reminder", e)
             context.message("Не удалось назначить сигнал. Откройте приложение повторно.")
@@ -245,6 +253,7 @@ internal class ReminderAlarms(private val context: Context) {
         const val ACTION_SILENCE = "io.github.bazzz01010101.unforget.SILENCE"
         const val ACTION_PURGE = "io.github.bazzz01010101.unforget.PURGE"
         const val ACTION_FIRE = "io.github.bazzz01010101.unforget.FIRE"
+        const val ACTION_RECOVER = "io.github.bazzz01010101.unforget.RECOVER"
         const val ACTION_FINISH = "io.github.bazzz01010101.unforget.FINISH"
         const val ACTION_FIRST = "io.github.bazzz01010101.unforget.SNOOZE_FIRST"
         const val ACTION_SECOND = "io.github.bazzz01010101.unforget.SNOOZE_SECOND"
@@ -259,7 +268,7 @@ class ReminderReceiver : BroadcastReceiver() {
         val revision = intent.getLongExtra(EXTRA_REVISION, 0)
         when (intent.action) {
             ReminderAlarms.ACTION_PURGE -> alarms.refreshArchiveExpiry()
-            ReminderAlarms.ACTION_FIRE -> alarms.fire()
+            ReminderAlarms.ACTION_FIRE, ReminderAlarms.ACTION_RECOVER -> alarms.fire()
             ReminderAlarms.ACTION_SILENCE -> Ringer.stop(id) // The notification was swiped away.
             ReminderAlarms.ACTION_FINISH, ReminderAlarms.ACTION_FIRST, ReminderAlarms.ACTION_SECOND -> {
                 val reminder = ReminderStore(context).find(id) ?: return
