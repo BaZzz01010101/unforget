@@ -559,11 +559,13 @@ internal object RepeatSpeech {
             }
             // Default to 09:00–18:00 for a 9 to 6 range. Explicit night and midnight cues take priority.
             if (said != null && said.second.isEmpty() && said.first !in setOf("полуночи", "полудня") &&
-                closing <= opening && closing.hour < 12 && closing.hour + 12 > opening.hour) {
+                ':' !in said.first && closing <= opening && closing.hour in 1..11 && closing.hour + 12 > opening.hour) {
                 closing = closing.plusHours(12)
             }
             // A 23:00 start after waking hours runs until midnight.
-            if (DayWindow.scaled(closing) <= DayWindow.scaled(opening)) closing = LocalTime.MIDNIGHT
+            if (begin != null && end == null && DayWindow.scaled(closing) <= DayWindow.scaled(opening)) {
+                closing = LocalTime.MIDNIGHT
+            }
             val hours = DayWindow.of(opening, closing)
             from = hours.from
             until = hours.until

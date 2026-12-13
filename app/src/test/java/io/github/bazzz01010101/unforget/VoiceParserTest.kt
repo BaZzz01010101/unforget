@@ -8,6 +8,18 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class VoiceParserTest {
+    @Test fun explicitWindowsAreIndependentOfSliderOrigin() {
+        for ((words, expected) in listOf(
+            "с 9 до 00:00" to DayWindow(540, 1440),
+            "с 00:00 до 06:00" to DayWindow(0, 360),
+            "с 23 до 5 утра" to DayWindow(1380, 1740),
+            "с 9 до 6" to DayWindow(540, 1080)
+        )) {
+            val r = VoiceParser.parse("каждый час $words проверить", noon, null).recurrence
+            assertEquals(words, expected, DayWindow.of(r.from, r.until))
+        }
+    }
+
     @Test fun invalidMonthlyOrdinalsAreLeftForReview() {
         for (freq in listOf("каждый месяц", "каждые 2 месяца")) {
             for (day in listOf("0-го", "32-го", "99го")) {
