@@ -327,6 +327,18 @@ internal data class DayWindow(val start: Int, val end: Int) {
     /** "09:00–22:00", "09:00–24:00", "21:00–02:00". */
     val label: String get() = "${clock(start)}–${clock(end)}"
 
+    // Keep the usual 04:00 scale unless its boundary would split a dictated window.
+    val sliderOrigin: Int get() = when {
+        fitted == this -> ORIGIN
+        end <= DAY -> 0
+        else -> minOf(start, ((end - DAY + 59) / 60) * 60)
+    }
+
+    fun rangeOn(origin: Int): IntRange {
+        val shift = if (start < origin) DAY else 0
+        return start + shift..end + shift
+    }
+
     /** The window on the scale from [ORIGIN] to [ORIGIN] the next day; one that does not fit there is cut. */
     val onScale: IntRange get() {
         val shift = if (start < ORIGIN) DAY else 0

@@ -23,19 +23,20 @@ import kotlin.math.roundToInt
 
 /**
  * A day from 04:00 to 04:00 the next morning with two handles: where repeats within a day start and where they end.
- * The day starts at [DayWindow.ORIGIN] so evenings that run past midnight fit on it.
+ * The day normally starts at 04:00 so evenings that run past midnight fit on it.
  * On the scale under the track a band marks the waking hours; a tap on it moves the handles there.
  * Each handle moves in steps of [DayWindow.STEP] minutes; the handles and the band are separate controls for TalkBack.
  */
 @SuppressLint("ViewConstructor")
 internal class HoursSlider(context: Context, initial: DayWindow, private val waking: DayWindow?) : View(context) {
     /** Where the handles are, as places on the scale. */
-    private var first = initial.onScale.first
-    private var last = initial.onScale.last
+    private var origin = initial.sliderOrigin
+    private var first = initial.rangeOn(origin).first
+    private var last = initial.rangeOn(origin).last
     val window: DayWindow get() = DayWindow.fromScale(first, last)
     var onChange: (DayWindow) -> Unit = {}
 
-    private val wakingRange = waking?.onScale
+    private val wakingRange get() = waking?.rangeOn(origin)?.takeIf { it.last <= origin + Recurrence.DAY_MINUTES }
     private val side = context.dp(18).toFloat()
     private val timeBaseline = context.dp(16).toFloat()
     private val trackY = context.dp(34).toFloat()
@@ -76,12 +77,12 @@ internal class HoursSlider(context: Context, initial: DayWindow, private val wak
         setMeasuredDimension(getDefaultSize(suggestedMinimumWidth, widthMeasureSpec), context.dp(74))
     }
 
-    private fun x(place: Int) = side + (place - DayWindow.ORIGIN).toFloat() / Recurrence.DAY_MINUTES * (width - 2 * side)
+    private fun x(place: Int) = side + (place - origin).toFloat() / Recurrence.DAY_MINUTES * (width - 2 * side)
 
     private fun placeAt(x: Float): Int {
-        val raw = DayWindow.ORIGIN + (x - side) / (width - 2 * side) * Recurrence.DAY_MINUTES
+        val raw = origin + (x - side) / (width - 2 * side) * Recurrence.DAY_MINUTES
         return ((raw / DayWindow.STEP).roundToInt() * DayWindow.STEP)
-            .coerceIn(DayWindow.ORIGIN, DayWindow.ORIGIN + Recurrence.DAY_MINUTES)
+            .coerceIn(origin, origin + Recurrence.DAY_MINUTES)
     }
 
     private fun value(handle: Int) = if (handle == START) first else last
@@ -98,9 +99,9 @@ internal class HoursSlider(context: Context, initial: DayWindow, private val wak
         }
         canvas.drawLine(side, trackY, width - side, trackY, track)
         canvas.drawLine(x(first), trackY, x(last), trackY, active)
-        // Hours every four from 4 to 4; midnight stands out.
+        // Hours every four; midnight stands out.
         val baseline = (bandTop + bandBottom) / 2 - (scaleText.descent() + scaleText.ascent()) / 2
-        for (hour in DayWindow.ORIGIN / 60..DayWindow.ORIGIN / 60 + 24 step 4) {
+        for (hour in (origin + 59) / 60..origin / 60 + 24 step 4) {
             canvas.drawText((hour % 24).toString(), x(hour * 60), baseline, if (hour == 24) midnightText else scaleText)
         }
         drawTimes(canvas)
@@ -194,11 +195,11 @@ internal class HoursSlider(context: Context, initial: DayWindow, private val wak
     private fun move(handle: Int, place: Int) {
         val gap = minOf(DayWindow.STEP, last - first)
         if (handle == START) {
-            val next = place.coerceIn(DayWindow.ORIGIN, last - gap)
+            val next = place.coerceIn(origin, last - gap)
             if (next == first) return
             first = next
         } else {
-            val next = place.coerceIn(first + gap, DayWindow.ORIGIN + Recurrence.DAY_MINUTES)
+            val next = place.coerceIn(first + gap, origin + Recurrence.DAY_MINUTES)
             if (next == last) return
             last = next
         }
@@ -208,8 +209,9 @@ internal class HoursSlider(context: Context, initial: DayWindow, private val wak
     }
 
     fun set(value: DayWindow, notify: Boolean = true) {
-        val range = value.onScale
-        if (range.first == first && range.last == last) return
+        if (value == window) return
+        origin = value.sliderOrigin
+        val range = value.rangeOn(origin)
         first = range.first
         last = range.last
         invalidate()
@@ -265,27 +267,27 @@ internal class HoursSlider(context: Context, initial: DayWindow, private val wak
             } else {
                 info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_ACCESSIBILITY_FOCUS)
             }
-            val origin = IntArray(2).also(::getLocationOnScreen)
+            val screen = IntArray(2).also(::getLocationOnScreen)
             if (range != null && id == WAKING) {
                 info.contentDescription = spoken(WAKING)
                 info.isClickable = true
                 info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK)
-                info.setBoundsInScreen(Rect(origin[0] + x(range.first).toInt(), origin[1] + bandTop.toInt(),
-                    origin[0] + x(range.last).toInt(), origin[1] + bandBottom.toInt()))
+                info.setBoundsInScreen(Rect(screen[0] + x(range.first).toInt(), screen[1] + bandTop.toInt(),
+                    screen[0] + x(range.last).toInt(), screen[1] + bandBottom.toInt()))
                 return info
             }
             info.contentDescription = if (id == START) "Начало" else "Конец"
             info.stateDescription = label(id)
             @Suppress("DEPRECATION") // The RangeInfo constructor needs API 33.
             info.rangeInfo = AccessibilityNodeInfo.RangeInfo.obtain(AccessibilityNodeInfo.RangeInfo.RANGE_TYPE_INT,
-                DayWindow.ORIGIN.toFloat(), (DayWindow.ORIGIN + Recurrence.DAY_MINUTES).toFloat(), value(id).toFloat())
+                origin.toFloat(), (origin + Recurrence.DAY_MINUTES).toFloat(), value(id).toFloat())
             info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD)
             info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD)
             info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS)
             val center = x(value(id)).toInt()
             val reach = context.dp(24)
-            info.setBoundsInScreen(Rect(origin[0] + center - reach, origin[1] + trackY.toInt() - reach,
-                origin[0] + center + reach, origin[1] + trackY.toInt() + reach))
+            info.setBoundsInScreen(Rect(screen[0] + center - reach, screen[1] + trackY.toInt() - reach,
+                screen[0] + center + reach, screen[1] + trackY.toInt() + reach))
             return info
         }
 

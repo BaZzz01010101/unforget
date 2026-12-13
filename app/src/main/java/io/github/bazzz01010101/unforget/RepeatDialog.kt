@@ -69,8 +69,7 @@ internal fun Activity.editRecurrence(initial: Recurrence, start: LocalDateTime, 
         monthRule = rule.monthRule
         week = rule.week
         nthDay = rule.weekdays.firstOrNull()?.takeIf { rule.monthRule == MonthRule.WEEKDAY } ?: startDay.dayOfWeek
-        // Hours the scale cannot show, from older versions, are cut to fit it.
-        hours = if (rule.intraday && (rule.from != null || rule.until != null)) DayWindow.of(rule.from, rule.until).fitted
+        hours = if (rule.intraday && (rule.from != null || rule.until != null)) DayWindow.of(rule.from, rule.until)
             else waking
     }
 

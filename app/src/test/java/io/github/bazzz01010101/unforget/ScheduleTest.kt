@@ -8,6 +8,16 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ScheduleTest {
+    @Test fun sliderCanReopenWindowsThatCrossFourWithoutClippingThem() {
+        for (start in 0 until 1440 step 5) for (width in listOf(1, 5, 360, 1439, 1440)) {
+            val window = DayWindow(start, start + width)
+            val origin = window.sliderOrigin
+            val range = window.rangeOn(origin)
+            assertEquals(true, range.first >= origin && range.last <= origin + 1440)
+            assertEquals(window, DayWindow.fromScale(range.first, range.last))
+        }
+    }
+
     @Test fun changingClockShiftsOnlyPendingCountdownsAndKeepsNotificationActionsValid() {
         val event = Reminder(1, "Event", 4000000, 4000000)
         val timer = event.copy(timer = true)
