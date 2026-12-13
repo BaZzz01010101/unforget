@@ -9,6 +9,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class RecurrenceTest {
+    @Test fun overnightGridSurvivesSavingTheFirstSlotAfterMidnight() {
+        val rule = Recurrence(Frequency.HOURS, 5, from = LocalTime.of(20, 0), until = LocalTime.of(2, 0))
+        val evening = ZonedDateTime.parse("2026-12-16T22:00+01:00[Europe/Madrid]")
+        val first = rule.firstAt(evening.withHour(20).toLocalDateTime(), evening)
+        assertEquals(1, first.hour)
+        assertEquals(first.withHour(20), rule.next(first, first.toLocalDateTime()))
+    }
+
     private val zone = ZoneId.of("Europe/Madrid")
     private val now = ZonedDateTime.parse("2026-04-30T12:00+02:00[Europe/Madrid]")
 

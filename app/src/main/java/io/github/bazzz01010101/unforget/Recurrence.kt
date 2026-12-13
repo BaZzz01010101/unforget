@@ -106,7 +106,10 @@ internal data class Recurrence(
         val step = stepMinutes.toInt()
         val hours = DayWindow.of(from, until)
         val close = if (hours.end == DAY_MINUTES) DAY_MINUTES - 1 else hours.end
-        val phase = anchor.toLocalTime().toSecondOfDay() / 60
+        // A saved first occurrence after midnight belongs to the previous opening day.
+        val clockMinute = anchor.toLocalTime().toSecondOfDay() / 60
+        val phase = if (hours.end > DAY_MINUTES && clockMinute <= hours.end - DAY_MINUTES)
+            clockMinute + DAY_MINUTES else clockMinute
         // A window narrower than a step still gets its opening time.
         val first = (hours.start + Math.floorMod(phase - hours.start, step)).takeIf { it <= close } ?: hours.start
         // The window of the day before may still be open after midnight.
