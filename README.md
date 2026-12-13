@@ -48,3 +48,7 @@ Unforget plays the alert sound and vibration itself, using the melody, sound and
 ## Android permissions
 
 On Android 13 and newer, enable notifications. In **Settings**, **Reminder delivery** opens Android notification settings. The main list warns when notifications are off or when the Reminders category can't pop up on screen. Android 12 and newer have a separate exact-alarm setting. Without exact alarms, alerts can arrive late, and the sound plays only while Android keeps Unforget running. Android 14 and newer also have a full-screen alert setting. When full-screen access is unavailable, Android can show the alert as a notification. Voice entry uses the device's speech recognition provider.
+
+## License
+
+Unforget is released under the [MIT License](LICENSE).
