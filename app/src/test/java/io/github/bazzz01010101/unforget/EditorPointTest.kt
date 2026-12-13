@@ -7,6 +7,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class EditorPointTest {
+    @Test fun warningRetainsTheSecondOccurrenceOfAnOverlappingTime() {
+        val event = LocalDate.of(2027, 10, 31).atTime(3, 15).atZone(zone)
+        val signal = event.minusMinutes(30)
+        assertEquals(signal, EditorPoint(signal).at(zone))
+        assertNull(EditorPoint(LocalDate.of(2027, 3, 28), LocalTime.of(2, 30)).at(zone))
+    }
+
     private val zone = ZoneId.of("Europe/Madrid")
     private val picked = EditorPoint(LocalDate.of(2026, 12, 12), LocalTime.of(18, 30))
 

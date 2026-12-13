@@ -41,7 +41,8 @@ open class EditorActivity : Activity() {
     private var draft = Draft()
     private var awaitingSpeech = false
     private var signalPoint = EditorPoint()
-    private val eventPoint get() = EditorPoint(draft.date, draft.time)
+    private var eventOffset: java.time.ZoneOffset? = null
+    private val eventPoint get() = EditorPoint(draft.date, draft.time, eventOffset)
     private lateinit var confirm: View
     private val refresh = Runnable { updateFields() }
     private lateinit var titleField: EditText
@@ -70,6 +71,8 @@ open class EditorActivity : Activity() {
             return
         }
         val proposed = intent.getStringExtra("proposedEvent")?.let(java.time.LocalDateTime::parse)
+        eventOffset = if (state != null) state.getString("eventOffset")?.let(java.time.ZoneOffset::of)
+            else existing?.let { Instant.ofEpochMilli(it.eventAt).atZone(zone).offset }
         draft = if (state != null) {
             Draft(state.getString("title").orEmpty(), state.getString("date")?.let(LocalDate::parse),
                 state.getString("time")?.let(LocalTime::parse), state.getLong("advance"), state.getBoolean("checkMorning"),
@@ -83,10 +86,11 @@ open class EditorActivity : Activity() {
         }
         if (state != null) {
             signalPoint = EditorPoint(state.getString("signalDate")?.let(LocalDate::parse),
-                state.getString("signalTime")?.let(LocalTime::parse))
+                state.getString("signalTime")?.let(LocalTime::parse),
+                state.getString("signalOffset")?.let(java.time.ZoneOffset::of))
         } else if (existing != null && proposed == null && (!existing.fired || sourceList != EventList.ACTIVE)) {
             val scheduled = Instant.ofEpochMilli(existing.nextAlertAt).atZone(zone)
-            signalPoint = EditorPoint(scheduled.toLocalDate(), scheduled.toLocalTime())
+            signalPoint = EditorPoint(scheduled)
         } else {
             applyAdvance()
         }
@@ -239,6 +243,8 @@ open class EditorActivity : Activity() {
     override fun onSaveInstanceState(state: Bundle) {
         state.putLong("openedRevision", openedRevision)
         state.putBoolean("awaitingSpeech", awaitingSpeech)
+        state.putString("eventOffset", eventOffset?.id)
+        state.putString("signalOffset", signalPoint.offset?.id)
         state.putString("signalDate", signalPoint.date?.toString())
         state.putString("signalTime", signalPoint.time?.toString())
         if (::titleField.isInitialized) {
@@ -290,7 +296,7 @@ open class EditorActivity : Activity() {
     private fun applyAdvance() {
         val event = eventPoint.at(zone) ?: return
         val signal = event.minusMinutes(draft.advanceMinutes)
-        signalPoint = EditorPoint(signal.toLocalDate(), signal.toLocalTime())
+        signalPoint = EditorPoint(signal)
     }
 
     /** Moving the event moves the reminder with it, as far ahead as it was; a half-set reminder only gets its gaps filled. */

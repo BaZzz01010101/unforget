@@ -6,7 +6,12 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
-internal data class EditorPoint(val date: LocalDate? = null, val time: LocalTime? = null) {
+internal data class EditorPoint(
+    val date: LocalDate? = null,
+    val time: LocalTime? = null,
+    val offset: java.time.ZoneOffset? = null
+) {
+    constructor(at: ZonedDateTime) : this(at.toLocalDate(), at.toLocalTime(), at.offset)
     fun fillFrom(other: EditorPoint): EditorPoint {
         if (other.date == null || other.time == null) return this
         return EditorPoint(date ?: other.date, time ?: other.time)
@@ -15,7 +20,7 @@ internal data class EditorPoint(val date: LocalDate? = null, val time: LocalTime
     fun at(zone: ZoneId): ZonedDateTime? {
         if (date == null || time == null) return null
         val local = date.atTime(time)
-        return local.atZone(zone).takeIf { it.toLocalDateTime() == local }
+        return ZonedDateTime.ofLocal(local, zone, offset).takeIf { it.toLocalDateTime() == local }
     }
 }
 
