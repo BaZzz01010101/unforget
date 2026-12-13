@@ -48,7 +48,7 @@ internal class ReminderStore(context: Context) {
     fun markDue(now: Long, repeatMinutes: Int): List<Reminder> {
         val due = mutableListOf<Reminder>()
         val after = records().map { r -> r.fireIfDue(now, repeatMinutes)?.also { due.add(it) } ?: r }
-        if (due.isNotEmpty()) persist(after)
+        if (due.isNotEmpty()) persist(after, delivery = true)
         return due
     }
 
@@ -82,8 +82,13 @@ internal class ReminderStore(context: Context) {
             .putInt(EventList.COMPLETED.name, backup.completedDays).putInt(EventList.TRASH.name, backup.trashDays))
     }
 
-    private fun persist(records: List<Reminder>, editor: SharedPreferences.Editor = data.edit()) {
-        check(editor.putString(RECORDS, EventBackup.writeRecords(records).toString()).commit())
+    private fun persist(records: List<Reminder>, editor: SharedPreferences.Editor = data.edit(), delivery: Boolean = false) {
+        val saved = editor.putString(RECORDS, EventBackup.writeRecords(records).toString()).commit()
+        if (!saved && delivery) {
+            // SharedPreferences already applied the new state in memory. Keep the
+            // signal and its retry alive. A cold start will recheck the disk copy.
+            android.util.Log.e("Unforget", "Reminder state is only in memory. Retrying on next delivery.")
+        } else check(saved)
     }
 
     companion object {
