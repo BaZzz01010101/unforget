@@ -43,11 +43,14 @@ internal data class EventBackup(val events: List<Reminder>, val completedDays: I
         /** Events saved before titles were capitalized get their capital letter here. */
         fun readRecords(array: JSONArray) = List(array.length()) { index ->
             val r = array.getJSONObject(index)
+            val rule = Recurrence.decode(r.optString("recurrence"))
+            val timer = r.optBoolean("timer")
             Reminder(r.getInt("id"), Formats.title(r.getString("title")), r.getLong("eventAt"), r.getLong("nextAlertAt"),
-                r.optLong("advanceMinutes"), r.optBoolean("timer"), r.optBoolean("fired"), r.optLong("revision", 1),
-                Recurrence.decode(r.optString("recurrence")),
+                r.optLong("advanceMinutes"), timer, r.optBoolean("fired"), r.optLong("revision", 1), rule,
                 r.optString("seriesAnchor").takeIf(String::isNotEmpty)?.let(LocalDateTime::parse),
-                EventList.valueOf(r.optString("list", "ACTIVE")), r.optLong("archivedAt"), r.optLong("triggeredAt"))
+                EventList.valueOf(r.optString("list", "ACTIVE")), r.optLong("archivedAt"), r.optLong("triggeredAt"),
+                !timer && r.optBoolean("localTime", !rule.once),
+                r.optString("scheduledZone").takeIf(String::isNotEmpty)?.let(java.time.ZoneId::of))
         }
 
         fun writeRecords(events: List<Reminder>) = JSONArray().apply {
@@ -55,7 +58,7 @@ internal data class EventBackup(val events: List<Reminder>, val completedDays: I
                 .put("nextAlertAt", r.nextAlertAt).put("advanceMinutes", r.advanceMinutes).put("timer", r.timer)
                 .put("fired", r.fired).put("revision", r.revision).put("recurrence", r.recurrence.encode())
                 .put("seriesAnchor", r.seriesAnchor?.toString()).put("list", r.list.name).put("archivedAt", r.archivedAt)
-                .put("triggeredAt", r.triggeredAt))
+                .put("triggeredAt", r.triggeredAt).put("localTime", r.localTime).put("scheduledZone", r.scheduledZone?.id))
         }
     }
 }

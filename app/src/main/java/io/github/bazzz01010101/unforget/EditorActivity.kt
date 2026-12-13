@@ -37,6 +37,10 @@ open class EditorActivity : Activity() {
     private fun existing() = store.find(reminderId, sourceList)?.takeIf {
         sourceList == EventList.ACTIVE || it.revision == intent.getLongExtra(EXTRA_REVISION, 0)
     }
+    private var localChoice: Boolean? = null
+    private var timer = false
+    private val useLocalTime get() = !timer && (localChoice ?: !draft.recurrence.once)
+    private lateinit var localBox: android.widget.CheckBox
     private var openedRevision = 0L
     private var draft = Draft()
     private var awaitingSpeech = false
@@ -65,6 +69,8 @@ open class EditorActivity : Activity() {
         }
 
         val existing = existing()
+        timer = existing?.timer == true
+        localChoice = if (state == null) existing?.localTime else state.getString("local")?.toBoolean()
         openedRevision = state?.getLong("openedRevision") ?: existing?.revision ?: 0L
         if (reminderId > 0 && existing == null) {
             finish()
@@ -165,6 +171,7 @@ open class EditorActivity : Activity() {
                             time = if (rule.intraday) first.toLocalTime() else draft.time,
                             anchorDate = if (rule.intraday) first.toLocalDate() else base)
                     }
+                    localBox.isChecked = useLocalTime
                     applyAdvance()
                     updateFields()
                 }
@@ -172,6 +179,14 @@ open class EditorActivity : Activity() {
         }
         body.gap(8)
         body.fill(repeatField.view)
+        localBox = android.widget.CheckBox(this).apply {
+            text = "По местному времени"
+            tooltipText = "При смене часового пояса время на часах останется прежним"
+            isChecked = useLocalTime
+            setOnClickListener { localChoice = isChecked }
+            visibility = if (timer) View.GONE else View.VISIBLE
+        }
+        body.fill(localBox)
 
         body.fill(sectionHeader("Напоминание"))
         advanceField = field("Заранее") { editAdvance() }
@@ -241,6 +256,7 @@ open class EditorActivity : Activity() {
     }
 
     override fun onSaveInstanceState(state: Bundle) {
+        state.putString("local", localChoice?.toString())
         state.putLong("openedRevision", openedRevision)
         state.putBoolean("awaitingSpeech", awaitingSpeech)
         state.putString("eventOffset", eventOffset?.id)
@@ -416,12 +432,15 @@ open class EditorActivity : Activity() {
                 current.seriesAnchor?.toLocalTime() ?: event.toLocalTime() else event.toLocalTime()
             (draft.anchorDate ?: event.toLocalDate()).atTime(time)
         }
-        val sameSchedule = current != null && current.eventAt == event.toInstant().toEpochMilli() &&
+        val unchangedEvent = current != null && current.eventAt == event.toInstant().toEpochMilli() &&
+            current.recurrence == draft.recurrence && current.localTime == useLocalTime
+        val seriesZone = if (unchangedEvent) current?.scheduledZone ?: zone else zone
+        val sameSchedule = current != null && unchangedEvent &&
             current.nextAlertAt == alert.toEpochMilli() && current.recurrence == draft.recurrence && current.seriesAnchor == anchor
         if (current != null && sourceList != EventList.ACTIVE) {
             val edited = current.copy(title = title, eventAt = event.toInstant().toEpochMilli(),
                 nextAlertAt = alert.toEpochMilli(), advanceMinutes = draft.advanceMinutes,
-                recurrence = draft.recurrence, seriesAnchor = anchor)
+                recurrence = draft.recurrence, seriesAnchor = anchor, localTime = useLocalTime, scheduledZone = seriesZone)
             if (!alarms.reactivate(current, edited)) {
                 updateFields()
                 return
@@ -432,12 +451,13 @@ open class EditorActivity : Activity() {
                 store.rename(current.id, title)
             } else {
                 val updated = current.copy(title = title, advanceMinutes = draft.advanceMinutes,
-                    recurrence = draft.recurrence, seriesAnchor = anchor).withEvent(event)
+                    recurrence = draft.recurrence, seriesAnchor = anchor, localTime = useLocalTime,
+                    scheduledZone = seriesZone).withEvent(event)
                 if (!alarms.update(updated.copy(nextAlertAt = alert.toEpochMilli()))) return
             }
         } else if (reminderId == 0) {
             alarms.schedule(store.insert(title, event.toInstant().toEpochMilli(), alert.toEpochMilli(), draft.advanceMinutes,
-                recurrence = draft.recurrence, seriesAnchor = anchor))
+                recurrence = draft.recurrence, seriesAnchor = anchor, localTime = useLocalTime))
         }
         setResult(RESULT_OK)
         finish()

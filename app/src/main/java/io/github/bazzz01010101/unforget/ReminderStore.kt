@@ -36,11 +36,20 @@ internal class ReminderStore(context: Context) {
     }
 
     fun insert(title: String, eventAt: Long, alertAt: Long, advance: Long = 0, timer: Boolean = false,
-               recurrence: Recurrence = Recurrence.ONCE, seriesAnchor: LocalDateTime? = null): Reminder {
+               recurrence: Recurrence = Recurrence.ONCE, seriesAnchor: LocalDateTime? = null,
+               localTime: Boolean = !timer && !recurrence.once): Reminder {
         val id = Math.incrementExact(data.getInt("lastId", 0))
-        val r = Reminder(id, title, eventAt, alertAt, advance, timer, recurrence = recurrence, seriesAnchor = seriesAnchor)
+        val r = Reminder(id, title, eventAt, alertAt, advance, timer, recurrence = recurrence, seriesAnchor = seriesAnchor,
+            localTime = localTime, scheduledZone = java.time.ZoneId.systemDefault())
         persist(records() + r, data.edit().putInt("lastId", id))
         return r
+    }
+
+    fun syncZone() {
+        val zone = java.time.ZoneId.systemDefault()
+        val before = records()
+        val after = before.map { if (it.list == EventList.ACTIVE) it.inZone(zone) else it }
+        if (before != after) persist(after)
     }
 
     fun update(r: Reminder, from: EventList = EventList.ACTIVE): Boolean {

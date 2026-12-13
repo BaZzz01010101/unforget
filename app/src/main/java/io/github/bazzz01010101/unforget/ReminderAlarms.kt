@@ -65,8 +65,9 @@ internal class ReminderAlarms(private val context: Context) {
     }
 
     fun reactivate(original: Reminder, edited: Reminder = original): Boolean {
-        if (original.list == EventList.ACTIVE || !edited.canReactivate(System.currentTimeMillis())) return false
-        val active = edited.copy(list = EventList.ACTIVE, archivedAt = 0, fired = false, triggeredAt = 0, revision = original.revision + 1)
+        val restored = edited.inZone(java.time.ZoneId.systemDefault())
+        if (original.list == EventList.ACTIVE || !restored.canReactivate(System.currentTimeMillis())) return false
+        val active = restored.copy(list = EventList.ACTIVE, archivedAt = 0, fired = false, triggeredAt = 0, revision = original.revision + 1)
         if (!store.update(active, original.list)) return false
         schedule(active)
         refreshArchiveExpiry()
@@ -134,6 +135,7 @@ internal class ReminderAlarms(private val context: Context) {
 
     fun restore() {
         ensureChannel()
+        store.syncZone()
         store.all().forEach(::schedule)
         refreshArchiveExpiry()
     }

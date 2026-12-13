@@ -8,6 +8,25 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ScheduleTest {
+    @Test fun travelUsesTheSameZonePolicyForPendingAndFollowingOccurrences() {
+        val madrid = ZoneId.of("Europe/Madrid")
+        val ny = ZoneId.of("America/New_York")
+        val first = LocalDate.of(2026, 12, 16).atTime(16, 14)
+        val ms = first.atZone(madrid).toInstant().toEpochMilli()
+        val r = Reminder(1, "Daily", ms, ms - 3600000, 60, recurrence = Recurrence.DAILY,
+            seriesAnchor = first, scheduledZone = madrid)
+        for (local in listOf(true, false)) {
+            val moved = r.copy(localTime = local).inZone(ny)
+            val expected = first.atZone(if (local) ny else madrid).toInstant()
+            assertEquals(expected.toEpochMilli(), moved.eventAt)
+            assertEquals(moved.eventAt - 3600000, moved.nextAlertAt)
+            assertEquals(expected.plusSeconds(86400).toEpochMilli(), moved.nextInSeries(expected, ny)!!.eventAt)
+            assertEquals(moved, moved.inZone(ny))
+        }
+        val snoozed = r.snooze(Instant.ofEpochMilli(ms), 20)
+        assertEquals(snoozed.nextAlertAt, snoozed.inZone(ny).nextAlertAt)
+    }
+
     @Test fun archiveRequiresBothTimesInTheFutureForImmediateRestore() {
         val event = Reminder(1, "Встреча", 30_000, 20_000)
         for (list in listOf(EventList.COMPLETED, EventList.TRASH)) {

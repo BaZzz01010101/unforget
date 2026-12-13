@@ -27,7 +27,9 @@ internal data class Reminder(
     val seriesAnchor: LocalDateTime? = null,
     val list: EventList = EventList.ACTIVE,
     val archivedAt: Long = 0,
-    val triggeredAt: Long = 0
+    val triggeredAt: Long = 0,
+    val localTime: Boolean = !timer && !recurrence.once,
+    val scheduledZone: ZoneId? = null
 ) {
     fun archived(destination: EventList, now: Long): Reminder {
         require(list == EventList.ACTIVE && destination != EventList.ACTIVE)
@@ -56,12 +58,24 @@ internal data class Reminder(
         revision = revision + 1
     )
 
+    /** Keep wall time across travel, but leave snoozes and unanswered retries on their own deadlines. */
+    fun inZone(zone: ZoneId): Reminder {
+        val old = scheduledZone ?: return copy(scheduledZone = zone)
+        if (!localTime || timer || old == zone) return this
+        val shifted = Instant.ofEpochMilli(eventAt).atZone(old).withZoneSameLocal(zone).toInstant().toEpochMilli()
+        val regular = !fired && nextAlertAt == eventAt - advanceMinutes * 60_000
+        return copy(eventAt = shifted, scheduledZone = zone,
+            nextAlertAt = if (regular) shifted - advanceMinutes * 60_000 else nextAlertAt,
+            revision = if (fired || shifted == eventAt) revision else revision + 1)
+    }
+
     fun nextInSeries(now: Instant, zone: ZoneId): Reminder? {
         if (recurrence.once) return null
-        val current = Instant.ofEpochMilli(eventAt).atZone(zone)
+        val seriesZone = if (localTime) zone else scheduledZone ?: zone
+        val current = Instant.ofEpochMilli(eventAt).atZone(seriesZone)
         val anchor = seriesAnchor ?: current.toLocalDateTime()
         val threshold = maxOf(current.toInstant(), now)
-        val next = withEvent(recurrence.next(threshold.atZone(zone), anchor))
+        val next = withEvent(recurrence.next(threshold.atZone(seriesZone), anchor))
         return next.copy(seriesAnchor = anchor, nextAlertAt = maxOf(next.nextAlertAt, now.toEpochMilli()))
     }
 
