@@ -530,7 +530,9 @@ internal object RepeatSpeech {
         // Parts that only mean a repeat next to a word saying how often.
         if (frequency == Frequency.MONTHS && monthRule == null && nth == null && day == null) {
             nth = take(nthWeekdayBare)?.let(::nthOf)
-            if (nth == null) take(dayAfterMonthly)?.let { day = it.groupValues[1].toInt() }
+            if (nth == null) take(dayAfterMonthly)?.let {
+                day = monthDay(it.groupValues[1]) ?: return null
+            }
         }
         if (days.isEmpty() && frequency in setOf(Frequency.WEEKS, Frequency.MINUTES, Frequency.HOURS)) {
             days = take(plainDays)?.let(::daysOf).orEmpty()

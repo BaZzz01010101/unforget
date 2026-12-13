@@ -8,6 +8,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class VoiceParserTest {
+    @Test fun invalidMonthlyOrdinalsAreLeftForReview() {
+        for (freq in listOf("каждый месяц", "каждые 2 месяца")) {
+            for (day in listOf("0-го", "32-го", "99го")) {
+                val draft = VoiceParser.parse("$freq $day в 10 позвонить", noon, null)
+                assertTrue(draft.recurrence.once)
+                assertTrue(draft.title.contains(day))
+            }
+        }
+    }
+
     private val noon = ZonedDateTime.parse("2026-12-09T12:00+01:00[Europe/Madrid]")
 
     @Test fun nestedRepeatCuesPreserveTheTask() {
