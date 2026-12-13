@@ -428,7 +428,9 @@ open class EditorActivity : Activity() {
         }
         val anchor = if (draft.recurrence.once) null else {
             val previousEvent = current?.let { Instant.ofEpochMilli(it.eventAt).atZone(zone).toLocalTime() }
-            val time = if (current?.recurrence == draft.recurrence && previousEvent == event.toLocalTime())
+            val time = if (current?.recurrence == draft.recurrence && current.localTime == useLocalTime &&
+                previousEvent == event.toLocalTime() && (useLocalTime || current.scheduledZone == zone ||
+                    current.eventAt == event.toInstant().toEpochMilli()))
                 current.seriesAnchor?.toLocalTime() ?: event.toLocalTime() else event.toLocalTime()
             (draft.anchorDate ?: event.toLocalDate()).atTime(time)
         }
