@@ -10,6 +10,13 @@ import org.junit.Test
 class VoiceParserTest {
     private val noon = ZonedDateTime.parse("2026-12-09T12:00+01:00[Europe/Madrid]")
 
+    @Test fun nestedRepeatCuesPreserveTheTask() {
+        for (text in listOf("пить воду с 9 каждый час до 18", "с 9 каждый час до 18 пить воду")) {
+            assertEquals(VoiceParser.parse("каждый час с 9 до 18 пить воду", noon, null),
+                VoiceParser.parse(text, noon, null))
+        }
+    }
+
     @Test fun omittedDayUsesNextMatchingTime() {
         assertEquals(LocalTime.of(10, 0), VoiceParser.parse("в десять позвонить", noon.withHour(9), null).time)
         assertEquals(LocalTime.of(22, 0), VoiceParser.parse("в десять позвонить", noon, null).time)

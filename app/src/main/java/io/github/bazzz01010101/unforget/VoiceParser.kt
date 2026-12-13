@@ -84,8 +84,12 @@ internal object VoiceParser {
         fun passed(date: LocalDate, time: LocalTime) = !date.atTime(time).atZone(now.zone).isAfter(now)
 
         val spoken = RepeatSpeech.find(title, today, waking)
-        // Cut from the end, so the earlier ranges still point at the same words.
-        spoken?.ranges?.sortedByDescending { it.first }?.forEach(::remove)
+        // A window can span a repeat cue already masked by RepeatSpeech.
+        spoken?.let {
+            val masked = title.toCharArray()
+            for (range in it.ranges) masked.fill(' ', range.first, range.last + 1)
+            title = masked.concatToString()
+        }
         spoken?.let { hear(it.period) }
         val repeat = spoken?.takeUnless { it.rule.once }
         val namedMonthDay = spoken?.dayOfMonth.takeIf { repeat == null }
