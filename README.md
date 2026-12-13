@@ -4,6 +4,7 @@ Android reminders and quick timers with a home screen widget. Unforget runs on A
 
 - Dictate a reminder in Russian and review the result before saving. For example, you can ask to stop by home tomorrow at six or schedule a meeting for January 21, 2028 at 13:15 with a reminder one day in advance.
 - Keep the event time visible when an advance alert is snoozed. Select a reminder in the list and use the one-day move option to move the event to the next calendar day.
+- Use the local time option to keep the same clock time when crossing time zones. It starts checked for recurring events and unchecked for one-time events. With it off, the schedule stays in the original zone.
 - Start independent quick timers from six editable presets or choose a duration from one minute to twelve hours.
 
 ## Archived events and backups
@@ -25,8 +26,8 @@ To get updates automatically, install [Obtainium](https://github.com/ImranR98/Ob
 Raise `versionCode` and `versionName` in `app/build.gradle.kts`, commit, then push a tag with the same version:
 
 ```sh
-git tag v0.1.20
-git push origin main v0.1.20
+git tag v0.1.21
+git push origin main v0.1.21
 ```
 
 The [Release workflow](.github/workflows/release.yml) checks that the tag matches `versionName`, runs the tests and lint, builds the release APK, signs it and publishes it on the Releases page. The signing key and its password are secrets of the `release` environment, which gives them only to runs for `v*` tags.
