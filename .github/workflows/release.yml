@@ -1,0 +1,77 @@
+# Builds, signs and publishes a release when a version tag such as v0.1.20 is pushed.
+# The signing key lives in the "release" environment, which hands it only to runs for v* tags.
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref_name }}
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Check that the tag names the app version
+        run: |
+          version=$(sed -n 's/^ *versionName = "\(.*\)".*/\1/p' app/build.gradle.kts | tr -d '\r')
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but app/build.gradle.kts has versionName $version"
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Test, lint and build
+        run: ./gradlew --no-daemon --console=plain :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
+
+      - name: Sign
+        env:
+          SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          tools="$ANDROID_HOME/build-tools/$(sed -n 's/^ *buildToolsVersion = "\(.*\)".*/\1/p' app/build.gradle.kts | tr -d '\r')"
+          unsigned="app/build/outputs/apk/release/Unforget-$VERSION-release-unsigned.apk"
+          apk="Unforget-$VERSION.apk"
+          keystore="$RUNNER_TEMP/signing.p12"
+          password="$RUNNER_TEMP/signing-password.txt"
+          trap 'rm -f "$keystore" "$password"' EXIT
+          printf '%s' "$SIGNING_KEYSTORE" | base64 -d > "$keystore"
+          printf '%s' "$SIGNING_PASSWORD" > "$password"
+          "$tools/zipalign" -c -P 16 4 "$unsigned"
+          "$tools/apksigner" sign --ks "$keystore" --ks-type PKCS12 --ks-key-alias androiddebugkey \
+            --ks-pass "file:$password" --out "$apk" "$unsigned"
+          # The same certificate as every earlier build, so the release installs over them.
+          "$tools/apksigner" verify --print-certs "$apk" |
+            grep -q 'certificate SHA-256 digest: 916cf3a66971bd81d69c72bf5597debe0f4a571c6bf86d5a052f46c581dfd4eb'
+          sha256sum "$apk" > SHA256SUMS
+          echo "APK=$apk" >> "$GITHUB_ENV"
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          previous=$(git tag --list 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V |
+            awk -v current="$GITHUB_REF_NAME" '$0 == current { print last; exit } { last = $0 }')
+          {
+            echo "Android 11 or later. SHA-256 signing certificate fingerprint: 916cf3a66971bd81d69c72bf5597debe0f4a571c6bf86d5a052f46c581dfd4eb"
+            echo
+            echo "## Changes"
+            echo
+            git log --no-merges --format='- %s' "${previous:+$previous..}$GITHUB_REF_NAME" | grep -v '^- Release ' || true
+          } > notes.md
+          gh release create "$GITHUB_REF_NAME" "$APK" SHA256SUMS --title "Unforget $VERSION" --notes-file notes.md

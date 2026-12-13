@@ -12,7 +12,24 @@ Select events in the main list and tap the bin to delete them. The menu opens **
 
 Android backs up all three lists, their retention periods and the app settings automatically, about once a day while the phone is charging on Wi-Fi. The copy goes to a hidden app folder in Google Drive: it doesn't appear among your Drive files or count toward your storage. When you reinstall Unforget with the same Google account, Android restores the events and Unforget reschedules their alerts. This needs Google backup turned on in Android settings. **Settings → Backup → Google Drive** shows when the last copy was made.
 
-To keep a separate copy, use **Save to file** to export everything to one JSON file. **Restore from file** asks before replacing local events and reschedules active reminders.
+To keep a separate copy, open the main menu and use **Export** to save everything to one JSON file. **Import** asks before replacing local events and reschedules active reminders.
+
+## Install and update
+
+Download `Unforget-<version>.apk` from [Releases](https://github.com/BaZzz01010101/unforget/releases/latest) and open it on the phone. Every release is signed with the same certificate, so a new one installs over the old one and keeps the events. `SHA256SUMS` lists the checksum of the APK.
+
+To get updates automatically, install [Obtainium](https://github.com/ImranR98/Obtainium) and add `https://github.com/BaZzz01010101/unforget`. Obtainium checks the releases and installs new versions.
+
+## Release
+
+Raise `versionCode` and `versionName` in `app/build.gradle.kts`, commit, then push a tag with the same version:
+
+```sh
+git tag v0.1.20
+git push origin main v0.1.20
+```
+
+The [Release workflow](.github/workflows/release.yml) checks that the tag matches `versionName`, runs the tests and lint, builds the release APK, signs it and publishes it on the Releases page. The signing key and its password are secrets of the `release` environment, which gives them only to runs for `v*` tags.
 
 ## Build and test
 
