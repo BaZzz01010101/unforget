@@ -190,14 +190,15 @@ internal class HoursSlider(context: Context, initial: DayWindow, private val wak
         return true
     }
 
-    /** Moves [handle] to [place], keeping at least one step between the handles. */
+    /** Speech may supply a window narrower than one slider step. */
     private fun move(handle: Int, place: Int) {
+        val gap = minOf(DayWindow.STEP, last - first)
         if (handle == START) {
-            val next = place.coerceIn(DayWindow.ORIGIN, last - DayWindow.STEP)
+            val next = place.coerceIn(DayWindow.ORIGIN, last - gap)
             if (next == first) return
             first = next
         } else {
-            val next = place.coerceIn(first + DayWindow.STEP, DayWindow.ORIGIN + Recurrence.DAY_MINUTES)
+            val next = place.coerceIn(first + gap, DayWindow.ORIGIN + Recurrence.DAY_MINUTES)
             if (next == last) return
             last = next
         }
