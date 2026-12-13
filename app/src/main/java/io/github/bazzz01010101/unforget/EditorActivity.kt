@@ -37,6 +37,7 @@ open class EditorActivity : Activity() {
     private fun existing() = store.find(reminderId, sourceList)?.takeIf {
         sourceList == EventList.ACTIVE || it.revision == intent.getLongExtra(EXTRA_REVISION, 0)
     }
+    private var openedRevision = 0L
     private var draft = Draft()
     private var awaitingSpeech = false
     private var signalPoint = EditorPoint()
@@ -63,6 +64,7 @@ open class EditorActivity : Activity() {
         }
 
         val existing = existing()
+        openedRevision = state?.getLong("openedRevision") ?: existing?.revision ?: 0L
         if (reminderId > 0 && existing == null) {
             finish()
             return
@@ -235,6 +237,7 @@ open class EditorActivity : Activity() {
     }
 
     override fun onSaveInstanceState(state: Bundle) {
+        state.putLong("openedRevision", openedRevision)
         state.putBoolean("awaitingSpeech", awaitingSpeech)
         state.putString("signalDate", signalPoint.date?.toString())
         state.putString("signalTime", signalPoint.time?.toString())
@@ -389,6 +392,16 @@ open class EditorActivity : Activity() {
         if (reminderId != 0 && current == null) {
             message("Событие больше недоступно")
             finish()
+            return
+        }
+        if (current != null && current.revision != openedRevision) {
+            AlertDialog.Builder(this).setTitle("Событие изменилось")
+                .setMessage("Сейчас в списке: ${Formats.dateTime(current.eventAt)}. Заменить актуальное расписание данными из редактора?")
+                .setNegativeButton("Отмена", null)
+                .setPositiveButton("Заменить") { _, _ ->
+                    openedRevision = current.revision
+                    save()
+                }.show()
             return
         }
         val anchor = if (draft.recurrence.once) null else {
