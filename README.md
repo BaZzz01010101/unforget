@@ -10,7 +10,7 @@ Android reminders and quick timers with a home screen widget. Unforget runs on A
 
 Select events in the main list and tap the bin to delete them. The menu opens **Trash** and **Completed**. Each list keeps events for 30 days by default and has its own retention setting, including **Keep forever**. Restore returns an event to the active list. If the event or its alert is already due, first correct its time in the editor and save.
 
-Android backs up all three lists, their retention periods and the app settings automatically, about once a day while the phone is charging on Wi-Fi. The copy goes to a hidden app folder in Google Drive: it doesn't appear among your Drive files or count toward your storage. When you reinstall Unforget with the same Google account, Android restores the events and Unforget reschedules their alerts. This needs Google backup turned on in Android settings. **Settings → Backup → Google Drive** shows when the last copy was made.
+Android backs up all three lists, their retention periods and the app settings automatically, about once a day while the phone is charging on Wi-Fi. The copy goes to a hidden app folder in Google Drive: it doesn't appear among your Drive files or count toward your storage. When you reinstall Unforget with the same Google account, Android restores the events and Unforget reschedules their alerts. This needs Google backup turned on in Android settings. **Settings → Backup → Google Drive** shows the last backup attempt, including size checks. Android does not confirm successful upload to the app.
 
 To keep a separate copy, open the main menu and use **Export** to save everything to one JSON file. **Import** asks before replacing local events and reschedules active reminders.
 

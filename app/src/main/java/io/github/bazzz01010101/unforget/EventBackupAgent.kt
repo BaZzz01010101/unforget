@@ -11,7 +11,7 @@ import android.os.ParcelFileDescriptor
 /**
  * Android Auto Backup: about once a day, while the phone charges on Wi-Fi, Android copies the files listed in
  * res/xml/data_extraction_rules.xml to a hidden app folder in the user's Google Drive. Reinstalling the app on
- * the same Google account restores them. The agent records when a backup ran and reschedules restored alarms.
+ * the same Google account restores them. Even a size preflight calls onFullBackup before upload.
  */
 class EventBackupAgent : BackupAgent() {
     // Unused: android:fullBackupOnly turns key/value backup off.
@@ -35,7 +35,7 @@ class EventBackupAgent : BackupAgent() {
 internal class BackupStatus(context: Context) {
     private val data = context.getSharedPreferences("backup_state", Context.MODE_PRIVATE)
 
-    /** When Android last copied the events to Google Drive, or 0. */
+    /** Last backup attempt, including preflight. Android does not confirm upload here. */
     var lastBackupAt: Long
         get() = data.getLong("lastBackupAt", 0)
         @SuppressLint("ApplySharedPref") // Android may stop the backup process as soon as the agent returns.

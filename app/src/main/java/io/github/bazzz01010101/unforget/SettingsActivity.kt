@@ -132,16 +132,15 @@ class SettingsActivity : Activity() {
         dictation.value = time?.format(CLOCK) ?: "Не подставлять"
         resetDictation.visibility = if (time == null) View.GONE else View.VISIBLE
         val backedUp = BackupStatus(this).lastBackupAt
-        driveBackup.value = if (backedUp == 0L) "Автоматически · копии ещё не было"
-            else "Автоматически · ${Formats.dateTime(backedUp)}"
+        driveBackup.value = if (backedUp == 0L) "Нет данных о попытках копирования"
+            else "Последняя попытка · ${Formats.dateTime(backedUp)}"
     }
 
-    /** Android makes and restores the copy itself; Unforget only learns when one was made. */
     private fun explainDriveBackup() {
         AlertDialog.Builder(this).setTitle("Копия на Google Диске")
             .setMessage("Копию делает сам Android: примерно раз в сутки, когда телефон заряжается и подключён " +
                 "к Wi-Fi, он сохраняет события, списки и настройки Unforget в скрытую папку на Google Диске. " +
-                "Unforget только показывает здесь время последней копии.\n\n" +
+                "Unforget видит время попытки, но не может подтвердить загрузку на Диск.\n\n" +
                 "Восстанавливает события тоже Android, когда Unforget ставят на телефон с тем же аккаунтом Google. " +
                 "Чтобы перенести события наверняка, сохраните файл: меню на главном экране → Экспорт.\n\n" +
                 "Если копии всё нет, проверьте, что копирование включено: Настройки → Google → " +
