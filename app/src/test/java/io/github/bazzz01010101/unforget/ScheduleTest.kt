@@ -8,6 +8,20 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ScheduleTest {
+    @Test fun changingClockShiftsOnlyPendingCountdownsAndKeepsNotificationActionsValid() {
+        val event = Reminder(1, "Event", 4000000, 4000000)
+        val timer = event.copy(timer = true)
+        val shifted = timer.adjustTimer(-3600000)
+        assertEquals(400000L, shifted.nextAlertAt)
+        assertEquals(shifted.nextAlertAt, shifted.eventAt)
+        assertEquals(null, timer.adjustTimer(3600000).fireIfDue(7400000, 5))
+        assertEquals(event, event.adjustTimer(3600000))
+        val fired = timer.fireIfDue(4000000, 5)!!
+        assertEquals(fired.copy(nextAlertAt = 700000L), fired.adjustTimer(-3600000))
+        val archived = timer.archived(EventList.TRASH, 1000)
+        assertEquals(archived, archived.adjustTimer(3600000))
+    }
+
     @Test fun oneWakeupIncludesAllDueActiveEventsAndIgnoresDuplicateDelivery() {
         val events = (1..501).map { Reminder(it, "Event", 10000, if (it <= 2) 10000 else 20000) }
         val due = (events + events.first().archived(EventList.TRASH, 9000)).mapNotNull { it.fireIfDue(10000, 5) }

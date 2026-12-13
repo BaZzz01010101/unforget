@@ -6,7 +6,7 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import org.json.JSONArray
 
-internal class ReminderStore(context: Context) {
+internal class ReminderStore(private val context: Context) {
     private val data = context.getSharedPreferences("reminders", Context.MODE_PRIVATE)
 
     fun observe(listener: SharedPreferences.OnSharedPreferenceChangeListener) =
@@ -15,7 +15,20 @@ internal class ReminderStore(context: Context) {
     fun stopObserving(listener: SharedPreferences.OnSharedPreferenceChangeListener) =
         data.unregisterOnSharedPreferenceChangeListener(listener)
 
-    private fun records() = EventBackup.readRecords(JSONArray(data.getString(RECORDS, "[]")))
+    private val boot by lazy {
+        android.provider.Settings.Global.getInt(context.contentResolver, android.provider.Settings.Global.BOOT_COUNT, -1)
+    }
+    private fun origin() = System.currentTimeMillis() - android.os.SystemClock.elapsedRealtime()
+
+    private fun rawRecords() = EventBackup.readRecords(JSONArray(data.getString(RECORDS, "[]")))
+
+    // One time base for the entire snapshot, committed atomically with the deadlines.
+    private fun records(rows: List<Reminder> = rawRecords()): List<Reminder> {
+        if (rows.none { it.timer && it.list == EventList.ACTIVE } || boot < 0 || data.getInt("boot", -1) != boot) return rows
+        val now = origin()
+        val delta = now - data.getLong("origin", now)
+        return if (kotlin.math.abs(delta) < 1000) rows else rows.map { it.adjustTimer(delta) }
+    }
     fun all(list: EventList = EventList.ACTIVE) = records().filter { it.list == list && !expired(it) }
     fun find(id: Int, list: EventList = EventList.ACTIVE) = all(list).find { it.id == id }
 
@@ -31,7 +44,7 @@ internal class ReminderStore(context: Context) {
     fun purgeAndNextExpiry(): Long? {
         val records = records()
         val kept = records.filterNot(::expired)
-        if (kept.size != records.size) persist(kept)
+        if (kept.size != records.size) persist(kept, delivery = true)
         return kept.mapNotNull { it.expiresAt(retention(it.list)) }.minOrNull()
     }
 
@@ -52,11 +65,13 @@ internal class ReminderStore(context: Context) {
         return due
     }
 
-    fun syncZone() {
+    fun syncClocks(restored: Boolean = false) {
         val zone = java.time.ZoneId.systemDefault()
-        val before = records()
-        val after = before.map { if (it.list == EventList.ACTIVE) it.inZone(zone) else it }
-        if (before != after) persist(after)
+        val before = rawRecords()
+        val timed = if (restored) before else records(before)
+        val after = timed.map { if (it.list == EventList.ACTIVE) it.inZone(zone) else it }
+        val newBoot = after.any { it.timer } && (restored || data.getInt("boot", -1) != boot)
+        if (before != after || newBoot) persist(after, delivery = true)
     }
 
     fun update(r: Reminder, from: EventList = EventList.ACTIVE): Boolean {
@@ -83,6 +98,7 @@ internal class ReminderStore(context: Context) {
     }
 
     private fun persist(records: List<Reminder>, editor: SharedPreferences.Editor = data.edit(), delivery: Boolean = false) {
+        if (records.any { it.timer }) editor.putInt("boot", boot).putLong("origin", origin())
         val saved = editor.putString(RECORDS, EventBackup.writeRecords(records).toString()).commit()
         if (!saved && delivery) {
             // SharedPreferences already applied the new state in memory. Keep the

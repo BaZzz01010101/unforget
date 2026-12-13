@@ -159,10 +159,10 @@ internal class ReminderAlarms(private val context: Context) {
         }
     }
 
-    fun restore() {
+    fun restore(restored: Boolean = false) {
         ensureChannel()
         removeLegacyAlarms()
-        store.syncZone()
+        store.syncClocks(restored)
         scheduleNext()
         refreshArchiveExpiry()
     }

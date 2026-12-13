@@ -27,7 +27,7 @@ class EventBackupAgent : BackupAgent() {
 
     override fun onRestoreFinished() {
         // Restored events have no alarms on this device yet, and the app may not be opened for a while.
-        ReminderAlarms(this).restore()
+        ReminderAlarms(this).restore(restored = true)
     }
 }
 

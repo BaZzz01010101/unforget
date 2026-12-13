@@ -31,6 +31,13 @@ internal data class Reminder(
     val localTime: Boolean = !timer && !recurrence.once,
     val scheduledZone: ZoneId? = null
 ) {
+    /** Wall-clock correction within one boot. A fired notification must keep its action revision. */
+    fun adjustTimer(delta: Long): Reminder {
+        if (!timer || list != EventList.ACTIVE || delta == 0L) return this
+        return copy(eventAt = if (fired || eventAt != nextAlertAt) eventAt else eventAt + delta,
+            nextAlertAt = nextAlertAt + delta, revision = if (fired) revision else revision + 1)
+    }
+
     fun fireIfDue(now: Long, repeatMinutes: Int): Reminder? {
         if (list != EventList.ACTIVE || nextAlertAt > now + 500) return null
         return copy(fired = true,
