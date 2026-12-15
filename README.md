@@ -2,10 +2,20 @@
 
 Android reminders and quick timers with a home screen widget. Unforget runs on Android 11 and newer. Reminders live on the device, and Android backs them up to your Google account.
 
-- Dictate a reminder in Russian and review the result before saving. For example, you can ask to stop by home tomorrow at six or schedule a meeting for January 21, 2028 at 13:15 with a reminder one day in advance.
+- Dictate a reminder in English or Russian and review it before saving. Try “Call tomorrow at six” or “Meeting on January 21, 2028 at 1:15 PM, remind me a day before”.
 - Keep the event time visible when an advance alert is snoozed. Select a reminder in the list and use the one-day move option to move the event to the next calendar day.
 - Use the local time option to keep the same clock time when crossing time zones. It starts checked for recurring events and unchecked for one-time events. With it off, the schedule stays in the original zone.
 - Start independent quick timers from six editable presets or choose a duration from one minute to twelve hours.
+
+## Language and dictation
+
+Choose **Settings → Language → App language** for the interface and **Dictation language** for speech. For English menus and Russian voice commands, choose **English** and **Русский** respectively. The **Voice commands** guide shows examples in the dictation language. The microphone inside the title field only changes the title.
+
+The interface follows the first supported device language and falls back to English. New installations default to dictating in the interface language. Upgrades with existing local data keep Russian dictation. Android 13 and newer also offer an app language setting in Android Settings.
+
+The installed Android speech provider determines which languages and offline models are available. Review the date and time after dictation. Use month names for spoken dates to avoid ambiguity.
+
+See [Localization](docs/localization.md) for language resources, parsing rules and tests.
 
 ## Archived events and backups
 
