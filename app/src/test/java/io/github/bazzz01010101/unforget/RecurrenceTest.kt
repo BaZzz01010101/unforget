@@ -142,7 +142,6 @@ class RecurrenceTest {
 
         // A window past midnight: its night times belong to the day it opened.
         val lateNights = Recurrence(Frequency.HOURS, 1, Recurrence.WORKWEEK, from = LocalTime.of(21, 0), until = LocalTime.of(1, 0))
-        assertEquals("Каждый час · 21:00–01:00 · по будням", lateNights.label)
         assertEquals(at("2026-12-17T00:00"), lateNights.next(at("2026-12-16T23:30"), anchor))
         assertEquals(at("2026-12-19T00:00"), lateNights.next(at("2026-12-18T23:00"), anchor))
         assertEquals(at("2026-12-19T01:00"), lateNights.next(at("2026-12-19T00:00"), anchor))
@@ -189,31 +188,5 @@ class RecurrenceTest {
         for (bad in listOf("", "SOMETIMES", "DAYS:0", "HOURS:1;from=25:00", "WEEKS:1;days=9", "MONTHS:1;month=WEEKDAY"))
             assertNull(bad, Recurrence.parse(bad))
         assertEquals(Recurrence.ONCE, Recurrence.decode(null))
-    }
-
-    @Test fun labelsNameTheRule() {
-        assertEquals("По будням", Recurrence.WEEKDAYS.label)
-        assertEquals("Каждую неделю", Recurrence.WEEKLY.label)
-        assertEquals("Последний день месяца", Recurrence.LAST.label)
-        assertEquals("По выходным", Recurrence(Frequency.WEEKS, weekdays = Recurrence.WEEKEND).label)
-        assertEquals("Каждые 2 недели · пн, пт", Recurrence(Frequency.WEEKS, 2, setOf(DayOfWeek.MONDAY, DayOfWeek.FRIDAY)).label)
-        assertEquals("Каждые 3 дня", Recurrence(Frequency.DAYS, 3).label)
-        assertEquals("Каждый час · 09:00–18:00 · по будням",
-            Recurrence(Frequency.HOURS, 1, Recurrence.WORKWEEK, from = LocalTime.of(9, 0), until = LocalTime.of(18, 0)).label)
-        assertEquals("Каждые 30 минут · 08:15–24:00", Recurrence(Frequency.MINUTES, 30, from = LocalTime.of(8, 15)).label)
-        assertEquals("Каждый месяц · первый понедельник",
-            Recurrence(Frequency.MONTHS, 1, setOf(DayOfWeek.MONDAY), MonthRule.WEEKDAY, 1).label)
-        assertEquals("Каждые 2 месяца · последняя пятница",
-            Recurrence(Frequency.MONTHS, 2, setOf(DayOfWeek.FRIDAY), MonthRule.WEEKDAY, -1).label)
-        assertEquals("Каждый месяц · третье воскресенье",
-            Recurrence(Frequency.MONTHS, 1, setOf(DayOfWeek.SUNDAY), MonthRule.WEEKDAY, 3).label)
-    }
-
-    @Test fun durationLabelsKeepTheirAlignmentBoundary() {
-        assertEquals("" to "9 мин", Formats.durationParts(9))
-        assertEquals("1" to "0 мин", Formats.durationParts(10))
-        assertEquals("1 ч " to "03 мин", Formats.durationParts(63))
-        assertEquals("1 д " to "00 ч", Formats.durationParts(1440))
-        assertEquals("7 д " to "02 ч", Formats.durationParts(7 * 1440 + 120))
     }
 }

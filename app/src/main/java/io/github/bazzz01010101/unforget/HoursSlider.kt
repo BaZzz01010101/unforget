@@ -87,7 +87,7 @@ internal class HoursSlider(context: Context, initial: DayWindow, private val wak
 
     private fun value(handle: Int) = if (handle == START) first else last
 
-    private fun label(handle: Int) = DayWindow.clock(if (handle == START) window.start else window.end)
+    private fun label(handle: Int) = context.formats.boundary(if (handle == START) window.start else window.end)
 
     override fun onDraw(canvas: Canvas) {
         val range = wakingRange
@@ -239,7 +239,7 @@ internal class HoursSlider(context: Context, initial: DayWindow, private val wak
     private fun spoken(id: Int) = when (id) {
         START -> "Начало ${label(START)}"
         END -> "Конец ${label(END)}"
-        else -> "Время бодрствования ${waking?.label.orEmpty()}"
+        else -> "Время бодрствования ${waking?.let(context.formats::window).orEmpty()}"
     }
 
     private val provider = object : AccessibilityNodeProvider() {

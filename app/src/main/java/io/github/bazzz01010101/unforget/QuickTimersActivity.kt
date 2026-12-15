@@ -17,7 +17,7 @@ class QuickTimersActivity : LocalizedActivity() {
         val options = column().apply { setPadding(0, 0, 0, dp(8)) }
         TimerScale.defaults.indices.forEach { index ->
             val minutes = preferences.preset(index)
-            val duration = Formats.duration(minutes.toLong())
+            val duration = formats.duration(minutes.toLong())
             if (index > 0) options.addDivider(inset = 24)
             options.fill(row().apply {
                 minimumHeight = dp(56)
@@ -49,9 +49,9 @@ class QuickTimersActivity : LocalizedActivity() {
 
     private fun startTimer(minutes: Int) {
         val end = Instant.now().plusSeconds(minutes * 60L).toEpochMilli()
-        ReminderStore(this).insert("Таймер · ${Formats.duration(minutes.toLong())}", end, end, timer = true)
+        ReminderStore(this).insert("Таймер · ${formats.duration(minutes.toLong())}", end, end, timer = true)
         ReminderAlarms(this).scheduleNext()
-        message("Таймер запущен · ${Formats.duration(minutes.toLong())}")
+        message("Таймер запущен · ${formats.duration(minutes.toLong())}")
         finish()
     }
 }

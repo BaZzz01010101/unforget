@@ -12,11 +12,11 @@ import java.time.temporal.TemporalAdjusters
 internal enum class Frequency { ONCE, MINUTES, HOURS, DAYS, WEEKS, MONTHS, YEARS }
 
 /** Which day of the month a monthly repeat falls on. */
-internal enum class MonthRule(val label: String) {
-    DATE("Число месяца"), WEEKDAY("День недели"),
-    LAST("Последний день месяца"), PENULTIMATE("Предпоследний день месяца"),
-    LAST_WORKDAY("Последний рабочий день месяца"), PENULTIMATE_WORKDAY("Предпоследний рабочий день месяца"),
-    LAST_TWO("Последние два дня месяца"), LAST_TWO_WORKDAYS("Последние два рабочих дня месяца")
+internal enum class MonthRule(val label: Int) {
+    DATE(R.string.day_of_month), WEEKDAY(R.string.monthly_weekday),
+    LAST(R.string.last_day), PENULTIMATE(R.string.penultimate),
+    LAST_WORKDAY(R.string.last_workday), PENULTIMATE_WORKDAY(R.string.penultimate_workday),
+    LAST_TWO(R.string.last_two), LAST_TWO_WORKDAYS(R.string.last_two_workdays)
 }
 
 /**
@@ -153,50 +153,11 @@ internal data class Recurrence(
         else -> this
     }
 
-    /** Examples include daily, every other Monday and Friday, or hourly on weekdays from 09:00 to 18:00. */
-    val label: String get() = when (frequency) {
-        Frequency.ONCE -> "Один раз"
-        Frequency.MINUTES, Frequency.HOURS -> listOfNotNull(every, window, dayList(weekdays)).joinToString(" · ")
-        Frequency.DAYS, Frequency.YEARS -> every
-        Frequency.WEEKS -> when {
-            interval == 1 && weekdays == WORKWEEK -> "По будням"
-            interval == 1 && weekdays == WEEKEND -> "По выходным"
-            else -> listOfNotNull(every, dayList(weekdays)).joinToString(" · ")
-        }
-        Frequency.MONTHS -> when (monthRule) {
-            MonthRule.DATE -> every
-            MonthRule.WEEKDAY -> "$every · ${nthWeekday(week, weekdays.firstOrNull() ?: DayOfWeek.MONDAY)}"
-            else -> if (interval == 1) monthRule.label else "$every · ${monthRule.label.lowercase()}"
-        }
-    }
-
-    /** Short frequency label, such as hourly or every two weeks. */
-    val every: String get() = if (interval == 1) when (frequency) {
-        Frequency.ONCE -> "Один раз"
-        Frequency.MINUTES -> "Каждую минуту"
-        Frequency.HOURS -> "Каждый час"
-        Frequency.DAYS -> "Каждый день"
-        Frequency.WEEKS -> "Каждую неделю"
-        Frequency.MONTHS -> "Каждый месяц"
-        Frequency.YEARS -> "Каждый год"
-    } else "Каждые " + when (frequency) {
-        Frequency.ONCE -> interval.toString()
-        Frequency.MINUTES -> Formats.count(interval, "минуту", "минуты", "минут")
-        Frequency.HOURS -> Formats.count(interval, "час", "часа", "часов")
-        Frequency.DAYS -> Formats.count(interval, "день", "дня", "дней")
-        Frequency.WEEKS -> Formats.count(interval, "неделю", "недели", "недель")
-        Frequency.MONTHS -> Formats.count(interval, "месяц", "месяца", "месяцев")
-        Frequency.YEARS -> Formats.count(interval, "год", "года", "лет")
-    }
-
-    private val window: String? get() =
-        if (from == null && until == null) null else DayWindow.of(from, until).label
-
     /** Problems that keep this rule from being saved, as a short sentence; null when the rule is fine. */
-    fun problem(): String? = when {
-        interval !in intervals(frequency) -> "Интервал: от ${intervals(frequency).first} до ${intervals(frequency).last}"
+    fun problem(): Int? = when {
+        interval !in intervals(frequency) -> R.string.interval_range
         frequency == Frequency.MONTHS && monthRule == MonthRule.WEEKDAY && (weekdays.size != 1 || week !in setOf(-1, 1, 2, 3, 4)) ->
-            "Выбери день недели месяца"
+            R.string.monthly_weekday
         else -> null
     }
 
@@ -214,7 +175,6 @@ internal data class Recurrence(
         const val DAY_MINUTES = 24 * 60
         val WORKWEEK = DayOfWeek.entries.take(5).toSet()
         val WEEKEND = setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)
-        private val CLOCK = java.time.format.DateTimeFormatter.ofPattern("HH:mm")
 
         val ONCE = Recurrence()
         val DAILY = Recurrence(Frequency.DAYS)
@@ -283,29 +243,6 @@ internal data class Recurrence(
 
         fun decode(key: String?) = key?.let(::parse) ?: ONCE
 
-        private val shortDays = listOf("пн", "вт", "ср", "чт", "пт", "сб", "вс")
-        fun shortName(day: DayOfWeek) = shortDays[day.value - 1]
-
-        fun dayList(days: Set<DayOfWeek>): String? = when {
-            days.isEmpty() || days.size == 7 -> null
-            days == WORKWEEK -> "по будням"
-            days == WEEKEND -> "по выходным"
-            else -> days.sorted().joinToString(", ") { shortName(it) }
-        }
-
-        private val dayNames = listOf("понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье")
-        private val feminine = setOf(DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY, DayOfWeek.SATURDAY)
-
-        /** Weekday ordinals such as first Monday, last Friday or second Sunday. */
-        fun nthWeekday(week: Int, day: DayOfWeek): String {
-            val stem = when (week) { 1 -> "перв"; 2 -> "втор"; 3 -> "трет"; 4 -> "четвёрт"; else -> "последн" }
-            val ending = when {
-                day == DayOfWeek.SUNDAY -> when (week) { 2 -> "ое"; 3 -> "ье"; -1 -> "ее"; else -> "ое" }
-                day in feminine -> when (week) { 3 -> "ья"; -1 -> "яя"; else -> "ая" }
-                else -> when (week) { 2 -> "ой"; 3 -> "ий"; -1 -> "ий"; else -> "ый" }
-            }
-            return "$stem$ending ${dayNames[day.value - 1]}"
-        }
     }
 }
 

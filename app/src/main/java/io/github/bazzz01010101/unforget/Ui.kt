@@ -398,7 +398,7 @@ internal class DurationReadout(context: Context, size: Float, color: Int) : Line
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
     }
     fun display(minutes: Int) {
-        val (before, after) = Formats.durationParts(minutes)
+        val (before, after) = context.formats.durationParts(minutes)
         left.text = before
         right.text = after
         contentDescription = before + after
@@ -450,8 +450,8 @@ internal fun Activity.showDurationPicker(
         fill(slider)
         fill(row().apply {
             setPadding(dp(16), 0, dp(16), 0)
-            weight(label(Formats.duration(range.first.toLong()), SIZE_SMALL, MUTED))
-            addView(label(Formats.duration(range.last.toLong()), SIZE_SMALL, MUTED))
+            weight(label(formats.duration(range.first.toLong()), SIZE_SMALL, MUTED))
+            addView(label(formats.duration(range.last.toLong()), SIZE_SMALL, MUTED))
         })
     }
     val dialog = AlertDialog.Builder(this).setTitle(title).setView(content)

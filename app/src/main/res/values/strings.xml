@@ -1,9 +1,272 @@
 <resources>
-    <string name="app_name">Unforget</string>
-    <string name="widget_voice">Продиктовать напоминание</string>
-    <string name="widget_open">Открыть список напоминаний</string>
-    <string name="widget_timer">Быстрый таймер</string>
-    <string name="widget_description">Диктовка, список напоминаний и быстрый таймер</string>
-    <string name="notification_finish">Завершить</string>
-    <string name="check_morning">Выбрано %1$s. Возможно, %2$s?</string>
+    <string name="app_name" translatable="false">Unforget</string>
+    <string name="widget_voice">Dictate a reminder</string>
+    <string name="widget_open">Open reminders</string>
+    <string name="widget_timer">Quick timer</string>
+    <string name="widget_description">Dictation, reminders and quick timers</string>
+    <string name="notification_finish">Done</string>
+    <string name="check_morning">Selected %1$s. Did you mean %2$s?</string>
+    <string name="language">Language</string>
+    <string name="app_language">App language</string>
+    <string name="speech_language">Dictation language</string>
+    <string name="follow_system">System default</string>
+    <string name="follow_app">Same as app</string>
+    <string name="new_reminder">New reminder</string>
+    <string name="menu">Menu</string>
+    <string name="selected">Selected: %1$s</string>
+    <string name="deselect">Clear selection</string>
+    <string name="move">Move</string>
+    <string name="trash_action">Move to trash</string>
+    <string name="warning_title">Reminders may be missed</string>
+    <string name="missing">Access needed: %1$s</string>
+    <string name="configure">Set up</string>
+    <string name="empty_list">No reminders yet</string>
+    <string name="add_hint">Tap + to add a reminder or use the microphone to dictate one.</string>
+    <string name="select_item">Select %1$s</string>
+    <string name="alert_in">Alert in %1$s</string>
+    <string name="alert_at">Alert · %1$s</string>
+    <string name="timer_rang">Time is up</string>
+    <string name="seconds_short">%1$s s</string>
+    <string name="timer_expired">Timer expired</string>
+    <string name="missed">Alerts already due: %1$s. Edit these reminders individually.</string>
+    <string name="export_events">Export</string>
+    <string name="import_events">Import</string>
+    <string name="settings">Settings</string>
+    <string name="commands">Voice commands</string>
+    <string name="close">Close</string>
+    <string name="never_repeat">Do not repeat</string>
+    <string name="by_minutes">Minutes</string>
+    <string name="by_hours">Hours</string>
+    <string name="by_days">Days</string>
+    <string name="by_weeks">Weeks</string>
+    <string name="by_months">Months</string>
+    <string name="by_years">Years</string>
+    <string name="hourly">Every hour</string>
+    <string name="daily">Every day</string>
+    <string name="weekdays">Weekdays</string>
+    <string name="weekends">Weekends</string>
+    <string name="weekly">Every week</string>
+    <string name="fortnightly">Every two weeks</string>
+    <string name="monthly">Every month</string>
+    <string name="yearly">Every year</string>
+    <string name="last_day">Last day of the month</string>
+    <string name="last_workday">Last working day of the month</string>
+    <string name="penultimate">Second-to-last day of the month</string>
+    <string name="penultimate_workday">Second-to-last working day of the month</string>
+    <string name="last_two">Last two days of the month</string>
+    <string name="last_two_workdays">Last two working days of the month</string>
+    <string name="choose_weekday">Select at least one weekday</string>
+    <string name="repeat_action">Repeat</string>
+    <string name="presets">Presets</string>
+    <string name="enter_number">Enter a number</string>
+    <string name="minutes">minutes</string>
+    <string name="hours">hours</string>
+    <string name="days">days</string>
+    <string name="weeks">weeks</string>
+    <string name="months">months</string>
+    <string name="years">years</string>
+    <string name="every_count">Repeat every how many %1$s?</string>
+    <string name="interval">Interval</string>
+    <string name="workweek">Weekdays</string>
+    <string name="weekend">Weekend</string>
+    <string name="all_days">All</string>
+    <string name="day_of_month">Day of month</string>
+    <string name="month_date">Day %1$s</string>
+    <string name="cancel">Cancel</string>
+    <string name="done">Done</string>
+    <string name="edit_number">%1$s. Enter a number</string>
+    <string name="upcoming">Upcoming</string>
+    <string name="date_at_time">%1$s at %2$s</string>
+    <string name="back">Back</string>
+    <string name="trash_empty">Trash is empty</string>
+    <string name="completed_empty">No completed events</string>
+    <string name="restore_item">Restore %1$s</string>
+    <string name="restored">Event restored</string>
+    <string name="event_required">Set the event time</string>
+    <string name="signal_required">Set the alert time</string>
+    <string name="after_event">Alert is after the event</string>
+    <string name="past_signal">Alert time has passed</string>
+    <string name="edit_preset">Edit preset %1$s</string>
+    <string name="timer_duration">Timer duration</string>
+    <string name="save">Save</string>
+    <string name="custom_time_option">Custom time…</string>
+    <string name="custom_time">Custom time</string>
+    <string name="start">Start</string>
+    <string name="timer_title">Timer · %1$s</string>
+    <string name="timer_started">Timer started · %1$s</string>
+    <string name="repeat_hours">Repeat hours</string>
+    <string name="window_from">Start %1$s</string>
+    <string name="window_to">End %1$s</string>
+    <string name="window_hours">Waking hours %1$s</string>
+    <string name="window_start">Start</string>
+    <string name="window_end">End</string>
+    <string name="reminder">Reminder</string>
+    <string name="details">Details</string>
+    <string name="snooze">Snooze</string>
+    <string name="edit">Edit</string>
+    <string name="swipe_hint">Swipe left or right to show actions</string>
+    <string name="no_picker">File picker unavailable</string>
+    <string name="exported">Events exported</string>
+    <string name="write_failed">Could not write file</string>
+    <string name="read_failed">Could not read Unforget file</string>
+    <string name="confirm_import">Import events?</string>
+    <string name="replace_data">%1$s\n\nThis will replace events, lists and retention periods on this device.</string>
+    <string name="import_file">Import</string>
+    <string name="imported">Events imported</string>
+    <string name="shift_by">By %1$s</string>
+    <string name="until_tomorrow">Tomorrow</string>
+    <string name="custom_interval">Custom interval</string>
+    <string name="ok">OK</string>
+    <string name="range">Allowed range: %1$s–%2$s</string>
+    <string name="duration">Duration</string>
+    <string name="enter_duration">Enter duration</string>
+    <string name="duration_minutes">Duration in minutes</string>
+    <string name="whole_hours">Use whole hours for a day or more</string>
+    <string name="title_hint">What should I remind you about?</string>
+    <string name="title_voice">Dictate title only</string>
+    <string name="event">Event</string>
+    <string name="date">Date</string>
+    <string name="time">Time</string>
+    <string name="local_time">Local time</string>
+    <string name="local_time_hint">Keep the same clock time when changing time zones</string>
+    <string name="advance">In advance</string>
+    <string name="restore_event">Restore event</string>
+    <string name="edit_event">Edit reminder</string>
+    <string name="speech_prompt">What should I remind you about and when?</string>
+    <string name="speech_unavailable">Speech recognition unavailable. Enter details manually.</string>
+    <string name="at_event">At event time</string>
+    <string name="before_event">%1$s before</string>
+    <string name="event_passed">Event time has passed. Choose a new time.</string>
+    <string name="alert_passed">Alert time has passed. Choose a new time.</string>
+    <string name="max_advance">Up to 7 days before</string>
+    <string name="custom_interval_option">Custom interval…</string>
+    <string name="early_alert">Advance alert</string>
+    <string name="choose">Choose</string>
+    <string name="unavailable">Event no longer available</string>
+    <string name="changed">Event changed</string>
+    <string name="replace_schedule">Currently scheduled for %1$s. Replace this schedule with your edits?</string>
+    <string name="replace">Replace</string>
+    <string name="notifications_off">Notifications blocked</string>
+    <string name="notifications_lower">notifications</string>
+    <string name="channel_off">Reminder channel disabled</string>
+    <string name="popup_off">Pop-ups disabled</string>
+    <string name="popup_lower">pop-up notifications</string>
+    <string name="allowed">Notifications allowed</string>
+    <string name="delivery">Reminder delivery</string>
+    <string name="exact">Exact alarms</string>
+    <string name="granted">Allowed</string>
+    <string name="denied">No access</string>
+    <string name="exact_lower">exact alarms</string>
+    <string name="full_screen">Full-screen alerts</string>
+    <string name="full_lower">full-screen alerts</string>
+    <string name="setting_missing">System setting unavailable</string>
+    <string name="active">Active</string>
+    <string name="completed">Completed</string>
+    <string name="trash">Trash</string>
+    <string name="ringtone">Ringtone</string>
+    <string name="unanswered">Repeat if unanswered</string>
+    <string name="retry_minutes">Repeat after how many minutes?</string>
+    <string name="first_action">First snooze button</string>
+    <string name="first_minutes">First button, minutes</string>
+    <string name="second_action">Second snooze button</string>
+    <string name="second_minutes">Second button, minutes</string>
+    <string name="default_time">Default time for a date without a time</string>
+    <string name="clear_time">Clear default time</string>
+    <string name="drive">Google Drive</string>
+    <string name="waking">Waking hours</string>
+    <string name="alert">Alert</string>
+    <string name="sound">Sound</string>
+    <string name="vibration">Vibration</string>
+    <string name="repeat_section">Repeat</string>
+    <string name="notification">Notification</string>
+    <string name="dictation">Dictation</string>
+    <string name="intraday">Repeats during the day</string>
+    <string name="retention">Keep events</string>
+    <string name="backup">Backup</string>
+    <string name="after_duration">After %1$s</string>
+    <string name="no_default">No default</string>
+    <string name="no_backup">No backup attempts recorded</string>
+    <string name="last_backup">Last attempt · %1$s</string>
+    <string name="drive_backup">Google Drive backup</string>
+    <string name="understood">Got it</string>
+    <string name="forever">Keep forever</string>
+    <string name="one_year">1 year</string>
+    <string name="shorten">Shorten retention period?</string>
+    <string name="remove_older">Events older than the new limit will be deleted: %1$s.</string>
+    <string name="delete">Delete</string>
+    <string name="default_sound">Default</string>
+    <string name="reset_waking">Reset to %1$s</string>
+    <string name="waking_hint">Hourly and minute-based repeats use these hours unless a different window is set in the voice command or repeat options.</string>
+    <string name="no_sound_picker">Sound picker unavailable on this device</string>
+    <string name="schedule_failed">Could not schedule alert. Reopen the app.</string>
+    <string name="channel_name">Reminders</string>
+    <string name="channel_description">Event alerts. Set sound and vibration in Unforget.</string>
+    <string name="earlier">Earlier</string>
+    <string name="today">Today</string>
+    <string name="tomorrow">Tomorrow</string>
+    <string name="this_week">This week</string>
+    <string name="minute_short">min</string>
+    <string name="hour_short">h</string>
+    <string name="day_short">d</string>
+    <string name="once">Once</string>
+    <string name="minutely">Every minute</string>
+    <string name="repeat_count">Every %1$s</string>
+    <string name="interval_range">Interval: %1$s–%2$s</string>
+    <string name="monthly_weekday">Select a weekday of the month</string>
+    <string name="drive_info">Android backs up your events, lists and settings to a hidden Google Drive folder, usually once a day while charging on Wi-Fi. Unforget can show the last attempt but cannot confirm the upload.\n\nAndroid restores backups when you reinstall with the same Google account. For a separate copy, choose Export in the main menu.\n\nCheck Settings → Google → Backup on your phone to enable backups or start one manually.</string>
+    <string-array name="short_days">
+        <item>Mo</item>
+        <item>Tu</item>
+        <item>We</item>
+        <item>Th</item>
+        <item>Fr</item>
+        <item>Sa</item>
+        <item>Su</item>
+    </string-array>
+    <string-array name="day_names">
+        <item>Monday</item>
+        <item>Tuesday</item>
+        <item>Wednesday</item>
+        <item>Thursday</item>
+        <item>Friday</item>
+        <item>Saturday</item>
+        <item>Sunday</item>
+    </string-array>
+    <string-array name="ordinals">
+        <item>first Monday</item>
+        <item>first Tuesday</item>
+        <item>first Wednesday</item>
+        <item>first Thursday</item>
+        <item>first Friday</item>
+        <item>first Saturday</item>
+        <item>first Sunday</item>
+        <item>second Monday</item>
+        <item>second Tuesday</item>
+        <item>second Wednesday</item>
+        <item>second Thursday</item>
+        <item>second Friday</item>
+        <item>second Saturday</item>
+        <item>second Sunday</item>
+        <item>third Monday</item>
+        <item>third Tuesday</item>
+        <item>third Wednesday</item>
+        <item>third Thursday</item>
+        <item>third Friday</item>
+        <item>third Saturday</item>
+        <item>third Sunday</item>
+        <item>fourth Monday</item>
+        <item>fourth Tuesday</item>
+        <item>fourth Wednesday</item>
+        <item>fourth Thursday</item>
+        <item>fourth Friday</item>
+        <item>fourth Saturday</item>
+        <item>fourth Sunday</item>
+        <item>last Monday</item>
+        <item>last Tuesday</item>
+        <item>last Wednesday</item>
+        <item>last Thursday</item>
+        <item>last Friday</item>
+        <item>last Saturday</item>
+        <item>last Sunday</item>
+    </string-array>
 </resources>

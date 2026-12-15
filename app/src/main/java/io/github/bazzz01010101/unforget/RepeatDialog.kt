@@ -12,7 +12,6 @@ import java.time.DayOfWeek
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 
@@ -38,7 +37,6 @@ private val PRESETS = listOf(
 
 private val DAY_NAMES = listOf("понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье")
 private val ALL_DAYS = DayOfWeek.entries.toSet()
-private val CLOCK = DateTimeFormatter.ofPattern("HH:mm")
 
 /**
  * The repeat settings: how often, every how many, on which days of the week, which day of the month and,
@@ -91,7 +89,10 @@ internal fun Activity.editRecurrence(initial: Recurrence, start: LocalDateTime, 
 
     fun problem(): String? =
         if ((frequency == Frequency.WEEKS || intraday()) && days.isEmpty()) "Выбери хотя бы один день недели"
-        else build().problem()
+        else build().problem()?.let { message ->
+            val range = Recurrence.intervals(frequency)
+            getString(message, range.first, range.last)
+        }
 
     load(initial)
     var refresh: () -> Unit = {}
@@ -173,7 +174,7 @@ internal fun Activity.editRecurrence(initial: Recurrence, start: LocalDateTime, 
 
     // Days of the week.
     val chips = DayOfWeek.entries.map { day ->
-        label(Recurrence.shortName(day), SIZE_BODY, INK, medium = true).apply {
+        label(formats.shortName(day), SIZE_BODY, INK, medium = true).apply {
             gravity = Gravity.CENTER
             contentDescription = DAY_NAMES[day.value - 1]
             setOnClickListener {
@@ -210,13 +211,13 @@ internal fun Activity.editRecurrence(initial: Recurrence, start: LocalDateTime, 
         val k = (startDay.dayOfMonth - 1) / 7 + 1
         val options = buildList {
             add("${startDay.dayOfMonth}-го числа" to Triple(MonthRule.DATE, 0, startDay.dayOfWeek))
-            if (k <= 4) add(Recurrence.nthWeekday(k, startDay.dayOfWeek).replaceFirstChar(Char::uppercaseChar) to
+            if (k <= 4) add(formats.nthWeekday(k, startDay.dayOfWeek).replaceFirstChar(Char::uppercaseChar) to
                 Triple(MonthRule.WEEKDAY, k, startDay.dayOfWeek))
             if (startDay.plusWeeks(1).month != startDay.month) {
-                add(Recurrence.nthWeekday(-1, startDay.dayOfWeek).replaceFirstChar(Char::uppercaseChar) to
+                add(formats.nthWeekday(-1, startDay.dayOfWeek).replaceFirstChar(Char::uppercaseChar) to
                     Triple(MonthRule.WEEKDAY, -1, startDay.dayOfWeek))
             }
-            for (rule in MonthRule.entries.drop(2)) add(rule.label to Triple(rule, 0, startDay.dayOfWeek))
+            for (rule in MonthRule.entries.drop(2)) add(getString(rule.label) to Triple(rule, 0, startDay.dayOfWeek))
         }
         val current = options.indexOfFirst { (_, choice) ->
             choice.first == monthRule && (monthRule != MonthRule.WEEKDAY || (choice.second == week && choice.third == nthDay))
@@ -270,7 +271,7 @@ internal fun Activity.editRecurrence(initial: Recurrence, start: LocalDateTime, 
         stops = Recurrence.intervalStops(frequency)
         slider.max = stops.lastIndex
         slider.progress = stops.indices.minBy { abs(stops[it] - interval) }
-        every.text = Recurrence(frequency, interval).every
+        every.text = formats.every(Recurrence(frequency, interval))
         slider.stateDescription = every.text
         every.contentDescription = "${every.text}. Ввести число"
 
@@ -285,8 +286,8 @@ internal fun Activity.editRecurrence(initial: Recurrence, start: LocalDateTime, 
         monthField.view.visibility = if (frequency == Frequency.MONTHS) View.VISIBLE else View.GONE
         monthField.show(when (monthRule) {
             MonthRule.DATE -> "${startDay.dayOfMonth}-го числа"
-            MonthRule.WEEKDAY -> Recurrence.nthWeekday(week, nthDay).replaceFirstChar(Char::uppercaseChar)
-            else -> monthRule.label
+            MonthRule.WEEKDAY -> formats.nthWeekday(week, nthDay).replaceFirstChar(Char::uppercaseChar)
+            else -> getString(monthRule.label)
         })
 
         hoursBlock.set(hours, notify = false)
@@ -302,8 +303,8 @@ internal fun Activity.editRecurrence(initial: Recurrence, start: LocalDateTime, 
             val now = ZonedDateTime.now(ZoneId.systemDefault())
             upcoming.fill(label("Ближайшие", SIZE_SMALL, MUTED))
             generateSequence(rule.firstAt(start, now)) { rule.next(it, start) }.take(3).forEach {
-                val time = it.truncatedTo(ChronoUnit.MINUTES).format(CLOCK)
-                upcoming.fill(label("${Formats.date(it.toLocalDate())} в $time", SIZE_BODY, INK).apply {
+                val time = it.truncatedTo(ChronoUnit.MINUTES).format(formats.clock)
+                upcoming.fill(label("${formats.date(it.toLocalDate())} в $time", SIZE_BODY, INK).apply {
                     setPadding(0, dp(2), 0, 0)
                 })
             }

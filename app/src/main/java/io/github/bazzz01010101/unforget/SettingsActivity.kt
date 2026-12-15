@@ -11,7 +11,6 @@ import android.os.Bundle
 import android.view.View
 import android.widget.LinearLayout
 import java.time.LocalTime
-import java.time.format.DateTimeFormatter
 
 class SettingsActivity : LocalizedActivity() {
     private val preferences by lazy { Preferences(this) }
@@ -124,16 +123,16 @@ class SettingsActivity : LocalizedActivity() {
         retentionRows.forEach { (list, row) -> row.value = retentionLabel(store.retention(list)) }
         melody.value = ringtoneTitle()
         melody.view.available(preferences.sound)
-        repeat.value = "Через ${Formats.duration(preferences.repeatMinutes.toLong())}"
-        firstSnooze.value = "+${Formats.duration(preferences.firstSnooze.toLong())}"
-        secondSnooze.value = "+${Formats.duration(preferences.secondSnooze.toLong())}"
-        waking.value = preferences.waking.label
+        repeat.value = "Через ${formats.duration(preferences.repeatMinutes.toLong())}"
+        firstSnooze.value = "+${formats.duration(preferences.firstSnooze.toLong())}"
+        secondSnooze.value = "+${formats.duration(preferences.secondSnooze.toLong())}"
+        waking.value = formats.window(preferences.waking)
         val time = preferences.defaultTime
-        dictation.value = time?.format(CLOCK) ?: "Не подставлять"
+        dictation.value = time?.format(formats.clock) ?: "Не подставлять"
         resetDictation.visibility = if (time == null) View.GONE else View.VISIBLE
         val backedUp = BackupStatus(this).lastBackupAt
         driveBackup.value = if (backedUp == 0L) "Нет данных о попытках копирования"
-            else "Последняя попытка · ${Formats.dateTime(backedUp)}"
+            else "Последняя попытка · ${formats.dateTime(backedUp)}"
     }
 
     private fun explainDriveBackup() {
@@ -185,13 +184,13 @@ class SettingsActivity : LocalizedActivity() {
         TimePickerDialog(this, { _, hour, minute ->
             preferences.defaultTime = LocalTime.of(hour, minute)
             refresh()
-        }, time.hour, time.minute, true).show()
+        }, time.hour, time.minute, android.text.format.DateFormat.is24HourFormat(this)).show()
     }
 
     /** The hours repeats within a day run in unless their own hours are set. */
     private fun chooseWaking() {
         val slider = HoursSlider(this, preferences.waking, waking = null)
-        val reset = button("Вернуть ${DayWindow.WAKING.label}", ButtonStyle.TEXT) { slider.set(DayWindow.WAKING) }
+        val reset = button("Вернуть ${formats.window(DayWindow.WAKING)}", ButtonStyle.TEXT) { slider.set(DayWindow.WAKING) }
         reset.available(slider.window != DayWindow.WAKING)
         slider.onChange = { reset.available(it != DayWindow.WAKING) }
         val content = column().apply {
@@ -236,6 +235,5 @@ class SettingsActivity : LocalizedActivity() {
 
     companion object {
         private const val RINGTONE = 1
-        private val CLOCK = DateTimeFormatter.ofPattern("HH:mm")
     }
 }

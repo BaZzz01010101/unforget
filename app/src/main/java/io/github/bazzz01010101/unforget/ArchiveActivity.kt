@@ -60,7 +60,7 @@ class ArchiveActivity : LocalizedActivity() {
                 background = surface(SURFACE, 8, OUTLINE)
                 weight(column().apply {
                     fill(label(record.title, SIZE_LARGE, INK))
-                    fill(label(Formats.dateTime(record.eventAt), SIZE_BODY, MUTED))
+                    fill(label(formats.dateTime(record.eventAt), SIZE_BODY, MUTED))
                 })
                 addView(iconButton(R.drawable.ic_restore, "Восстановить: ${record.title}", ACCENT, onDark = false) {
                     if (alarms.reactivate(record)) {

@@ -113,7 +113,7 @@ class MainActivity : LocalizedActivity() {
         selected.retainAll(records.map { it.id }.toSet())
         actions.removeAllViews()
         if (selected.isEmpty()) {
-            actions.toolbarTitle(Formats.heading(displayedDay))
+            actions.toolbarTitle(formats.heading(displayedDay))
             actions.addView(iconButton(R.drawable.ic_add, "Новое напоминание") { startActivity(EditorActivity.intent(this)) })
             actions.addView(iconButton(R.drawable.ic_timer, "Быстрый таймер") {
                 startActivity(Intent(this, QuickTimersActivity::class.java))
@@ -164,7 +164,7 @@ class MainActivity : LocalizedActivity() {
         }
         val zone = ZoneId.systemDefault()
         records.sortedBy { it.eventAt }.groupBy {
-            Formats.section(Instant.ofEpochMilli(it.eventAt).atZone(zone).toLocalDate(), displayedDay)
+            formats.section(Instant.ofEpochMilli(it.eventAt).atZone(zone).toLocalDate(), displayedDay)
         }.forEach { (name, entries) -> section(name, entries.sortedByDescending { it.fired }) }
     }
 
@@ -233,16 +233,16 @@ class MainActivity : LocalizedActivity() {
     }
 
     private fun updateSignal(reminder: Reminder, view: TextView, now: Long) {
-        val text = Formats.countdown(reminder.nextAlertAt - now)?.let { "Сигнал через $it" }
-            ?: "Сигнал · ${Formats.dateTime(reminder.nextAlertAt)}".takeIf { reminder.nextAlertAt != reminder.eventAt }
+        val text = formats.countdown(reminder.nextAlertAt - now)?.let { "Сигнал через $it" }
+            ?: "Сигнал · ${formats.dateTime(reminder.nextAlertAt)}".takeIf { reminder.nextAlertAt != reminder.eventAt }
         view.visibility = if (text == null) View.GONE else View.VISIBLE
         if (text != null && view.text != text) view.text = text
     }
 
     private fun description(reminder: Reminder): String {
-        if (reminder.fired) return if (reminder.timer) "Таймер сработал" else Formats.dateTime(reminder.eventAt)
-        if (!reminder.timer) return listOfNotNull(Formats.dateTime(reminder.eventAt),
-            reminder.recurrence.takeUnless { it == Recurrence.ONCE }?.label).joinToString(" · ")
+        if (reminder.fired) return if (reminder.timer) "Таймер сработал" else formats.dateTime(reminder.eventAt)
+        if (!reminder.timer) return listOfNotNull(formats.dateTime(reminder.eventAt),
+            reminder.recurrence.takeUnless { it == Recurrence.ONCE }?.let(formats::recurrence)).joinToString(" · ")
         val remaining = reminder.nextAlertAt - System.currentTimeMillis()
         if (remaining in 1L until 60_000L) return "${Formats.secondsLeft(remaining)} с"
         val seconds = ceil(remaining / 1000.0).toLong().coerceAtLeast(0)
@@ -287,7 +287,7 @@ class MainActivity : LocalizedActivity() {
             else if (alarms.update(it)) selected.remove(it.id)
         }
         if (missed > 0) {
-            message("Сигнал уже прошёл у ${Formats.count(missed, "напоминания", "напоминаний", "напоминаний")}. Измени их по одному.")
+            message(getString(R.string.missed, missed))
         }
         draw()
     }

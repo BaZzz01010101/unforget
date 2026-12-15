@@ -102,14 +102,14 @@ class AlertActivity : LocalizedActivity() {
             fill(label(reminder.title, SIZE_HEADLINE, if (ringing) WHITE else INK, medium = true).apply {
                 gravity = Gravity.CENTER
             })
-            fill(label(Formats.dateTime(reminder.eventAt), SIZE_LARGE, if (ringing) ON_DARK_MUTED else MUTED).apply {
+            fill(label(formats.dateTime(reminder.eventAt), SIZE_LARGE, if (ringing) ON_DARK_MUTED else MUTED).apply {
                 gravity = Gravity.CENTER
                 setPadding(0, dp(12), 0, 0)
             })
-            if (reminder.recurrence != Recurrence.ONCE) fill(label(reminder.recurrence.label, SIZE_BODY,
+            if (reminder.recurrence != Recurrence.ONCE) fill(label(formats.recurrence(reminder.recurrence), SIZE_BODY,
                 if (ringing) ON_DARK_MUTED else MUTED).apply { gravity = Gravity.CENTER })
             if (!ringing && reminder.nextAlertAt != reminder.eventAt) {
-                fill(label("Сигнал · ${Formats.dateTime(reminder.nextAlertAt)}", SIZE_BODY, MUTED).apply {
+                fill(label("Сигнал · ${formats.dateTime(reminder.nextAlertAt)}", SIZE_BODY, MUTED).apply {
                     gravity = Gravity.CENTER
                     setPadding(0, dp(4), 0, 0)
                 })

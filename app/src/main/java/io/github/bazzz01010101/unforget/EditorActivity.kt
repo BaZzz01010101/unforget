@@ -23,7 +23,6 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 
 open class EditorActivity : LocalizedActivity() {
@@ -333,19 +332,19 @@ open class EditorActivity : LocalizedActivity() {
         val signal = signalPoint.at(zone)
         val early = draft.time?.takeIf { compact && draft.checkMorning }
         morningHint.visibility = if (early == null) View.GONE else View.VISIBLE
-        if (early != null) morningHint.text = getString(R.string.check_morning, early.format(CLOCK), early.plusHours(12).format(CLOCK))
-        repeatField.show(draft.recurrence.label)
-        dateField.show(draft.date?.let(Formats::date) ?: "—")
-        timeField.show(draft.time?.format(CLOCK) ?: "—")
-        signalDateField.show(signalPoint.date?.let(Formats::date) ?: "—")
-        signalTimeField.show(signalPoint.time?.format(CLOCK) ?: "—")
+        if (early != null) morningHint.text = getString(R.string.check_morning, early.format(formats.clock), early.plusHours(12).format(formats.clock))
+        repeatField.show(formats.recurrence(draft.recurrence))
+        dateField.show(draft.date?.let(formats::date) ?: "—")
+        timeField.show(draft.time?.format(formats.clock) ?: "—")
+        signalDateField.show(signalPoint.date?.let(formats::date) ?: "—")
+        signalTimeField.show(signalPoint.time?.format(formats.clock) ?: "—")
         val advance = if (event != null && signal != null) Duration.between(signal, event).toMinutes()
             else draft.advanceMinutes
         draft = draft.copy(advanceMinutes = advance)
         advanceField.show(when {
             signal != null && event != null && signal > event -> "—"
             advance == 0L -> "В момент события"
-            else -> "За ${Formats.duration(advance)}"
+            else -> "За ${formats.duration(advance)}"
         })
         val now = Instant.now()
         val legacy = if (advance <= MAX_ADVANCE_MINUTES) null else existing()?.takeIf {
@@ -380,12 +379,12 @@ open class EditorActivity : LocalizedActivity() {
 
     private fun chooseTime(initial: LocalTime, change: (LocalTime) -> Unit) {
         TimePickerDialog(this, { _, hour, minute -> change(LocalTime.of(hour, minute)) },
-            initial.hour, initial.minute, true).show()
+            initial.hour, initial.minute, android.text.format.DateFormat.is24HourFormat(this)).show()
     }
 
     private fun editAdvance() {
         val amounts = listOf(0L, 15, 30, 60, 120, 1440)
-        val labels = listOf("В момент события") + amounts.drop(1).map { "За ${Formats.duration(it)}" } + "Свой интервал…"
+        val labels = listOf("В момент события") + amounts.drop(1).map { "За ${formats.duration(it)}" } + "Свой интервал…"
         val current = amounts.indexOf(draft.advanceMinutes).takeIf { it >= 0 } ?: amounts.size
         AlertDialog.Builder(this).setTitle("Напомнить заранее")
             .setSingleChoiceItems(labels.toTypedArray(), current) { dialog, index ->
@@ -418,7 +417,7 @@ open class EditorActivity : LocalizedActivity() {
         }
         if (current != null && current.revision != openedRevision) {
             AlertDialog.Builder(this).setTitle("Событие изменилось")
-                .setMessage("Сейчас в списке: ${Formats.dateTime(current.eventAt)}. Заменить актуальное расписание данными из редактора?")
+                .setMessage("Сейчас в списке: ${formats.dateTime(current.eventAt)}. Заменить актуальное расписание данными из редактора?")
                 .setNegativeButton("Отмена", null)
                 .setPositiveButton("Заменить") { _, _ ->
                     openedRevision = current.revision
@@ -469,7 +468,6 @@ open class EditorActivity : LocalizedActivity() {
     companion object {
         private const val FULL_SPEECH = 1
         private const val TITLE_SPEECH = 2
-        private val CLOCK = DateTimeFormatter.ofPattern("HH:mm")
 
         internal fun intent(context: Context, voice: Boolean = false, id: Int = 0, proposedEvent: java.time.LocalDateTime? = null) =
             Intent(context, if (voice) VoiceEditorActivity::class.java else EditorActivity::class.java)

@@ -1,0 +1,271 @@
+<resources>
+    <string name="widget_voice">Продиктовать напоминание</string>
+    <string name="widget_open">Открыть список напоминаний</string>
+    <string name="widget_timer">Быстрый таймер</string>
+    <string name="widget_description">Диктовка, список напоминаний и быстрый таймер</string>
+    <string name="notification_finish">Завершить</string>
+    <string name="check_morning">Выбрано %1$s. Возможно, %2$s?</string>
+    <string name="language">Язык</string>
+    <string name="app_language">Язык приложения</string>
+    <string name="speech_language">Язык диктовки</string>
+    <string name="follow_system">Как в системе</string>
+    <string name="follow_app">Как в приложении</string>
+    <string name="new_reminder">Новое напоминание</string>
+    <string name="menu">Меню</string>
+    <string name="selected">Выбрано: %1$s</string>
+    <string name="deselect">Снять выделение</string>
+    <string name="move">Перенести</string>
+    <string name="trash_action">В корзину</string>
+    <string name="warning_title">Напоминания могут не прийти</string>
+    <string name="missing">Нет доступа: %1$s</string>
+    <string name="configure">Настроить</string>
+    <string name="empty_list">Пока нет напоминаний</string>
+    <string name="add_hint">Нажми +, чтобы добавить напоминание, или продиктуй его кнопкой с микрофоном.</string>
+    <string name="select_item">Выбрать: %1$s</string>
+    <string name="alert_in">Сигнал через %1$s</string>
+    <string name="alert_at">Сигнал · %1$s</string>
+    <string name="timer_rang">Таймер сработал</string>
+    <string name="seconds_short">%1$s с</string>
+    <string name="timer_expired">Таймер истёк</string>
+    <string name="missed">Прошедших сигналов: %1$s. Измени их по одному.</string>
+    <string name="export_events">Экспорт</string>
+    <string name="import_events">Импорт</string>
+    <string name="settings">Настройки</string>
+    <string name="commands">Голосовые команды</string>
+    <string name="close">Закрыть</string>
+    <string name="never_repeat">Не повторять</string>
+    <string name="by_minutes">По минутам</string>
+    <string name="by_hours">По часам</string>
+    <string name="by_days">По дням</string>
+    <string name="by_weeks">По неделям</string>
+    <string name="by_months">По месяцам</string>
+    <string name="by_years">По годам</string>
+    <string name="hourly">Каждый час</string>
+    <string name="daily">Каждый день</string>
+    <string name="weekdays">По будням</string>
+    <string name="weekends">По выходным</string>
+    <string name="weekly">Каждую неделю</string>
+    <string name="fortnightly">Каждые 2 недели</string>
+    <string name="monthly">Каждый месяц</string>
+    <string name="yearly">Каждый год</string>
+    <string name="last_day">Последний день месяца</string>
+    <string name="last_workday">Последний рабочий день месяца</string>
+    <string name="penultimate">Предпоследний день месяца</string>
+    <string name="penultimate_workday">Предпоследний рабочий день месяца</string>
+    <string name="last_two">Последние два дня месяца</string>
+    <string name="last_two_workdays">Последние два рабочих дня месяца</string>
+    <string name="choose_weekday">Выбери хотя бы один день недели</string>
+    <string name="repeat_action">Повторять</string>
+    <string name="presets">Готовые варианты</string>
+    <string name="enter_number">Ввести число</string>
+    <string name="minutes">минут</string>
+    <string name="hours">часов</string>
+    <string name="days">дней</string>
+    <string name="weeks">недель</string>
+    <string name="months">месяцев</string>
+    <string name="years">лет</string>
+    <string name="every_count">Каждые сколько %1$s?</string>
+    <string name="interval">Интервал</string>
+    <string name="workweek">Будни</string>
+    <string name="weekend">Выходные</string>
+    <string name="all_days">Все</string>
+    <string name="day_of_month">День месяца</string>
+    <string name="month_date">%1$s-го числа</string>
+    <string name="cancel">Отмена</string>
+    <string name="done">Готово</string>
+    <string name="edit_number">%1$s. Ввести число</string>
+    <string name="upcoming">Ближайшие</string>
+    <string name="date_at_time">%1$s в %2$s</string>
+    <string name="back">Назад</string>
+    <string name="trash_empty">Корзина пуста</string>
+    <string name="completed_empty">Нет завершённых событий</string>
+    <string name="restore_item">Восстановить: %1$s</string>
+    <string name="restored">Событие восстановлено</string>
+    <string name="event_required">Укажи время события</string>
+    <string name="signal_required">Укажи время сигнала</string>
+    <string name="after_event">Сигнал позже события</string>
+    <string name="past_signal">Время сигнала прошло</string>
+    <string name="edit_preset">Изменить пресет %1$s</string>
+    <string name="timer_duration">Длительность таймера</string>
+    <string name="save">Сохранить</string>
+    <string name="custom_time_option">Своё время…</string>
+    <string name="custom_time">Своё время</string>
+    <string name="start">Запустить</string>
+    <string name="timer_title">Таймер · %1$s</string>
+    <string name="timer_started">Таймер запущен · %1$s</string>
+    <string name="repeat_hours">Часы повтора</string>
+    <string name="window_from">Начало %1$s</string>
+    <string name="window_to">Конец %1$s</string>
+    <string name="window_hours">Время бодрствования %1$s</string>
+    <string name="window_start">Начало</string>
+    <string name="window_end">Конец</string>
+    <string name="reminder">Напоминание</string>
+    <string name="details">Детали</string>
+    <string name="snooze">Отложить</string>
+    <string name="edit">Изменить</string>
+    <string name="swipe_hint">Смахни влево или вправо, чтобы показать действия</string>
+    <string name="no_picker">Выбор файлов недоступен</string>
+    <string name="exported">События экспортированы</string>
+    <string name="write_failed">Не удалось записать файл</string>
+    <string name="read_failed">Не удалось прочитать файл Unforget</string>
+    <string name="confirm_import">Импортировать события?</string>
+    <string name="replace_data">%1$s\n\nСобытия на устройстве, списки и сроки хранения будут заменены.</string>
+    <string name="import_file">Импортировать</string>
+    <string name="imported">События импортированы</string>
+    <string name="shift_by">На %1$s</string>
+    <string name="until_tomorrow">На завтра</string>
+    <string name="custom_interval">Свой интервал</string>
+    <string name="ok">ОК</string>
+    <string name="range">Допустимый диапазон: %1$s–%2$s</string>
+    <string name="duration">Длительность</string>
+    <string name="enter_duration">Ввести длительность</string>
+    <string name="duration_minutes">Длительность в минутах</string>
+    <string name="whole_hours">От суток укажи целое число часов</string>
+    <string name="title_hint">Что напомнить?</string>
+    <string name="title_voice">Продиктовать только название</string>
+    <string name="event">Событие</string>
+    <string name="date">Дата</string>
+    <string name="time">Время</string>
+    <string name="local_time">По местному времени</string>
+    <string name="local_time_hint">При смене часового пояса время на часах останется прежним</string>
+    <string name="advance">Заранее</string>
+    <string name="restore_event">Восстановить событие</string>
+    <string name="edit_event">Редактирование</string>
+    <string name="speech_prompt">Что и когда напомнить?</string>
+    <string name="speech_unavailable">Распознавание речи недоступно. Заполни поля вручную.</string>
+    <string name="at_event">В момент события</string>
+    <string name="before_event">За %1$s</string>
+    <string name="event_passed">Время события прошло. Выбери новое.</string>
+    <string name="alert_passed">Время напоминания прошло. Выбери новое.</string>
+    <string name="max_advance">Максимум за 7 дней</string>
+    <string name="custom_interval_option">Свой интервал…</string>
+    <string name="early_alert">Напомнить заранее</string>
+    <string name="choose">Выбрать</string>
+    <string name="unavailable">Событие больше недоступно</string>
+    <string name="changed">Событие изменилось</string>
+    <string name="replace_schedule">Сейчас в списке: %1$s. Заменить актуальное расписание данными из редактора?</string>
+    <string name="replace">Заменить</string>
+    <string name="notifications_off">Уведомления запрещены</string>
+    <string name="notifications_lower">уведомления</string>
+    <string name="channel_off">Канал напоминаний выключен</string>
+    <string name="popup_off">Не всплывают на экране</string>
+    <string name="popup_lower">всплывающие уведомления</string>
+    <string name="allowed">Уведомления разрешены</string>
+    <string name="delivery">Доставка напоминаний</string>
+    <string name="exact">Точные сигналы</string>
+    <string name="granted">Разрешены</string>
+    <string name="denied">Нет доступа</string>
+    <string name="exact_lower">точные сигналы</string>
+    <string name="full_screen">Полноэкранные сигналы</string>
+    <string name="full_lower">полноэкранные сигналы</string>
+    <string name="setting_missing">Системная настройка недоступна</string>
+    <string name="active">Активные</string>
+    <string name="completed">Завершённые</string>
+    <string name="trash">Корзина</string>
+    <string name="ringtone">Мелодия</string>
+    <string name="unanswered">Повтор, если нет ответа</string>
+    <string name="retry_minutes">Повтор через сколько минут?</string>
+    <string name="first_action">Первая кнопка отсрочки</string>
+    <string name="first_minutes">Первая кнопка, минут</string>
+    <string name="second_action">Вторая кнопка отсрочки</string>
+    <string name="second_minutes">Вторая кнопка, минут</string>
+    <string name="default_time">Время, если час не назван</string>
+    <string name="clear_time">Не подставлять время</string>
+    <string name="drive">Google Диск</string>
+    <string name="waking">Время бодрствования</string>
+    <string name="alert">Сигнал</string>
+    <string name="sound">Звук</string>
+    <string name="vibration">Вибрация</string>
+    <string name="repeat_section">Повтор</string>
+    <string name="notification">Уведомление</string>
+    <string name="dictation">Диктовка</string>
+    <string name="intraday">Повторы в течение дня</string>
+    <string name="retention">Срок хранения</string>
+    <string name="backup">Резервная копия</string>
+    <string name="after_duration">Через %1$s</string>
+    <string name="no_default">Не подставлять</string>
+    <string name="no_backup">Нет данных о попытках копирования</string>
+    <string name="last_backup">Последняя попытка · %1$s</string>
+    <string name="drive_backup">Копия на Google Диске</string>
+    <string name="understood">Понятно</string>
+    <string name="forever">Хранить всегда</string>
+    <string name="one_year">1 год</string>
+    <string name="shorten">Сократить срок хранения?</string>
+    <string name="remove_older">События за пределами нового срока будут удалены: %1$s.</string>
+    <string name="delete">Удалить</string>
+    <string name="default_sound">По умолчанию</string>
+    <string name="reset_waking">Вернуть %1$s</string>
+    <string name="waking_hint">Повторы по часам и минутам идут в эти часы, если в голосовой команде или в повторе не указано другое.</string>
+    <string name="no_sound_picker">Выбор звука недоступен на этом устройстве</string>
+    <string name="schedule_failed">Не удалось назначить сигнал. Откройте приложение повторно.</string>
+    <string name="channel_name">Напоминания</string>
+    <string name="channel_description">Сигнал о событии. Звук и вибрацию сигнала настраивают в Unforget.</string>
+    <string name="earlier">Ранее</string>
+    <string name="today">Сегодня</string>
+    <string name="tomorrow">Завтра</string>
+    <string name="this_week">На этой неделе</string>
+    <string name="minute_short">мин</string>
+    <string name="hour_short">ч</string>
+    <string name="day_short">д</string>
+    <string name="once">Один раз</string>
+    <string name="minutely">Каждую минуту</string>
+    <string name="repeat_count">Каждые %1$s</string>
+    <string name="interval_range">Интервал: от %1$s до %2$s</string>
+    <string name="monthly_weekday">Выбери день недели месяца</string>
+    <string name="drive_info">Копию делает сам Android: примерно раз в сутки, когда телефон заряжается и подключён к Wi-Fi, он сохраняет события, списки и настройки Unforget в скрытую папку на Google Диске. Unforget видит время попытки, но не может подтвердить загрузку на Диск.\n\nВосстанавливает события тоже Android, когда Unforget ставят на телефон с тем же аккаунтом Google. Чтобы перенести события наверняка, сохраните файл: меню на главном экране → Экспорт.\n\nЕсли копии всё нет, проверьте, что копирование включено: Настройки → Google → Резервное копирование. Там же можно запустить его вручную.</string>
+    <string-array name="short_days">
+        <item>пн</item>
+        <item>вт</item>
+        <item>ср</item>
+        <item>чт</item>
+        <item>пт</item>
+        <item>сб</item>
+        <item>вс</item>
+    </string-array>
+    <string-array name="day_names">
+        <item>понедельник</item>
+        <item>вторник</item>
+        <item>среда</item>
+        <item>четверг</item>
+        <item>пятница</item>
+        <item>суббота</item>
+        <item>воскресенье</item>
+    </string-array>
+    <string-array name="ordinals">
+        <item>первый понедельник</item>
+        <item>первый вторник</item>
+        <item>первая среда</item>
+        <item>первый четверг</item>
+        <item>первая пятница</item>
+        <item>первая суббота</item>
+        <item>первое воскресенье</item>
+        <item>второй понедельник</item>
+        <item>второй вторник</item>
+        <item>вторая среда</item>
+        <item>второй четверг</item>
+        <item>вторая пятница</item>
+        <item>вторая суббота</item>
+        <item>второе воскресенье</item>
+        <item>третий понедельник</item>
+        <item>третий вторник</item>
+        <item>третья среда</item>
+        <item>третий четверг</item>
+        <item>третья пятница</item>
+        <item>третья суббота</item>
+        <item>третье воскресенье</item>
+        <item>четвёртый понедельник</item>
+        <item>четвёртый вторник</item>
+        <item>четвёртая среда</item>
+        <item>четвёртый четверг</item>
+        <item>четвёртая пятница</item>
+        <item>четвёртая суббота</item>
+        <item>четвёртое воскресенье</item>
+        <item>последний понедельник</item>
+        <item>последний вторник</item>
+        <item>последняя среда</item>
+        <item>последний четверг</item>
+        <item>последняя пятница</item>
+        <item>последняя суббота</item>
+        <item>последнее воскресенье</item>
+    </string-array>
+</resources>

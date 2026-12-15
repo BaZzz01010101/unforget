@@ -33,9 +33,9 @@ internal fun Context.intervalPanel(
     val presets = column().apply {
         for (minutes in mode.presets) {
             val text = when {
-                minutes % 1440 == 0 -> Formats.count(minutes / 1440, "день", "дня", "дней")
-                minutes % 60 == 0 -> Formats.count(minutes / 60, "час", "часа", "часов")
-                else -> Formats.count(minutes, "минуту", "минуты", "минут")
+                minutes % 1440 == 0 -> resources.getQuantityString(R.plurals.days, minutes / 1440, minutes / 1440)
+                minutes % 60 == 0 -> resources.getQuantityString(R.plurals.hours, minutes / 60, minutes / 60)
+                else -> resources.getQuantityString(R.plurals.minutes, minutes, minutes)
             }
             fill(option("На $text") { choose(minutes) })
         }

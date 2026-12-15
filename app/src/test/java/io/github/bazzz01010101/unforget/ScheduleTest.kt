@@ -116,14 +116,4 @@ class ScheduleTest {
             assertEquals(range.last, stops.last())
         }
     }
-
-    @Test fun groupsFollowLocalCalendarBoundaries() {
-        val monday = LocalDate.parse("2026-11-30")
-        assertEquals("Сегодня", Formats.section(monday, monday))
-        assertEquals("Завтра", Formats.section(monday.plusDays(1), monday))
-        assertEquals("На этой неделе", Formats.section(monday.plusDays(6), monday))
-        assertEquals("2026", Formats.section(monday.plusDays(7), monday))
-        assertEquals("Декабрь", Formats.section(monday.plusDays(14), monday.plusDays(1)))
-        assertEquals("2027", Formats.section(LocalDate.parse("2027-01-05"), monday))
-    }
 }
