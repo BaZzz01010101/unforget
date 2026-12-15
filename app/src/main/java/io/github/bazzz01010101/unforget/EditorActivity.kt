@@ -289,7 +289,12 @@ open class EditorActivity : LocalizedActivity() {
                 awaitingSpeech = false
                 if (spoken != null) {
                     val preferences = Preferences(this)
-                    draft = parserFor(recognitionTag).parse(spoken, ZonedDateTime.now(zone), preferences.defaultTime, preferences.waking)
+                    val parser = parserFor(recognitionTag)
+                    parser.timerMinutes(spoken)?.let {
+                        startTimer(it)
+                        return
+                    }
+                    draft = parser.parse(spoken, ZonedDateTime.now(zone), preferences.defaultTime, preferences.waking)
                     applyAdvance()
                 }
                 showForm()

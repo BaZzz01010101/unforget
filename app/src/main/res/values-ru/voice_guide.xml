@@ -2,6 +2,11 @@
     <string name="guide_repeat">Повторы</string>
     <string name="guide_intraday">В течение дня</string>
     <string name="guide_monthly">Числа и дни месяца</string>
+    <string-array name="timer_commands">
+        <item>Поставь таймер на пять минут</item>
+        <item>Засеки полчаса</item>
+        <item>Запусти таймер на час и десять минут</item>
+    </string-array>
     <string-array name="phrases_time">
         <item>Через 15 минут проверить почту</item>
         <item>Завтра в семь утра позвонить</item>

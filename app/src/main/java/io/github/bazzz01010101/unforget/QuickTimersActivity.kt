@@ -47,11 +47,12 @@ class QuickTimersActivity : LocalizedActivity() {
         })
     }
 
-    private fun startTimer(minutes: Int) {
-        val end = Instant.now().plusSeconds(minutes * 60L).toEpochMilli()
-        ReminderStore(this).insert(getString(R.string.timer_title, formats.duration(minutes.toLong())), end, end, timer = true, generatedTimerMinutes = minutes)
-        ReminderAlarms(this).scheduleNext()
-        message(getString(R.string.timer_started, formats.duration(minutes.toLong())))
-        finish()
-    }
+}
+
+internal fun Activity.startTimer(minutes: Int) {
+    val end = Instant.now().plusSeconds(minutes * 60L).toEpochMilli()
+    ReminderStore(this).insert(getString(R.string.timer_title, formats.duration(minutes.toLong())), end, end, timer = true, generatedTimerMinutes = minutes)
+    ReminderAlarms(this).scheduleNext()
+    message(getString(R.string.timer_started, formats.duration(minutes.toLong())))
+    finish()
 }

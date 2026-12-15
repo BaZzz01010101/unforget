@@ -8,6 +8,8 @@ import java.time.YearMonth
 import java.time.ZonedDateTime
 
 internal interface VoiceParser {
+    fun timerMinutes(input: String): Int?
+
     fun parse(input: String, now: ZonedDateTime, defaultTime: LocalTime?, waking: DayWindow = DayWindow.WAKING): Draft
 }
 

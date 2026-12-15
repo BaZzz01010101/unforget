@@ -81,7 +81,16 @@ internal object EnglishVoiceParser : VoiceParser {
     private val dateWord = EnglishWords.words("""(?:the )?(day after tomorrow|today|tomorrow)""")
     private val weekday = EnglishWords.words("""(?:on |next |this )?(${EnglishWords.weekdays})""")
     private val part = EnglishWords.words("""(?:in the |this )?(morning|afternoon|evening|tonight)""")
-    private val span = """(?:half an hour|(?:an?|$count)\s+(?:minutes?|hours?|days?|weeks?|months?|years?))"""
+    private val span = """(?:an hour and a half|a couple of hours|half an hour|(?:an?|$count)\s+(?:minutes?|hours?|days?|weeks?|months?|years?))"""
+    private val timerCommand = Regex("""(?:(?:set|start|run|create) )?(?:(?:a |the )?timer (?:for )?($span)(?: (?:and )?($span))?|(?:a |an )?($span) timer)""")
+    override fun timerMinutes(input: String): Int? {
+        val phrase = input.lowercase().trim().trimEnd('.', '!', '?').removePrefix("please ").removeSuffix(" please")
+            .replace(Regex("""\s+"""), " ").replace(Regex("""-(?=minute|hour)"""), " ")
+        val parts = timerCommand.matchEntire(phrase)?.groupValues?.drop(1) ?: return null
+        val minutes = parts.filter(String::isNotEmpty).sumOf { interval(it)?.minutes?.takeIf { n -> n > 0 } ?: return null }
+        return minutes.takeIf { it in 1..720 }?.toInt()
+    }
+
     private val warning = EnglishWords.words("""(?:remind me |notify me |alert me )?($span)\s+(?:before|early|in advance|earlier)""")
     private val offset = EnglishWords.words("""in\s+($span)|($span)\s+from now""")
     private val at = EnglishWords.words("""(?:at|by)\s+(${EnglishWords.clock})|(\d{1,2}:\d\d(?:\s*[ap]\.?m\.?)?|$count\s*[ap]\.?m\.?|noon|midnight)""")
@@ -89,6 +98,8 @@ internal object EnglishVoiceParser : VoiceParser {
 
     private fun interval(text: String): SpokenInterval? {
         val value = text.lowercase()
+        if (value == "an hour and a half") return SpokenInterval(minutes = 90)
+        if (value == "a couple of hours") return SpokenInterval(minutes = 120)
         if (value == "half an hour") return SpokenInterval(minutes = 30)
         val count = value.substringBeforeLast(' ')
         val amount = if (count == "a" || count == "an") 1L else EnglishWords.number(count).toLong()

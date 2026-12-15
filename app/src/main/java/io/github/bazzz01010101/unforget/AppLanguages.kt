@@ -81,6 +81,7 @@ abstract class LocalizedActivity : Activity() {
 
 internal val voiceSections = listOf(
     R.string.time to R.array.phrases_time,
+    R.string.widget_timer to R.array.timer_commands,
     R.string.advance to R.array.phrases_advance,
     R.string.guide_repeat to R.array.phrases_repeat,
     R.string.guide_intraday to R.array.phrases_intraday,

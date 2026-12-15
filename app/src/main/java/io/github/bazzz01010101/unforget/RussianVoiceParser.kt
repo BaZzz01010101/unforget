@@ -27,7 +27,15 @@ internal object RussianVoiceParser : VoiceParser {
     private val portion = """(?:(?:$number)\s+)?(?:$unit)(?![\p{L}\d])"""
     private val units = Regex("""(?:($number)\s+)?($unit)(?![\p{L}\d])""")
     /** A duration used for relative times and advance alerts. */
-    private val amount = """(?:полчаса|полгода|полтора\s+часа|$portion(?:\s+(?:и\s+)?$portion)*)"""
+    private val amount = """(?:полчаса|полгода|(?:полтора|1[.,]5)\s+часа|час\s+с\s+половиной|$portion(?:\s+(?:и\s+)?$portion)*)"""
+    private val timerCommand = Regex("""(?:пожалуйста[ ,]+)?(?:(?:поставь|поставить|запусти|запустить|включи|заведи|установи|установить|начни|задай)(?: мне)? )?(?:таймер|обратный отсчет) (?:на )?($amount)(?: пожалуйста)?""")
+    override fun timerMinutes(input: String): Int? {
+        val phrase = input.lowercase().replace('ё','е').trim().trimEnd('.', '!', '?')
+            .replace(Regex("""\s+"""), " ").replace(Regex("""\bмин\.?$"""), "минут")
+        val span = timerCommand.matchEntire(phrase.replaceFirst(Regex("^засеки "), "таймер на "))?.let { interval(it.groupValues[1]) } ?: return null
+        return span.minutes.takeIf { it in 1..720 && span.days == 0L && span.weeks == 0L && span.months == 0L }?.toInt()
+    }
+
     private const val dayPart = "утром|днем|вечером|ночью"
     private const val timeSuffix = "утра|утром|ночи|ночью|дня|днем|вечера|вечером"
     private const val advanceVerb = """(?:напомни|предупреди)(?:ть)?(?:\s+(?:мне|нас|об\s+этом))?"""
@@ -56,6 +64,7 @@ internal object RussianVoiceParser : VoiceParser {
     private val explicitClock = Regex("""(?<![\p{L}\d])(?:($dayPart)\s+)?(\d{1,2}):(\d{2})(?:\s+($timeSuffix))?(?![\p{L}\d:])""")
     private val hourOrdinals = ordinal.take(12)
     private val halfPast = Regex("""(?<![\p{L}\d])(?:($dayPart)\s+)?в\s+половине\s+(${hourOrdinals.sortedByDescending(String::length).joinToString("|")}|\d{1,2}(?:-?го)?)(?:\s+($timeSuffix))?(?![\p{L}\d])""")
+    private val beforeHour = Regex("""(?<![\p{L}\d])(?:($dayPart)\s+)?(?:в\s+)?без\s+(четверти|пяти|десяти|пятнадцати|двадцати пяти|двадцати|$number)\s+(?:минут\s+)?(час|$number)(?:\s+($timeSuffix))?(?![\p{L}\d:])""")
     private val noonWords = Regex("""(?<![\p{L}\d])в\s+(полдень|полночь)(?![\p{L}])""")
     private val separateDayPart = Regex("""(?:^\s*(?:напомни(?:ть)?(?:\s+мне)?\s+)?($dayPart)(?![\p{L}])|(?<![\p{L}])($dayPart)\s*[.!?]?$)""")
     private val leadingCommand = Regex("""^\s*(?:(?:поставь|создай)\s+напоминание|напомни(?:ть)?|напоминание)(?:\s+мне)?(?:\s*,?\s*пожалуйста)?(?:\s*,?\s*что(?:бы)?)?(?=[\s,:]|$)""", RegexOption.IGNORE_CASE)
@@ -181,6 +190,19 @@ internal object RussianVoiceParser : VoiceParser {
     }
 
     private fun findClock(text: String): ClockHit? {
+        beforeHour.find(text)?.let { m ->
+            val minutes = when (val value = m.groupValues[2]) {
+                "пяти" -> 5
+                "десяти" -> 10
+                "четверти", "пятнадцати" -> 15
+                "двадцати" -> 20
+                "двадцати пяти" -> 25
+                else -> numeric(value)
+            }
+            val next = if (m.groupValues[3] == "час") 1 else numeric(m.groupValues[3])
+            if (next in 1..24 && minutes in 1..59) return ClockHit(m.range,
+                if (next == 1) 12 else next - 1, 60 - minutes, m.groupValues[4].ifEmpty { m.groupValues[1] })
+        }
         halfPast.find(text)?.let { m ->
             val spoken = m.groupValues[2]
             val next = spoken.takeWhile(Char::isDigit).toIntOrNull() ?: (hourOrdinals.indexOf(spoken) + 1)
@@ -253,7 +275,7 @@ internal object RussianVoiceParser : VoiceParser {
 
     private fun interval(value: String): SpokenInterval = when (value.trim().replace(Regex("""\s+"""), " ")) {
         "полчаса" -> SpokenInterval(minutes = 30)
-        "полтора часа" -> SpokenInterval(minutes = 90)
+        "полтора часа", "час с половиной", "1.5 часа", "1,5 часа" -> SpokenInterval(minutes = 90)
         "полгода" -> SpokenInterval(months = 6)
         else -> {
             var months = 0L

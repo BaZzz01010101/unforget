@@ -2,6 +2,11 @@
     <string name="guide_repeat">Repeats</string>
     <string name="guide_intraday">During the day</string>
     <string name="guide_monthly">Days of the month</string>
+    <string-array name="timer_commands">
+        <item>Set a timer for five minutes</item>
+        <item>Start a timer for half an hour</item>
+        <item>Start a timer for an hour and ten minutes</item>
+    </string-array>
     <string-array name="phrases_time">
         <item>Check email in 15 minutes</item>
         <item>Call tomorrow at 7 AM</item>
