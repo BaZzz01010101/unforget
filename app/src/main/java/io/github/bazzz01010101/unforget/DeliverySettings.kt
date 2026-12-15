@@ -20,27 +20,27 @@ internal fun Activity.deliveryOptions(): List<DeliveryOption> {
     val importance = alarms.channel()?.importance ?: NotificationManager.IMPORTANCE_HIGH
     // Below high importance the alert neither pops up nor opens over the lock screen; it waits in the list.
     val (status, problem) = when {
-        !appEnabled -> "Уведомления запрещены" to "уведомления"
-        importance == NotificationManager.IMPORTANCE_NONE -> "Канал напоминаний выключен" to "уведомления"
-        importance < NotificationManager.IMPORTANCE_HIGH -> "Не всплывают на экране" to "всплывающие уведомления"
-        else -> "Уведомления разрешены" to null
+        !appEnabled -> getString(R.string.notifications_off) to getString(R.string.notifications_lower)
+        importance == NotificationManager.IMPORTANCE_NONE -> getString(R.string.channel_off) to getString(R.string.notifications_lower)
+        importance < NotificationManager.IMPORTANCE_HIGH -> getString(R.string.popup_off) to getString(R.string.popup_lower)
+        else -> getString(R.string.allowed) to null
     }
     val notifications = if (appEnabled && problem != null) {
         Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_CHANNEL_ID, ReminderAlarms.CHANNEL_ID)
     } else Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
     val packageUri = Uri.parse("package:$packageName")
     return buildList {
-        add(DeliveryOption("Доставка напоминаний", status, problem,
+        add(DeliveryOption(getString(R.string.delivery), status, problem,
             notifications.putExtra(Settings.EXTRA_APP_PACKAGE, packageName)))
         if (Build.VERSION.SDK_INT >= 31) {
             val allowed = alarms.hasExactAccess()
-            add(DeliveryOption("Точные сигналы", if (allowed) "Разрешены" else "Нет доступа",
-                "точные сигналы".takeUnless { allowed }, Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, packageUri)))
+            add(DeliveryOption(getString(R.string.exact), if (allowed) getString(R.string.granted) else getString(R.string.denied),
+                getString(R.string.exact_lower).takeUnless { allowed }, Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, packageUri)))
         }
         if (Build.VERSION.SDK_INT >= 34) {
             val allowed = manager.canUseFullScreenIntent()
-            add(DeliveryOption("Полноэкранные сигналы", if (allowed) "Разрешены" else "Нет доступа",
-                "полноэкранные сигналы".takeUnless { allowed },
+            add(DeliveryOption(getString(R.string.full_screen), if (allowed) getString(R.string.granted) else getString(R.string.denied),
+                getString(R.string.full_lower).takeUnless { allowed },
                 Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, packageUri)))
         }
     }
@@ -60,7 +60,7 @@ internal fun Activity.openDeliveryOption(option: DeliveryOption) {
         try {
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
         } catch (_: ActivityNotFoundException) {
-            message("Системная настройка недоступна")
+            message(getString(R.string.setting_missing))
         }
     }
 }

@@ -94,7 +94,7 @@ class AlertActivity : LocalizedActivity() {
         // A ringing reminder takes the whole screen in the dark bar colour; details stay light.
         val ringing = reminder.fired
         val root = column().apply { setBackgroundColor(if (ringing) DARK else BG) }
-        root.fill(toolbar(if (ringing) "Напоминание" else "Детали", iconButton(R.drawable.ic_close, "Закрыть") { silence(); finish() }))
+        root.fill(toolbar(if (ringing) getString(R.string.reminder) else getString(R.string.details), iconButton(R.drawable.ic_close, getString(R.string.close)) { silence(); finish() }))
         val details = column().apply {
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(dp(24), dp(32), dp(24), dp(32))
@@ -109,7 +109,7 @@ class AlertActivity : LocalizedActivity() {
             if (reminder.recurrence != Recurrence.ONCE) fill(label(formats.recurrence(reminder.recurrence), SIZE_BODY,
                 if (ringing) ON_DARK_MUTED else MUTED).apply { gravity = Gravity.CENTER })
             if (!ringing && reminder.nextAlertAt != reminder.eventAt) {
-                fill(label("Сигнал · ${formats.dateTime(reminder.nextAlertAt)}", SIZE_BODY, MUTED).apply {
+                fill(label(getString(R.string.alert_at, formats.dateTime(reminder.nextAlertAt)), SIZE_BODY, MUTED).apply {
                     gravity = Gravity.CENTER
                     setPadding(0, dp(4), 0, 0)
                 })
@@ -168,7 +168,7 @@ class AlertActivity : LocalizedActivity() {
         setBackgroundColor(DARK)
         setPadding(dp(8), 0, dp(8), 0)
         when {
-            reminder.fired -> barAction(R.drawable.ic_snooze, "Отложить") {
+            reminder.fired -> barAction(R.drawable.ic_snooze, getString(R.string.snooze)) {
                 silence()
                 if (snoozeOpen) closeSnooze() else {
                     customMinutes = 5
@@ -176,17 +176,17 @@ class AlertActivity : LocalizedActivity() {
                     draw()
                 }
             }
-            else -> barAction(R.drawable.ic_next_day, "Перенести") {
+            else -> barAction(R.drawable.ic_next_day, getString(R.string.move)) {
                 customMinutes = 1440
                 snoozeOpen = !snoozeOpen
                 draw()
             }
         }
-        barAction(R.drawable.ic_check, "Завершить") {
+        barAction(R.drawable.ic_check, getString(R.string.notification_finish)) {
             current()?.let(alarms::finish)
             finish()
         }
-        barAction(R.drawable.ic_edit, "Изменить") {
+        barAction(R.drawable.ic_edit, getString(R.string.edit)) {
             silence()
             openEditor(EditorActivity.intent(this@AlertActivity, id = reminder.id))
         }
@@ -238,7 +238,7 @@ class AlertActivity : LocalizedActivity() {
         }
         val track = FrameLayout(this@AlertActivity).apply {
             background = surface(DARK_RAISED, 28)
-            contentDescription = "Смахни влево или вправо, чтобы показать действия"
+            contentDescription = getString(R.string.swipe_hint)
             addView(hint, FrameLayout.LayoutParams(-1, -1))
             setOnClickListener { onReveal() }
             var startX = 0f

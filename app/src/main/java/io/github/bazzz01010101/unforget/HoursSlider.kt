@@ -64,7 +64,7 @@ internal class HoursSlider(context: Context, initial: DayWindow, private val wak
 
     init {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
-        contentDescription = "Часы повтора"
+        contentDescription = context.getString(R.string.repeat_hours)
     }
 
     private fun paint(color: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
@@ -237,9 +237,9 @@ internal class HoursSlider(context: Context, initial: DayWindow, private val wak
     private fun classOf(id: Int): String = if (id == WAKING) Button::class.java.name else SeekBar::class.java.name
 
     private fun spoken(id: Int) = when (id) {
-        START -> "Начало ${label(START)}"
-        END -> "Конец ${label(END)}"
-        else -> "Время бодрствования ${waking?.let(context.formats::window).orEmpty()}"
+        START -> context.getString(R.string.window_from, label(START))
+        END -> context.getString(R.string.window_to, label(END))
+        else -> context.getString(R.string.window_hours, waking?.let(context.formats::window).orEmpty())
     }
 
     private val provider = object : AccessibilityNodeProvider() {
@@ -276,7 +276,7 @@ internal class HoursSlider(context: Context, initial: DayWindow, private val wak
                     screen[0] + x(range.last).toInt(), screen[1] + bandBottom.toInt()))
                 return info
             }
-            info.contentDescription = if (id == START) "Начало" else "Конец"
+            info.contentDescription = if (id == START) context.getString(R.string.window_start) else context.getString(R.string.window_end)
             info.stateDescription = label(id)
             @Suppress("DEPRECATION") // The RangeInfo constructor needs API 33.
             info.rangeInfo = AccessibilityNodeInfo.RangeInfo.obtain(AccessibilityNodeInfo.RangeInfo.RANGE_TYPE_INT,

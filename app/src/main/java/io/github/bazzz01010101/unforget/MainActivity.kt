@@ -62,7 +62,7 @@ class MainActivity : LocalizedActivity() {
             setImageResource(R.drawable.ic_voice)
             imageTintList = ColorStateList.valueOf(WHITE)
             scaleType = ImageView.ScaleType.CENTER
-            contentDescription = "Продиктовать напоминание"
+            contentDescription = getString(R.string.widget_voice)
             tooltipText = contentDescription
             background = ripple(surface(ACCENT, 16), null, onDark = true)
             elevation = dp(6).toFloat()
@@ -114,11 +114,11 @@ class MainActivity : LocalizedActivity() {
         actions.removeAllViews()
         if (selected.isEmpty()) {
             actions.toolbarTitle(formats.heading(displayedDay))
-            actions.addView(iconButton(R.drawable.ic_add, "Новое напоминание") { startActivity(EditorActivity.intent(this)) })
-            actions.addView(iconButton(R.drawable.ic_timer, "Быстрый таймер") {
+            actions.addView(iconButton(R.drawable.ic_add, getString(R.string.new_reminder)) { startActivity(EditorActivity.intent(this)) })
+            actions.addView(iconButton(R.drawable.ic_timer, getString(R.string.widget_timer)) {
                 startActivity(Intent(this, QuickTimersActivity::class.java))
             })
-            val menu = iconButton(R.drawable.ic_menu, "Меню") {}
+            val menu = iconButton(R.drawable.ic_menu, getString(R.string.menu)) {}
             menu.setOnClickListener {
                 PopupMenu(this, menu).apply {
                     setForceShowIcon(true)
@@ -129,20 +129,20 @@ class MainActivity : LocalizedActivity() {
             }
             actions.addView(menu)
         } else {
-            actions.toolbarTitle("Выбрано: ${selected.size}", iconButton(R.drawable.ic_close, "Снять выделение") {
+            actions.toolbarTitle(getString(R.string.selected, selected.size), iconButton(R.drawable.ic_close, getString(R.string.deselect)) {
                 selected.clear()
                 draw()
             })
-            val move = iconButton(R.drawable.ic_next_day, "Перенести") {}
+            val move = iconButton(R.drawable.ic_next_day, getString(R.string.move)) {}
             move.setOnClickListener { showMovePanel(move) }
             actions.addView(move)
             // A repeating event finishes only this time; deleting it ends the whole series.
-            actions.addView(iconButton(R.drawable.ic_check, "Завершить") {
+            actions.addView(iconButton(R.drawable.ic_check, getString(R.string.notification_finish)) {
                 records.filter { it.id in selected }.forEach(alarms::finish)
                 selected.clear()
                 draw()
             })
-            actions.addView(iconButton(R.drawable.ic_delete, "В корзину") {
+            actions.addView(iconButton(R.drawable.ic_delete, getString(R.string.trash_action)) {
                 val chosen = records.filter { it.id in selected }
                 chosen.forEach { alarms.archive(it, EventList.TRASH) }
                 selected.clear()
@@ -154,7 +154,7 @@ class MainActivity : LocalizedActivity() {
         signals.clear()
         val missing = missingDelivery()
         if (missing.isNotEmpty()) {
-            list.addView(notice("Напоминания могут не прийти", "Нет доступа: ${missing.joinToString()}", "Настроить") {
+            list.addView(notice(getString(R.string.warning_title), getString(R.string.missing, missing.joinToString()), getString(R.string.configure)) {
                 showDeliverySettings()
             }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
         }
@@ -177,11 +177,11 @@ class MainActivity : LocalizedActivity() {
             scaleType = ImageView.ScaleType.FIT_CENTER
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }, LinearLayout.LayoutParams(dp(56), dp(56)))
-        fill(label("Пока нет напоминаний", SIZE_LARGE, INK, medium = true).apply {
+        fill(label(getString(R.string.empty_list), SIZE_LARGE, INK, medium = true).apply {
             gravity = Gravity.CENTER
             setPadding(0, dp(16), 0, 0)
         })
-        fill(label("Нажми +, чтобы добавить напоминание, или продиктуй его кнопкой с микрофоном.", SIZE_BODY, MUTED).apply {
+        fill(label(getString(R.string.add_hint), SIZE_BODY, MUTED).apply {
             gravity = Gravity.CENTER
             setPadding(0, dp(8), 0, 0)
         })
@@ -204,7 +204,7 @@ class MainActivity : LocalizedActivity() {
             }
             card.addView(CheckBox(this).apply {
                 isChecked = chosen
-                contentDescription = "Выбрать: ${reminder.title}"
+                contentDescription = getString(R.string.select_item, reminder.title)
                 setOnCheckedChangeListener { _, checked ->
                     if (checked) selected.add(reminder.id) else selected.remove(reminder.id)
                     draw()
@@ -233,21 +233,21 @@ class MainActivity : LocalizedActivity() {
     }
 
     private fun updateSignal(reminder: Reminder, view: TextView, now: Long) {
-        val text = formats.countdown(reminder.nextAlertAt - now)?.let { "Сигнал через $it" }
-            ?: "Сигнал · ${formats.dateTime(reminder.nextAlertAt)}".takeIf { reminder.nextAlertAt != reminder.eventAt }
+        val text = formats.countdown(reminder.nextAlertAt - now)?.let { getString(R.string.alert_in, it) }
+            ?: getString(R.string.alert_at, formats.dateTime(reminder.nextAlertAt)).takeIf { reminder.nextAlertAt != reminder.eventAt }
         view.visibility = if (text == null) View.GONE else View.VISIBLE
         if (text != null && view.text != text) view.text = text
     }
 
     private fun description(reminder: Reminder): String {
-        if (reminder.fired) return if (reminder.timer) "Таймер сработал" else formats.dateTime(reminder.eventAt)
+        if (reminder.fired) return if (reminder.timer) getString(R.string.timer_rang) else formats.dateTime(reminder.eventAt)
         if (!reminder.timer) return listOfNotNull(formats.dateTime(reminder.eventAt),
             reminder.recurrence.takeUnless { it == Recurrence.ONCE }?.let(formats::recurrence)).joinToString(" · ")
         val remaining = reminder.nextAlertAt - System.currentTimeMillis()
-        if (remaining in 1L until 60_000L) return "${Formats.secondsLeft(remaining)} с"
+        if (remaining in 1L until 60_000L) return getString(R.string.seconds_short, Formats.secondsLeft(remaining))
         val seconds = ceil(remaining / 1000.0).toLong().coerceAtLeast(0)
         return when (seconds) {
-            0L -> "Таймер истёк"
+            0L -> getString(R.string.timer_expired)
             else -> "%02d:%02d:%02d".format(seconds / 3600, seconds / 60 % 60, seconds % 60)
         }
     }
@@ -301,12 +301,12 @@ class MainActivity : LocalizedActivity() {
                 setOnMenuItemClickListener { action(); true }
             }
         }
-        item(LISTS, EventList.COMPLETED.label, R.drawable.ic_check) { openList(EventList.COMPLETED) }
-        item(LISTS, EventList.TRASH.label, R.drawable.ic_delete) { openList(EventList.TRASH) }
-        item(FILES, "Экспорт", R.drawable.ic_export) { files.export() }
-        item(FILES, "Импорт", R.drawable.ic_import) { files.import() }
-        item(APP, "Настройки", R.drawable.ic_settings) { startActivity(Intent(this, SettingsActivity::class.java)) }
-        item(APP, "Голосовые команды", R.drawable.ic_voice, ::showVoiceCommands)
+        item(LISTS, getString(EventList.COMPLETED.label), R.drawable.ic_check) { openList(EventList.COMPLETED) }
+        item(LISTS, getString(EventList.TRASH.label), R.drawable.ic_delete) { openList(EventList.TRASH) }
+        item(FILES, getString(R.string.export_events), R.drawable.ic_export) { files.export() }
+        item(FILES, getString(R.string.import_events), R.drawable.ic_import) { files.import() }
+        item(APP, getString(R.string.settings), R.drawable.ic_settings) { startActivity(Intent(this, SettingsActivity::class.java)) }
+        item(APP, getString(R.string.commands), R.drawable.ic_voice, ::showVoiceCommands)
     }
 
     private fun openList(list: EventList) {
@@ -317,9 +317,9 @@ class MainActivity : LocalizedActivity() {
         val examples = column().apply {
             setPadding(dp(20), 0, dp(20), dp(12))
             for ((heading, phrases) in listOf(
-                "Время" to listOf("Через 15 минут проверить почту", "Завтра в семь утра позвонить",
+                getString(R.string.time) to listOf("Через 15 минут проверить почту", "Завтра в семь утра позвонить",
                     "Завтра вечером в 7 позвонить", "Через 3 дня в 10 позвонить", "Через два месяца в 10 продлить полис"),
-                "Заранее" to listOf("Во вторник в 13:00 встреча, предупреди за полчаса"),
+                getString(R.string.advance) to listOf("Во вторник в 13:00 встреча, предупреди за полчаса"),
                 "Повторы" to listOf("Каждое утро в 8 зарядка", "По будням в 18 проверить почту",
                     "По понедельникам и пятницам в 9 спорт", "По выходным в 10 рынок",
                     "Каждые 2 недели в субботу в 10 уборка", "Каждые 3 дня полить цветы",
@@ -334,8 +334,8 @@ class MainActivity : LocalizedActivity() {
                 phrases.forEach { fill(label(it, SIZE_BODY, INK).apply { setPadding(0, dp(4), 0, dp(6)) }) }
             }
         }
-        AlertDialog.Builder(this).setTitle("Голосовые команды").setView(scroll(examples))
-            .setPositiveButton("Закрыть", null).show()
+        AlertDialog.Builder(this).setTitle(getString(R.string.commands)).setView(scroll(examples))
+            .setPositiveButton(getString(R.string.close), null).show()
     }
 
     private companion object {

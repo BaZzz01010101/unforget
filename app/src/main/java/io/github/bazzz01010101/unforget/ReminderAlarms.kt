@@ -59,7 +59,7 @@ internal class ReminderAlarms(private val context: Context) {
             alarms.cancel(recovery)
         } catch (e: IllegalStateException) {
             android.util.Log.e("Unforget", "Cannot register next reminder", e)
-            context.message("Не удалось назначить сигнал. Откройте приложение повторно.")
+            context.message(context.getString(R.string.schedule_failed))
         }
     }
 
@@ -189,8 +189,8 @@ internal class ReminderAlarms(private val context: Context) {
      */
     private fun ensureChannel() {
         if (notifications.getNotificationChannel(CHANNEL_ID) == null) {
-            val channel = NotificationChannel(CHANNEL_ID, "Напоминания", NotificationManager.IMPORTANCE_HIGH)
-            channel.description = "Сигнал о событии. Звук и вибрацию сигнала настраивают в Unforget."
+            val channel = NotificationChannel(CHANNEL_ID, context.getString(R.string.channel_name), NotificationManager.IMPORTANCE_HIGH)
+            channel.description = context.getString(R.string.channel_description)
             channel.setSound(null, null)
             channel.enableVibration(false)
             notifications.createNotificationChannel(channel)

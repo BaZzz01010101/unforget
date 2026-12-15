@@ -25,7 +25,7 @@ class ArchiveActivity : LocalizedActivity() {
         rows = column().apply { setPadding(dp(6), dp(8), dp(6), dp(16)) }
         page(column().apply {
             setBackgroundColor(BG)
-            fill(toolbar(source.label, iconButton(R.drawable.ic_back, "Назад") { finish() }))
+            fill(toolbar(getString(source.label), iconButton(R.drawable.ic_back, getString(R.string.back)) { finish() }))
             addView(scroll(rows), LinearLayout.LayoutParams(-1, 0, 1f))
         })
     }
@@ -47,7 +47,7 @@ class ArchiveActivity : LocalizedActivity() {
         rows.removeAllViews()
         val records = store.all(source).sortedByDescending { it.archivedAt }
         if (records.isEmpty()) {
-            val text = if (source == EventList.TRASH) "Корзина пуста" else "Нет завершённых событий"
+            val text = if (source == EventList.TRASH) getString(R.string.trash_empty) else getString(R.string.completed_empty)
             rows.fill(label(text, SIZE_BODY, MUTED).apply {
                 gravity = Gravity.CENTER
                 setPadding(0, dp(64), 0, dp(16))
@@ -62,9 +62,9 @@ class ArchiveActivity : LocalizedActivity() {
                     fill(label(record.title, SIZE_LARGE, INK))
                     fill(label(formats.dateTime(record.eventAt), SIZE_BODY, MUTED))
                 })
-                addView(iconButton(R.drawable.ic_restore, "Восстановить: ${record.title}", ACCENT, onDark = false) {
+                addView(iconButton(R.drawable.ic_restore, getString(R.string.restore_item, record.title), ACCENT, onDark = false) {
                     if (alarms.reactivate(record)) {
-                        message("Событие восстановлено")
+                        message(getString(R.string.restored))
                     } else if (store.find(record.id, source) != null) {
                         startActivity(EditorActivity.intent(this@ArchiveActivity, id = record.id)
                             .putExtra("sourceList", source.name).putExtra(EXTRA_REVISION, record.revision))

@@ -45,7 +45,7 @@ internal class FileTransfer(private val activity: Activity, private val imported
         try {
             activity.startActivityForResult(picker, if (create) EXPORT else IMPORT)
         } catch (_: ActivityNotFoundException) {
-            activity.message("Выбор файлов недоступен")
+            activity.message(activity.getString(R.string.no_picker))
         }
     }
 
@@ -58,7 +58,7 @@ internal class FileTransfer(private val activity: Activity, private val imported
                 require(bytes.size <= MAX_BYTES)
                 requireNotNull(app.contentResolver.openOutputStream(uri, "wt")).use { it.write(bytes) }
             }
-            activity.runOnUiThread { app.message(if (result.isSuccess) "События экспортированы" else "Не удалось записать файл") }
+            activity.runOnUiThread { app.message(if (result.isSuccess) activity.getString(R.string.exported) else activity.getString(R.string.write_failed)) }
         }.start()
     }
 
@@ -87,19 +87,19 @@ internal class FileTransfer(private val activity: Activity, private val imported
         if (activity.isDestroyed || activity.isFinishing || uri != pendingImport) return
         if (backup == null) {
             pendingImport = null
-            activity.message("Не удалось прочитать файл Unforget")
+            activity.message(activity.getString(R.string.read_failed))
             return
         }
-        val counts = EventList.entries.joinToString("\n") { list -> "${list.label}: ${backup.events.count { it.list == list }}" }
-        AlertDialog.Builder(activity).setTitle("Импортировать события?")
-            .setMessage("$counts\n\nСобытия на устройстве, списки и сроки хранения будут заменены.")
-            .setNegativeButton("Отмена") { _, _ -> pendingImport = null }
+        val counts = EventList.entries.joinToString("\n") { list -> "${activity.getString(list.label)}: ${backup.events.count { it.list == list }}" }
+        AlertDialog.Builder(activity).setTitle(activity.getString(R.string.confirm_import))
+            .setMessage(activity.getString(R.string.replace_data, counts))
+            .setNegativeButton(activity.getString(R.string.cancel)) { _, _ -> pendingImport = null }
             .setOnCancelListener { pendingImport = null }
-            .setPositiveButton("Импортировать") { _, _ ->
+            .setPositiveButton(activity.getString(R.string.import_file)) { _, _ ->
                 pendingImport = null
                 ReminderAlarms(activity).restoreBackup(backup)
                 imported()
-                activity.message("События импортированы")
+                activity.message(activity.getString(R.string.imported))
             }.show()
     }
 

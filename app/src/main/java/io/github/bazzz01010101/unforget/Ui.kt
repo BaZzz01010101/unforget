@@ -364,12 +364,12 @@ internal fun Activity.numberDialog(title: String, initial: Int, range: IntRange,
     val input = numberInput(initial).apply { selectAll() }
     val content = column().apply { setPadding(dp(24), dp(12), dp(24), 0); fill(input) }
     val dialog = AlertDialog.Builder(this).setTitle(title).setView(content)
-        .setNegativeButton("Отмена", null).setPositiveButton("Сохранить", null).create()
+        .setNegativeButton(getString(R.string.cancel), null).setPositiveButton(getString(R.string.save), null).create()
     dialog.setOnShowListener {
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val value = input.text.toString().toIntOrNull()
             if (value == null || value !in range) {
-                input.error = "Допустимый диапазон: ${range.first}–${range.last}"
+                input.error = getString(R.string.range, range.first, range.last)
             } else {
                 val hint = validate(value)
                 if (hint != null) input.error = hint else {
@@ -422,7 +422,7 @@ internal fun Activity.showDurationPicker(
     val slider = SeekBar(this).apply {
         max = steps.lastIndex
         minHeight = dp(48)
-        contentDescription = "Длительность"
+        contentDescription = getString(R.string.duration)
     }
     fun select(value: Int) {
         selected = value
@@ -431,10 +431,10 @@ internal fun Activity.showDurationPicker(
         slider.progress = steps.indices.minBy { kotlin.math.abs(steps[it] - value) }
     }
     select(selected)
-    readout.tooltipText = "Ввести длительность"
+    readout.tooltipText = getString(R.string.enter_duration)
     readout.setOnClickListener {
-        numberDialog("Длительность в минутах", selected, range, validate = {
-            if (it >= 1440 && it % 60 != 0) "От суток укажи целое число часов" else null
+        numberDialog(getString(R.string.duration_minutes), selected, range, validate = {
+            if (it >= 1440 && it % 60 != 0) getString(R.string.whole_hours) else null
         }, save = ::select)
     }
     slider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -455,7 +455,7 @@ internal fun Activity.showDurationPicker(
         })
     }
     val dialog = AlertDialog.Builder(this).setTitle(title).setView(content)
-        .setNegativeButton("Отмена", null)
+        .setNegativeButton(getString(R.string.cancel), null)
         .setPositiveButton(positive) { _, _ -> action(selected) }.show()
     sizePopup(dialog)
 }

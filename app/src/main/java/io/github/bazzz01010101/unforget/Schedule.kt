@@ -10,8 +10,8 @@ import java.time.ZonedDateTime
 
 internal const val MAX_ADVANCE_MINUTES = 7 * 24 * 60
 
-internal enum class EventList(val label: String) {
-    ACTIVE("Активные"), COMPLETED("Завершённые"), TRASH("Корзина")
+internal enum class EventList(val label: Int) {
+    ACTIVE(R.string.active), COMPLETED(R.string.completed), TRASH(R.string.trash)
 }
 
 internal data class Reminder(

@@ -32,52 +32,52 @@ class SettingsActivity : LocalizedActivity() {
             deliveryRows += line(option.label, option.status) { openDeliveryOption(deliveryOptions()[index]) }
         }
         for (list in listOf(EventList.COMPLETED, EventList.TRASH)) {
-            retentionRows[list] = line(list.label, "") { chooseRetention(list) }
+            retentionRows[list] = line(getString(list.label), "") { chooseRetention(list) }
         }
-        melody = line("Мелодия", "") { chooseSound() }
-        repeat = line("Повтор, если нет ответа", "") {
-            numberDialog("Повтор через сколько минут?", preferences.repeatMinutes, 1..720) {
+        melody = line(getString(R.string.ringtone), "") { chooseSound() }
+        repeat = line(getString(R.string.unanswered), "") {
+            numberDialog(getString(R.string.retry_minutes), preferences.repeatMinutes, 1..720) {
                 preferences.repeatMinutes = it
                 refresh()
             }
         }
-        firstSnooze = line("Первая кнопка отсрочки", "") {
-            numberDialog("Первая кнопка, минут", preferences.firstSnooze, 1..720) {
+        firstSnooze = line(getString(R.string.first_action), "") {
+            numberDialog(getString(R.string.first_minutes), preferences.firstSnooze, 1..720) {
                 preferences.firstSnooze = it
                 refresh()
             }
         }
-        secondSnooze = line("Вторая кнопка отсрочки", "") {
-            numberDialog("Вторая кнопка, минут", preferences.secondSnooze, 1..720) {
+        secondSnooze = line(getString(R.string.second_action), "") {
+            numberDialog(getString(R.string.second_minutes), preferences.secondSnooze, 1..720) {
                 preferences.secondSnooze = it
                 refresh()
             }
         }
-        dictation = line("Время, если час не назван", "") { chooseDefaultTime() }
-        resetDictation = iconButton(R.drawable.ic_close, "Не подставлять время", MUTED, onDark = false) {
+        dictation = line(getString(R.string.default_time), "") { chooseDefaultTime() }
+        resetDictation = iconButton(R.drawable.ic_close, getString(R.string.clear_time), MUTED, onDark = false) {
             preferences.defaultTime = null
             refresh()
         }
         dictation.view.addView(resetDictation)
-        driveBackup = line("Google Диск", "") { explainDriveBackup() }
-        waking = line("Время бодрствования", "") { chooseWaking() }
+        driveBackup = line(getString(R.string.drive), "") { explainDriveBackup() }
+        waking = line(getString(R.string.waking), "") { chooseWaking() }
 
         val content = column().apply {
             setPadding(dp(16), dp(4), dp(16), dp(24))
-            fill(sectionHeader("Сигнал"))
+            fill(sectionHeader(getString(R.string.alert)))
             fill(group {
-                fill(switchLine("Звук", preferences.sound) {
+                fill(switchLine(getString(R.string.sound), preferences.sound) {
                     preferences.sound = it
                     refresh()
                 })
                 addDivider(inset = 16)
                 fill(melody.view)
                 addDivider(inset = 16)
-                fill(switchLine("Вибрация", preferences.vibration) { preferences.vibration = it; refresh() })
+                fill(switchLine(getString(R.string.vibration), preferences.vibration) { preferences.vibration = it; refresh() })
             })
-            fill(sectionHeader("Повтор"))
+            fill(sectionHeader(getString(R.string.repeat_section)))
             fill(group { fill(repeat.view) })
-            fill(sectionHeader("Уведомление"))
+            fill(sectionHeader(getString(R.string.notification)))
             fill(group {
                 for (delivery in deliveryRows) {
                     fill(delivery.view)
@@ -87,24 +87,24 @@ class SettingsActivity : LocalizedActivity() {
                 addDivider(inset = 16)
                 fill(secondSnooze.view)
             })
-            fill(sectionHeader("Диктовка"))
+            fill(sectionHeader(getString(R.string.dictation)))
             fill(group { fill(dictation.view) })
-            fill(sectionHeader("Повторы в течение дня"))
+            fill(sectionHeader(getString(R.string.intraday)))
             fill(group { fill(waking.view) })
-            fill(sectionHeader("Срок хранения"))
+            fill(sectionHeader(getString(R.string.retention)))
             fill(group {
                 fill(retentionRows.getValue(EventList.COMPLETED).view)
                 addDivider(inset = 16)
                 fill(retentionRows.getValue(EventList.TRASH).view)
             })
-            fill(sectionHeader("Резервная копия"))
+            fill(sectionHeader(getString(R.string.backup)))
             fill(group {
                 fill(driveBackup.view)
             })
         }
         page(column().apply {
             setBackgroundColor(BG)
-            fill(toolbar("Настройки", iconButton(R.drawable.ic_back, "Назад") { finish() }))
+            fill(toolbar(getString(R.string.settings), iconButton(R.drawable.ic_back, getString(R.string.back)) { finish() }))
             addView(scroll(content), LinearLayout.LayoutParams(-1, 0, 1f))
         })
         refresh()
@@ -123,40 +123,34 @@ class SettingsActivity : LocalizedActivity() {
         retentionRows.forEach { (list, row) -> row.value = retentionLabel(store.retention(list)) }
         melody.value = ringtoneTitle()
         melody.view.available(preferences.sound)
-        repeat.value = "Через ${formats.duration(preferences.repeatMinutes.toLong())}"
+        repeat.value = getString(R.string.after_duration, formats.duration(preferences.repeatMinutes.toLong()))
         firstSnooze.value = "+${formats.duration(preferences.firstSnooze.toLong())}"
         secondSnooze.value = "+${formats.duration(preferences.secondSnooze.toLong())}"
         waking.value = formats.window(preferences.waking)
         val time = preferences.defaultTime
-        dictation.value = time?.format(formats.clock) ?: "Не подставлять"
+        dictation.value = time?.format(formats.clock) ?: getString(R.string.no_default)
         resetDictation.visibility = if (time == null) View.GONE else View.VISIBLE
         val backedUp = BackupStatus(this).lastBackupAt
-        driveBackup.value = if (backedUp == 0L) "Нет данных о попытках копирования"
-            else "Последняя попытка · ${formats.dateTime(backedUp)}"
+        driveBackup.value = if (backedUp == 0L) getString(R.string.no_backup)
+            else getString(R.string.last_backup, formats.dateTime(backedUp))
     }
 
     private fun explainDriveBackup() {
-        AlertDialog.Builder(this).setTitle("Копия на Google Диске")
-            .setMessage("Копию делает сам Android: примерно раз в сутки, когда телефон заряжается и подключён " +
-                "к Wi-Fi, он сохраняет события, списки и настройки Unforget в скрытую папку на Google Диске. " +
-                "Unforget видит время попытки, но не может подтвердить загрузку на Диск.\n\n" +
-                "Восстанавливает события тоже Android, когда Unforget ставят на телефон с тем же аккаунтом Google. " +
-                "Чтобы перенести события наверняка, сохраните файл: меню на главном экране → Экспорт.\n\n" +
-                "Если копии всё нет, проверьте, что копирование включено: Настройки → Google → " +
-                "Резервное копирование. Там же можно запустить его вручную.")
-            .setPositiveButton("Понятно", null)
+        AlertDialog.Builder(this).setTitle(getString(R.string.drive_backup))
+            .setMessage(getString(R.string.drive_info))
+            .setPositiveButton(getString(R.string.understood), null)
             .show()
     }
 
     private fun retentionLabel(days: Int) = when (days) {
-        0 -> "Хранить всегда"
-        365 -> "1 год"
-        else -> "$days дней"
+        0 -> getString(R.string.forever)
+        365 -> getString(R.string.one_year)
+        else -> resources.getQuantityString(R.plurals.days, days, days)
     }
 
     private fun chooseRetention(list: EventList) {
         val options = ReminderStore.RETENTION_DAYS
-        AlertDialog.Builder(this).setTitle(list.label)
+        AlertDialog.Builder(this).setTitle(getString(list.label))
             .setSingleChoiceItems(options.map(::retentionLabel).toTypedArray(), options.indexOf(store.retention(list))) { dialog, index ->
                 dialog.dismiss()
                 val days = options[index]
@@ -167,9 +161,9 @@ class SettingsActivity : LocalizedActivity() {
                     refresh()
                 }
                 if (affected == 0) applyRetention()
-                else AlertDialog.Builder(this).setTitle("Сократить срок хранения?")
-                    .setMessage("События за пределами нового срока будут удалены: $affected.")
-                    .setNegativeButton("Отмена", null).setPositiveButton("Удалить") { _, _ -> applyRetention() }.show()
+                else AlertDialog.Builder(this).setTitle(getString(R.string.shorten))
+                    .setMessage(getString(R.string.remove_older, affected))
+                    .setNegativeButton(getString(R.string.cancel), null).setPositiveButton(getString(R.string.delete)) { _, _ -> applyRetention() }.show()
             }.show()
     }
 
@@ -177,7 +171,7 @@ class SettingsActivity : LocalizedActivity() {
         preferences.ringtone?.let(Uri::parse) ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
 
     private fun ringtoneTitle(): String =
-        runCatching { RingtoneManager.getRingtone(this, selectedSound())?.getTitle(this) }.getOrNull() ?: "По умолчанию"
+        runCatching { RingtoneManager.getRingtone(this, selectedSound())?.getTitle(this) }.getOrNull() ?: getString(R.string.default_sound)
 
     private fun chooseDefaultTime() {
         val time = preferences.defaultTime ?: LocalTime.NOON
@@ -190,19 +184,19 @@ class SettingsActivity : LocalizedActivity() {
     /** The hours repeats within a day run in unless their own hours are set. */
     private fun chooseWaking() {
         val slider = HoursSlider(this, preferences.waking, waking = null)
-        val reset = button("Вернуть ${formats.window(DayWindow.WAKING)}", ButtonStyle.TEXT) { slider.set(DayWindow.WAKING) }
+        val reset = button(getString(R.string.reset_waking, formats.window(DayWindow.WAKING)), ButtonStyle.TEXT) { slider.set(DayWindow.WAKING) }
         reset.available(slider.window != DayWindow.WAKING)
         slider.onChange = { reset.available(it != DayWindow.WAKING) }
         val content = column().apply {
             setPadding(dp(20), dp(8), dp(20), 0)
-            fill(label("Повторы по часам и минутам идут в эти часы, если в голосовой команде или в повторе не указано другое.",
+            fill(label(getString(R.string.waking_hint),
                 SIZE_BODY, MUTED))
             addView(slider, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
             addView(reset, LinearLayout.LayoutParams(-2, -2).apply { marginStart = -dp(12) })
         }
-        val dialog = AlertDialog.Builder(this).setTitle("Время бодрствования").setView(content)
-            .setNegativeButton("Отмена", null)
-            .setPositiveButton("Сохранить") { _, _ ->
+        val dialog = AlertDialog.Builder(this).setTitle(getString(R.string.waking)).setView(content)
+            .setNegativeButton(getString(R.string.cancel), null)
+            .setPositiveButton(getString(R.string.save)) { _, _ ->
                 preferences.waking = slider.window
                 refresh()
             }.show()
@@ -218,7 +212,7 @@ class SettingsActivity : LocalizedActivity() {
         try {
             startActivityForResult(picker, RINGTONE)
         } catch (_: ActivityNotFoundException) {
-            message("Выбор звука недоступен на этом устройстве")
+            message(getString(R.string.no_sound_picker))
         }
     }
 

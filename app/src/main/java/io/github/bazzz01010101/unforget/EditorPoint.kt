@@ -24,10 +24,10 @@ internal data class EditorPoint(
     }
 }
 
-internal fun timingHint(event: ZonedDateTime?, signal: ZonedDateTime?, now: Instant): String? = when {
-    event == null -> "Укажи время события"
-    signal == null -> "Укажи время сигнала"
-    signal > event -> "Сигнал позже события"
-    !signal.toInstant().isAfter(now) -> "Время сигнала прошло"
+internal fun timingHint(event: ZonedDateTime?, signal: ZonedDateTime?, now: Instant): Int? = when {
+    event == null -> R.string.event_required
+    signal == null -> R.string.signal_required
+    signal > event -> R.string.after_event
+    !signal.toInstant().isAfter(now) -> R.string.past_signal
     else -> null
 }

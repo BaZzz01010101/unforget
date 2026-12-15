@@ -8,9 +8,9 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.SeekBar
 
-internal enum class IntervalMode(val heading: String, val presets: List<Int>) {
-    SNOOZE("Отложить", listOf(5, 10, 20, 30, 60, 120, 360)),
-    MOVE("Перенести", listOf(480, 720, 1440, 2880, 4320, 10080))
+internal enum class IntervalMode(val heading: Int, val presets: List<Int>) {
+    SNOOZE(R.string.snooze, listOf(5, 10, 20, 30, 60, 120, 360)),
+    MOVE(R.string.move, listOf(480, 720, 1440, 2880, 4320, 10080))
 }
 
 internal fun Context.intervalPanel(
@@ -20,7 +20,7 @@ internal fun Context.intervalPanel(
     background = surface(DARK_RAISED, 16)
     clipToOutline = true
     isClickable = true
-    fill(popupTitle(mode.heading).apply { setTextColor(WHITE) })
+    fill(popupTitle(getString(mode.heading)).apply { setTextColor(WHITE) })
     val body = row()
     addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
     fun option(title: String, action: () -> Unit) = label(title, SIZE_BODY, WHITE).apply {
@@ -37,9 +37,9 @@ internal fun Context.intervalPanel(
                 minutes % 60 == 0 -> resources.getQuantityString(R.plurals.hours, minutes / 60, minutes / 60)
                 else -> resources.getQuantityString(R.plurals.minutes, minutes, minutes)
             }
-            fill(option("На $text") { choose(minutes) })
+            fill(option(getString(R.string.shift_by, text)) { choose(minutes) })
         }
-        if (mode == IntervalMode.SNOOZE) fill(option("На завтра", onTomorrow))
+        if (mode == IntervalMode.SNOOZE) fill(option(getString(R.string.until_tomorrow), onTomorrow))
     }
     body.addView(scroll(presets), LinearLayout.LayoutParams(0, -1, 1f))
     body.addView(divider(onDark = true), LinearLayout.LayoutParams(dp(1), -1))
@@ -54,7 +54,7 @@ internal fun Context.intervalPanel(
         thumbTintList = ColorStateList.valueOf(ACCENT_ON_DARK)
         progressTintList = thumbTintList
         progressBackgroundTintList = ColorStateList.valueOf(ON_DARK_MUTED)
-        contentDescription = "Свой интервал"
+        contentDescription = getString(R.string.custom_interval)
         stateDescription = value.contentDescription
         setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(view: SeekBar, progress: Int, fromUser: Boolean) {
@@ -89,7 +89,7 @@ internal fun Context.intervalPanel(
             clipChildren = false
             addView(slider)
         }, LinearLayout.LayoutParams(-1, 0, 1f))
-        addView(button("ОК", ButtonStyle.FILLED, onDark = true) { choose(selected) },
+        addView(button(getString(R.string.ok), ButtonStyle.FILLED, onDark = true) { choose(selected) },
             LinearLayout.LayoutParams(-2, dp(48)))
     }, LinearLayout.LayoutParams(dp(120), -1))
 }

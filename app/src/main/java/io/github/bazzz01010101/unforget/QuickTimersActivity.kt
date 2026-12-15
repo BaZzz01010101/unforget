@@ -25,8 +25,8 @@ class QuickTimersActivity : LocalizedActivity() {
                 background = listPress()
                 setOnClickListener { startTimer(minutes) }
                 weight(label(duration, SIZE_LARGE, INK))
-                addView(iconButton(R.drawable.ic_edit, "Изменить пресет $duration", MUTED, onDark = false) {
-                    showDurationPicker("Длительность таймера", minutes, "Сохранить") {
+                addView(iconButton(R.drawable.ic_edit, getString(R.string.edit_preset, duration), MUTED, onDark = false) {
+                    showDurationPicker(getString(R.string.timer_duration), minutes, getString(R.string.save)) {
                         preferences.savePreset(index, it)
                         draw()
                     }
@@ -38,20 +38,20 @@ class QuickTimersActivity : LocalizedActivity() {
             minimumHeight = dp(56)
             setPadding(dp(24), 0, dp(24), 0)
             background = listPress()
-            weight(label("Своё время…", SIZE_LARGE, ACCENT, medium = true))
-            setOnClickListener { showDurationPicker("Своё время", 15, "Запустить", action = ::startTimer) }
+            weight(label(getString(R.string.custom_time_option), SIZE_LARGE, ACCENT, medium = true))
+            setOnClickListener { showDurationPicker(getString(R.string.custom_time), 15, getString(R.string.start), action = ::startTimer) }
         })
         popup(column().apply {
-            fill(popupTitle("Быстрый таймер"))
+            fill(popupTitle(getString(R.string.widget_timer)))
             addView(scroll(options), LinearLayout.LayoutParams(-1, -2, 1f))
         })
     }
 
     private fun startTimer(minutes: Int) {
         val end = Instant.now().plusSeconds(minutes * 60L).toEpochMilli()
-        ReminderStore(this).insert("Таймер · ${formats.duration(minutes.toLong())}", end, end, timer = true)
+        ReminderStore(this).insert(getString(R.string.timer_title, formats.duration(minutes.toLong())), end, end, timer = true)
         ReminderAlarms(this).scheduleNext()
-        message("Таймер запущен · ${formats.duration(minutes.toLong())}")
+        message(getString(R.string.timer_started, formats.duration(minutes.toLong())))
         finish()
     }
 }

@@ -116,7 +116,7 @@ open class EditorActivity : LocalizedActivity() {
             setPadding(dp(16), dp(if (compact) 4 else 16), dp(16), dp(8))
         }
         titleField = EditText(this).apply {
-            hint = "Что напомнить?"
+            hint = getString(R.string.title_hint)
             setText(Formats.title(draft.title))
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_MULTI_LINE
             maxLines = 4
@@ -129,21 +129,21 @@ open class EditorActivity : LocalizedActivity() {
         val titleBox = row().apply {
             background = fieldBackground(focused = false)
             weight(titleField)
-            addView(iconButton(R.drawable.ic_voice, "Продиктовать только название", ACCENT, onDark = false) {
+            addView(iconButton(R.drawable.ic_voice, getString(R.string.title_voice), ACCENT, onDark = false) {
                 speak(TITLE_SPEECH)
             })
         }
         titleField.setOnFocusChangeListener { _, focused -> titleBox.background = fieldBackground(focused) }
         body.fill(titleBox)
 
-        body.fill(sectionHeader("Событие"))
-        dateField = field("Дата") {
+        body.fill(sectionHeader(getString(R.string.event)))
+        dateField = field(getString(R.string.date)) {
             chooseDate(draft.date ?: LocalDate.now(zone)) { picked ->
                 draft = draft.copy(date = draft.recurrence.onOrAfter(picked, picked), anchorDate = picked)
                 eventEdited()
             }
         }
-        timeField = field("Время") {
+        timeField = field(getString(R.string.time)) {
             chooseTime(draft.time ?: LocalTime.now(zone)) { draft = draft.copy(date = draft.date ?: LocalDate.now(zone), time = it, checkMorning = false); eventEdited() }
         }
         body.fill(row().apply {
@@ -157,7 +157,7 @@ open class EditorActivity : LocalizedActivity() {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
         body.fill(morningHint)
-        repeatField = field("Повторять") {
+        repeatField = field(getString(R.string.repeat_action)) {
             val base = draft.date ?: LocalDate.now(zone)
             // Without a time, repeats within a day start on the next whole hour.
             val start = base.atTime(draft.time ?: LocalTime.now(zone).truncatedTo(ChronoUnit.HOURS).plusHours(1))
@@ -179,23 +179,23 @@ open class EditorActivity : LocalizedActivity() {
         body.gap(8)
         body.fill(repeatField.view)
         localBox = android.widget.CheckBox(this).apply {
-            text = "По местному времени"
-            tooltipText = "При смене часового пояса время на часах останется прежним"
+            text = getString(R.string.local_time)
+            tooltipText = getString(R.string.local_time_hint)
             isChecked = useLocalTime
             setOnClickListener { localChoice = isChecked }
             visibility = if (timer) View.GONE else View.VISIBLE
         }
         body.fill(localBox)
 
-        body.fill(sectionHeader("Напоминание"))
-        advanceField = field("Заранее") { editAdvance() }
-        signalDateField = field("Дата") {
+        body.fill(sectionHeader(getString(R.string.reminder)))
+        advanceField = field(getString(R.string.advance)) { editAdvance() }
+        signalDateField = field(getString(R.string.date)) {
             chooseDate(signalPoint.date ?: draft.date ?: LocalDate.now(zone)) {
                 signalPoint = signalPoint.copy(date = it)
                 signalEdited()
             }
         }
-        signalTimeField = field("Время") {
+        signalTimeField = field(getString(R.string.time)) {
             chooseTime(signalPoint.time ?: draft.time ?: LocalTime.now(zone)) {
                 signalPoint = EditorPoint(signalPoint.date ?: draft.date ?: LocalDate.now(zone), it)
                 signalEdited()
@@ -216,9 +216,9 @@ open class EditorActivity : LocalizedActivity() {
 
         val footer = row().apply {
             setPadding(dp(16), dp(12), dp(16), dp(16))
-            weight(button("Отмена", ButtonStyle.OUTLINED) { finish() })
+            weight(button(getString(R.string.cancel), ButtonStyle.OUTLINED) { finish() })
             gap(12)
-            confirm = button("Сохранить", ButtonStyle.FILLED) { save() }
+            confirm = button(getString(R.string.save), ButtonStyle.FILLED) { save() }
             weight(confirm)
         }
         titleField.addTextChangedListener(object : TextWatcher {
@@ -229,9 +229,9 @@ open class EditorActivity : LocalizedActivity() {
         updateFields()
 
         val heading = when {
-            sourceList != EventList.ACTIVE -> "Восстановить событие"
-            reminderId == 0 -> "Новое напоминание"
-            else -> "Редактирование"
+            sourceList != EventList.ACTIVE -> getString(R.string.restore_event)
+            reminderId == 0 -> getString(R.string.new_reminder)
+            else -> getString(R.string.edit_event)
         }
         if (compact) {
             window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
@@ -279,12 +279,12 @@ open class EditorActivity : LocalizedActivity() {
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
             .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-            .putExtra(RecognizerIntent.EXTRA_PROMPT, if (request == FULL_SPEECH) "Что и когда напомнить?" else "Что напомнить?")
+            .putExtra(RecognizerIntent.EXTRA_PROMPT, if (request == FULL_SPEECH) getString(R.string.speech_prompt) else getString(R.string.title_hint))
         return try {
             startActivityForResult(intent, request)
             true
         } catch (_: ActivityNotFoundException) {
-            message("Распознавание речи недоступно. Заполни поля вручную.")
+            message(getString(R.string.speech_unavailable))
             false
         }
     }
@@ -343,20 +343,20 @@ open class EditorActivity : LocalizedActivity() {
         draft = draft.copy(advanceMinutes = advance)
         advanceField.show(when {
             signal != null && event != null && signal > event -> "—"
-            advance == 0L -> "В момент события"
-            else -> "За ${formats.duration(advance)}"
+            advance == 0L -> getString(R.string.at_event)
+            else -> getString(R.string.before_event, formats.duration(advance))
         })
         val now = Instant.now()
         val legacy = if (advance <= MAX_ADVANCE_MINUTES) null else existing()?.takeIf {
             it.advanceMinutes == advance && it.nextAlertAt == signal?.toInstant()?.toEpochMilli()
         }
         val expiredHint = if (sourceList == EventList.ACTIVE) null else when {
-            event != null && !event.toInstant().isAfter(now) -> "Время события прошло. Выбери новое."
-            signal != null && !signal.toInstant().isAfter(now) -> "Время напоминания прошло. Выбери новое."
+            event != null && !event.toInstant().isAfter(now) -> getString(R.string.event_passed)
+            signal != null && !signal.toInstant().isAfter(now) -> getString(R.string.alert_passed)
             else -> null
         }
-        val problem = expiredHint ?: timingHint(event, signal, now) ?: if (advance > MAX_ADVANCE_MINUTES && legacy == null)
-            "Максимум за 7 дней" else null
+        val problem = expiredHint ?: timingHint(event, signal, now)?.let { getString(it) } ?: if (advance > MAX_ADVANCE_MINUTES && legacy == null)
+            getString(R.string.max_advance) else null
         summary.text = problem.orEmpty()
         summary.setTextColor(if (event == null || signal == null) MUTED else ALERT)
         summary.visibility = if (problem == null) View.GONE else View.VISIBLE
@@ -384,9 +384,9 @@ open class EditorActivity : LocalizedActivity() {
 
     private fun editAdvance() {
         val amounts = listOf(0L, 15, 30, 60, 120, 1440)
-        val labels = listOf("В момент события") + amounts.drop(1).map { "За ${formats.duration(it)}" } + "Свой интервал…"
+        val labels = listOf(getString(R.string.at_event)) + amounts.drop(1).map { getString(R.string.before_event, formats.duration(it)) } + getString(R.string.custom_interval_option)
         val current = amounts.indexOf(draft.advanceMinutes).takeIf { it >= 0 } ?: amounts.size
-        AlertDialog.Builder(this).setTitle("Напомнить заранее")
+        AlertDialog.Builder(this).setTitle(getString(R.string.early_alert))
             .setSingleChoiceItems(labels.toTypedArray(), current) { dialog, index ->
                 dialog.dismiss()
                 if (index < amounts.size) {
@@ -394,7 +394,7 @@ open class EditorActivity : LocalizedActivity() {
                     applyAdvance()
                     updateFields()
                 } else {
-                    showDurationPicker("Напомнить заранее", draft.advanceMinutes.coerceIn(0, MAX_ADVANCE_MINUTES.toLong()).toInt(), "Выбрать", 0..MAX_ADVANCE_MINUTES, 80) {
+                    showDurationPicker(getString(R.string.early_alert), draft.advanceMinutes.coerceIn(0, MAX_ADVANCE_MINUTES.toLong()).toInt(), getString(R.string.choose), 0..MAX_ADVANCE_MINUTES, 80) {
                         draft = draft.copy(advanceMinutes = it.toLong())
                         applyAdvance()
                         updateFields()
@@ -411,15 +411,15 @@ open class EditorActivity : LocalizedActivity() {
         val alert = signalPoint.at(zone)?.toInstant() ?: return
         val current = existing()
         if (reminderId != 0 && current == null) {
-            message("Событие больше недоступно")
+            message(getString(R.string.unavailable))
             finish()
             return
         }
         if (current != null && current.revision != openedRevision) {
-            AlertDialog.Builder(this).setTitle("Событие изменилось")
-                .setMessage("Сейчас в списке: ${formats.dateTime(current.eventAt)}. Заменить актуальное расписание данными из редактора?")
-                .setNegativeButton("Отмена", null)
-                .setPositiveButton("Заменить") { _, _ ->
+            AlertDialog.Builder(this).setTitle(getString(R.string.changed))
+                .setMessage(getString(R.string.replace_schedule, formats.dateTime(current.eventAt)))
+                .setNegativeButton(getString(R.string.cancel), null)
+                .setPositiveButton(getString(R.string.replace)) { _, _ ->
                     openedRevision = current.revision
                     save()
                 }.show()
@@ -446,7 +446,7 @@ open class EditorActivity : LocalizedActivity() {
                 updateFields()
                 return
             }
-            message("Событие восстановлено")
+            message(getString(R.string.restored))
         } else if (current != null) {
             if (sameSchedule) {
                 store.rename(current.id, title)
