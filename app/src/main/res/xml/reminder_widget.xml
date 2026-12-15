@@ -2,10 +2,11 @@
     android:description="@string/widget_description"
     android:initialLayout="@layout/reminder_widget"
     android:minHeight="48dp"
-    android:minResizeWidth="144dp"
+    android:minResizeWidth="48dp"
+    android:minResizeHeight="48dp"
     android:minWidth="160dp"
     android:previewLayout="@layout/reminder_widget"
-    android:resizeMode="horizontal"
+    android:resizeMode="horizontal|vertical"
     android:targetCellHeight="1"
     android:targetCellWidth="3"
     android:widgetCategory="home_screen" />

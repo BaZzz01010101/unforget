@@ -6,11 +6,46 @@ import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.ComponentName
 import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import android.util.SizeF
 import android.widget.RemoteViews
 
 class ReminderWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        val widget = RemoteViews(context.packageName, R.layout.reminder_widget)
+        for (id in ids) manager.updateAppWidget(id, views(context, manager.getAppWidgetOptions(id)))
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context, manager: AppWidgetManager, appWidgetId: Int, newOptions: Bundle
+    ) {
+        manager.updateAppWidget(appWidgetId, views(context, newOptions))
+    }
+
+    @Suppress("DEPRECATION")
+    private fun views(context: Context, options: Bundle): RemoteViews {
+        if (Build.VERSION.SDK_INT >= 31) {
+            val sizes = options.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES)
+            // RemoteViews accepts at most 16 size variants.
+            if (sizes != null && sizes.size in 1..16) {
+                return RemoteViews(sizes.associateWith { controls(context, it.height > it.width) })
+            }
+        }
+
+        // Older launchers report the bounds across both screen orientations.
+        val minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
+        val maxWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, minWidth)
+        val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
+        val maxHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, minHeight)
+        val portrait = minWidth > 0 && maxHeight > minWidth
+        val landscape = maxWidth > 0 && minHeight > maxWidth
+        if (portrait == landscape) return controls(context, portrait)
+        return RemoteViews(controls(context, landscape), controls(context, portrait))
+    }
+
+    private fun controls(context: Context, vertical: Boolean): RemoteViews {
+        val layout = if (vertical) R.layout.reminder_widget_vertical else R.layout.reminder_widget
+        val widget = RemoteViews(context.packageName, layout)
         val localized = context.localized()
         widget.setContentDescription(R.id.widget_voice, localized.getString(R.string.widget_voice))
         widget.setContentDescription(R.id.widget_open, localized.getString(R.string.widget_open))
@@ -18,7 +53,7 @@ class ReminderWidget : AppWidgetProvider() {
         bind(context, widget, R.id.widget_voice, EditorActivity.intent(context, voice = true))
         bind(context, widget, R.id.widget_open, Intent(context, MainActivity::class.java))
         bind(context, widget, R.id.widget_timer, Intent(context, QuickTimersActivity::class.java))
-        manager.updateAppWidget(ids, widget)
+        return widget
     }
 
     private fun bind(context: Context, widget: RemoteViews, button: Int, intent: Intent) {
