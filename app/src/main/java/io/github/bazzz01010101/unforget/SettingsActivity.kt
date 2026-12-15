@@ -103,6 +103,13 @@ class SettingsActivity : LocalizedActivity() {
                 addDivider(inset = 16)
                 fill(retentionRows.getValue(EventList.TRASH).view)
             })
+            fill(sectionHeader(getString(R.string.widgets)))
+            fill(group {
+                fill(switchLine(getString(R.string.dark_icons), preferences.darkIcons) {
+                    preferences.darkIcons = it
+                    refreshWidgets()
+                })
+            })
             fill(sectionHeader(getString(R.string.backup)))
             fill(group {
                 fill(driveBackup.view)

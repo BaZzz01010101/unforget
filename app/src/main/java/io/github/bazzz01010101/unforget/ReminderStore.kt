@@ -111,6 +111,7 @@ internal class ReminderStore(private val context: Context) {
             // signal and its retry alive. A cold start will recheck the disk copy.
             android.util.Log.e("Unforget", "Reminder state is only in memory. Retrying on next delivery.")
         } else check(saved)
+        context.refreshWidgets(agendaOnly = true)
     }
 
     companion object {
@@ -121,6 +122,10 @@ internal class ReminderStore(private val context: Context) {
 
 internal class Preferences(context: Context) {
     private val data = context.getSharedPreferences("preferences", Context.MODE_PRIVATE)
+
+    var darkIcons: Boolean
+        get() = data.getBoolean("darkIcons", false)
+        set(value) { data.edit().putBoolean("darkIcons", value).apply() }
 
     var sound: Boolean
         get() = data.getBoolean("sound", true)

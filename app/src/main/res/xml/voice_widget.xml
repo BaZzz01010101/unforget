@@ -1,0 +1,4 @@
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:initialLayout="@layout/voice_widget" android:previewLayout="@layout/voice_widget"
+    android:minHeight="48dp" android:minWidth="48dp"
+    android:targetCellHeight="1" android:targetCellWidth="1" android:widgetCategory="home_screen" />

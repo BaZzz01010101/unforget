@@ -85,5 +85,17 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/reminder_widget" />
         </receiver>
+        <receiver android:name=".VoiceWidget" android:label="@string/voice_widget" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/voice_widget" />
+        </receiver>
+        <receiver android:name=".AgendaWidget" android:label="@string/agenda_widget" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/agenda_widget" />
+        </receiver>
     </application>
 </manifest>

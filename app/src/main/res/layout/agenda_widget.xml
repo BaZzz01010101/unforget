@@ -1,0 +1,47 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical">
+    <LinearLayout
+        android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:background="@drawable/widget_background" android:orientation="vertical"
+        android:paddingHorizontal="14dp" android:paddingVertical="4dp">
+        <TextView android:id="@+id/agenda_empty"
+            android:layout_width="match_parent" android:layout_height="match_parent"
+            android:gravity="center" android:text="@string/empty_list"
+            android:textSize="14sp" android:textColor="@android:color/white" />
+        <LinearLayout android:id="@+id/agenda_0"
+            android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+            android:gravity="center_vertical" android:orientation="horizontal" android:visibility="gone">
+            <TextView android:id="@+id/title_0"
+                android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                android:maxLines="1" android:ellipsize="end" android:textColor="@android:color/white"
+                android:textSize="14sp" android:paddingEnd="6dp" />
+            <Chronometer android:id="@+id/left_0"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textColor="#B6E3FF" android:textSize="13sp" android:fontFamily="sans-serif-medium" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/agenda_1"
+            android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+            android:gravity="center_vertical" android:orientation="horizontal" android:visibility="gone">
+            <TextView android:id="@+id/title_1"
+                android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                android:maxLines="1" android:ellipsize="end" android:textColor="@android:color/white"
+                android:textSize="14sp" android:paddingEnd="6dp" />
+            <Chronometer android:id="@+id/left_1"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textColor="#B6E3FF" android:textSize="13sp" android:fontFamily="sans-serif-medium" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/agenda_2"
+            android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+            android:gravity="center_vertical" android:orientation="horizontal" android:visibility="gone">
+            <TextView android:id="@+id/title_2"
+                android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                android:maxLines="1" android:ellipsize="end" android:textColor="@android:color/white"
+                android:textSize="14sp" android:paddingEnd="6dp" />
+            <Chronometer android:id="@+id/left_2"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textColor="#B6E3FF" android:textSize="13sp" android:fontFamily="sans-serif-medium" />
+        </LinearLayout>
+    </LinearLayout>
+    <include layout="@layout/reminder_widget" android:layout_width="match_parent" android:layout_height="48dp" />
+</LinearLayout>

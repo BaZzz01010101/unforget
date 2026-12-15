@@ -172,6 +172,7 @@ internal class ReminderAlarms(base: Context) {
         ensureChannel()
         removeLegacyAlarms()
         store.syncClocks(restored)
+        context.refreshWidgets(agendaOnly = true)
         scheduleNext()
         refreshArchiveExpiry()
     }

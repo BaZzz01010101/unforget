@@ -269,4 +269,8 @@
         <item>last Saturday</item>
         <item>last Sunday</item>
     </string-array>
+    <string name="voice_widget">Unforget · Microphone</string>
+    <string name="agenda_widget">Unforget · Upcoming</string>
+    <string name="widgets">Widgets</string>
+    <string name="dark_icons">Dark icons for light wallpapers</string>
 </resources>

@@ -268,4 +268,8 @@
         <item>последняя суббота</item>
         <item>последнее воскресенье</item>
     </string-array>
+    <string name="voice_widget">Unforget · Микрофон</string>
+    <string name="agenda_widget">Unforget · Ближайшие</string>
+    <string name="widgets">Виджеты</string>
+    <string name="dark_icons">Тёмные иконки для светлых обоев</string>
 </resources>
