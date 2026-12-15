@@ -15,7 +15,6 @@ import android.text.InputType
 import android.view.View
 import android.view.WindowManager
 import android.widget.EditText
-import android.widget.LinearLayout
 import android.widget.TextView
 import java.time.Duration
 import java.time.Instant
@@ -149,11 +148,7 @@ open class EditorActivity : LocalizedActivity() {
         timeField = field(getString(R.string.time)) {
             chooseTime(draft.time ?: LocalTime.now(zone)) { draft = draft.copy(date = draft.date ?: LocalDate.now(zone), time = it, checkMorning = false); eventEdited() }
         }
-        body.fill(row().apply {
-            addView(dateField.view, LinearLayout.LayoutParams(0, -2, 3f))
-            gap(12)
-            addView(timeField.view, LinearLayout.LayoutParams(0, -2, 2f))
-        })
+        body.fill(dateTimeRow(dateField, timeField))
 
         morningHint = label("", SIZE_SMALL, MUTED).apply {
             setPadding(dp(4), dp(6), dp(4), 0)
@@ -206,21 +201,16 @@ open class EditorActivity : LocalizedActivity() {
         }
         body.fill(advanceField.view)
         body.gap(8)
-        body.fill(row().apply {
-            addView(signalDateField.view, LinearLayout.LayoutParams(0, -2, 3f))
-            gap(12)
-            addView(signalTimeField.view, LinearLayout.LayoutParams(0, -2, 2f))
-        })
+        body.fill(dateTimeRow(signalDateField, signalTimeField))
         summary = label("", SIZE_SMALL, MUTED).apply {
             setPadding(dp(4), dp(8), dp(4), 0)
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
         body.fill(summary)
 
-        val footer = row().apply {
+        val footer = AdaptiveRow(this, dp(12)).apply {
             setPadding(dp(16), dp(12), dp(16), dp(16))
             weight(button(getString(R.string.cancel), ButtonStyle.OUTLINED) { finish() })
-            gap(12)
             confirm = button(getString(R.string.save), ButtonStyle.FILLED) { save() }
             weight(confirm)
         }
@@ -236,23 +226,15 @@ open class EditorActivity : LocalizedActivity() {
             reminderId == 0 -> getString(R.string.new_reminder)
             else -> getString(R.string.edit_event)
         }
+        val header = if (compact) popupTitle(heading) else toolbar(heading)
+        val form = editorSheet(header, body, footer)
         if (compact) {
             window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
             window.setDimAmount(0.45f)
-            popup(column().apply {
-                fill(popupTitle(heading))
-                // The weight lets the form shrink and scroll, so the buttons stay on screen.
-                addView(scroll(body), LinearLayout.LayoutParams(-1, -2, 1f))
-                fill(footer)
-            }, maxWidth = 560)
+            popup(form, maxWidth = 560)
         } else {
-            page(column().apply {
-                setBackgroundColor(BG)
-                fill(toolbar(heading))
-                addView(scroll(body), LinearLayout.LayoutParams(-1, 0, 1f))
-                addDivider()
-                fill(footer)
-            })
+            form.setBackgroundColor(BG)
+            page(form)
         }
         body.requestFocus()
     }

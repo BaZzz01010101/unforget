@@ -38,11 +38,7 @@ internal class HoursSlider(context: Context, initial: DayWindow, private val wak
 
     private val wakingRange get() = waking?.rangeOn(origin)?.takeIf { it.last <= origin + Recurrence.DAY_MINUTES }
     private val side = context.dp(18).toFloat()
-    private val timeBaseline = context.dp(16).toFloat()
-    private val trackY = context.dp(34).toFloat()
     private val thumbRadius = context.dp(10).toFloat()
-    private val bandTop = context.dp(50).toFloat()
-    private val bandBottom = context.dp(70).toFloat()
     private val bandRadius = context.dp(6).toFloat()
     private val track = paint(OUTLINE).apply { strokeWidth = context.dp(4).toFloat(); strokeCap = Paint.Cap.ROUND }
     private val active = paint(ACCENT).apply { strokeWidth = context.dp(6).toFloat(); strokeCap = Paint.Cap.ROUND }
@@ -54,6 +50,13 @@ internal class HoursSlider(context: Context, initial: DayWindow, private val wak
     private val scaleText = text(SIZE_SMALL - 2, MUTED)
     private val midnightText = text(SIZE_SMALL - 2, INK).apply { typeface = MEDIUM }
     private val timeText = text(SIZE_SMALL, INK).apply { typeface = MEDIUM }
+    private val labelHeight = timeText.descent() - timeText.ascent()
+    private val timeBaseline = context.dp(2) - timeText.ascent()
+    private var splitLabels = false
+    private val trackY get() = labelHeight * (if (splitLabels) 2 else 1) + context.dp(19)
+    private val bandTop get() = trackY + context.dp(16)
+    private val bandBottom get() = bandTop + maxOf(context.dp(20).toFloat(),
+        scaleText.descent() - scaleText.ascent() + context.dp(4))
     private val bandRect = RectF()
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
     private var dragging = NONE
@@ -74,7 +77,11 @@ internal class HoursSlider(context: Context, initial: DayWindow, private val wak
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        setMeasuredDimension(getDefaultSize(suggestedMinimumWidth, widthMeasureSpec), context.dp(74))
+        val width = getDefaultSize(suggestedMinimumWidth, widthMeasureSpec)
+        // Reserve both lines throughout a drag, even if the labels start far apart.
+        val sample = if (android.text.format.DateFormat.is24HourFormat(context)) "23:59" else "11:59 AM"
+        splitLabels = timeText.measureText("$sample–$sample") + context.dp(8) > width
+        setMeasuredDimension(width, kotlin.math.ceil(bandBottom).toInt() + context.dp(4))
     }
 
     private fun x(place: Int) = side + (place - origin).toFloat() / Recurrence.DAY_MINUTES * (width - 2 * side)
@@ -101,7 +108,8 @@ internal class HoursSlider(context: Context, initial: DayWindow, private val wak
         canvas.drawLine(x(first), trackY, x(last), trackY, active)
         // Hours every four; midnight stands out.
         val baseline = (bandTop + bandBottom) / 2 - (scaleText.descent() + scaleText.ascent()) / 2
-        for (hour in (origin + 59) / 60..origin / 60 + 24 step 4) {
+        val tickStep = if (width - 2 * side < 6 * (scaleText.measureText("20") + context.dp(4))) 8 else 4
+        for (hour in (origin + 59) / 60..origin / 60 + 24 step tickStep) {
             canvas.drawText((hour % 24).toString(), x(hour * 60), baseline, if (hour == 24) midnightText else scaleText)
         }
         drawTimes(canvas)
@@ -120,11 +128,14 @@ internal class HoursSlider(context: Context, initial: DayWindow, private val wak
         val gap = context.dp(8)
         fun place(text: String, center: Float): Float {
             val half = timeText.measureText(text) / 2
-            return center.coerceIn(half, width - half)
+            return if (2 * half >= width) width / 2f else center.coerceIn(half, width - half)
         }
         val startX = place(startLabel, x(first))
         val endX = place(endLabel, x(last))
-        if (endX - startX < (timeText.measureText(startLabel) + timeText.measureText(endLabel)) / 2 + gap) {
+        if (splitLabels) {
+            canvas.drawText(startLabel, startX, timeBaseline, timeText)
+            canvas.drawText(endLabel, endX, timeBaseline + labelHeight, timeText)
+        } else if (endX - startX < (timeText.measureText(startLabel) + timeText.measureText(endLabel)) / 2 + gap) {
             val both = "$startLabel–$endLabel"
             canvas.drawText(both, place(both, (x(first) + x(last)) / 2), timeBaseline, timeText)
         } else {

@@ -109,8 +109,7 @@ internal fun Context.button(
     typeface = MEDIUM
     isAllCaps = false
     letterSpacing = 0f
-    maxLines = 1
-    ellipsize = TextUtils.TruncateAt.END
+
     gravity = Gravity.CENTER
     minWidth = 0
     minimumWidth = 0
@@ -252,8 +251,6 @@ internal class PickerField(val view: LinearLayout, val value: TextView) {
 
 internal fun Context.field(caption: String, action: () -> Unit): PickerField {
     val value = label("", SIZE_LARGE, INK).apply {
-        maxLines = 1
-        ellipsize = TextUtils.TruncateAt.END
         setPadding(0, dp(2), 0, 0)
     }
     val view = column().apply {
@@ -272,15 +269,15 @@ internal fun Context.fieldBackground(focused: Boolean) =
     surface(SURFACE, 12, if (focused) ACCENT else FIELD_EDGE, if (focused) 2 else 1)
 
 /** A tinted strip that explains a problem and opens the place to fix it. */
-internal fun Context.notice(title: String, text: String, actionLabel: String, action: () -> Unit) = row().apply {
+internal fun Context.notice(title: String, text: String, actionLabel: String, action: () -> Unit) = column().apply {
     setPadding(dp(16), dp(12), dp(12), dp(12))
     background = ripple(surface(PALE, 12), null)
     addView(column().apply {
         fill(label(title, SIZE_BODY, INK, medium = true))
         fill(label(text, SIZE_SMALL, MUTED).apply { setPadding(0, dp(2), 0, 0) })
-    }, LinearLayout.LayoutParams(0, -2, 1f))
+    }, LinearLayout.LayoutParams(-1, -2))
     addView(label(actionLabel, SIZE_BODY, ACCENT, medium = true).apply {
-        setPadding(dp(12), 0, dp(4), 0)
+        setPadding(0, dp(6), dp(4), 0)
     })
     setOnClickListener { action() }
 }
@@ -363,7 +360,7 @@ internal fun Activity.numberDialog(title: String, initial: Int, range: IntRange,
     validate: (Int) -> String? = { null }, save: (Int) -> Unit) {
     val input = numberInput(initial).apply { selectAll() }
     val content = column().apply { setPadding(dp(24), dp(12), dp(24), 0); fill(input) }
-    val dialog = AlertDialog.Builder(this).setTitle(title).setView(content)
+    val dialog = AlertDialog.Builder(this).setTitle(title).setView(scroll(content))
         .setNegativeButton(getString(R.string.cancel), null).setPositiveButton(getString(R.string.save), null).create()
     dialog.setOnShowListener {
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
@@ -454,7 +451,7 @@ internal fun Activity.showDurationPicker(
             addView(label(formats.duration(range.last.toLong()), SIZE_SMALL, MUTED))
         })
     }
-    val dialog = AlertDialog.Builder(this).setTitle(title).setView(content)
+    val dialog = AlertDialog.Builder(this).setTitle(title).setView(scroll(content))
         .setNegativeButton(getString(R.string.cancel), null)
         .setPositiveButton(positive) { _, _ -> action(selected) }.show()
     sizePopup(dialog)

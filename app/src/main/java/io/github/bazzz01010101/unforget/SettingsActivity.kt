@@ -223,7 +223,7 @@ class SettingsActivity : LocalizedActivity() {
             addView(slider, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
             addView(reset, LinearLayout.LayoutParams(-2, -2).apply { marginStart = -dp(12) })
         }
-        val dialog = AlertDialog.Builder(this).setTitle(getString(R.string.waking)).setView(content)
+        val dialog = AlertDialog.Builder(this).setTitle(getString(R.string.waking)).setView(scroll(content))
             .setNegativeButton(getString(R.string.cancel), null)
             .setPositiveButton(getString(R.string.save)) { _, _ ->
                 preferences.waking = slider.window

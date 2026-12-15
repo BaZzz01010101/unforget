@@ -183,14 +183,31 @@ internal fun Activity.editRecurrence(initial: Recurrence, start: LocalDateTime, 
             }
         }
     }
-    val chipRow = row().apply {
-        chips.forEachIndexed { index, chip ->
-            // Wider than tall even on a narrow phone.
-            if (index > 0) gap(4)
-            addView(chip, LinearLayout.LayoutParams(0, dp(34), 1f))
+    val chipRow = object : android.widget.GridLayout(this) {
+        init {
+            for (chip in chips) addView(chip)
+        }
+
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val width = View.MeasureSpec.getSize(widthMeasureSpec)
+            val minimum = maxOf(dp(48), chips.maxOf { it.naturalWidth() } + dp(8))
+            val columns = if (width >= 7 * minimum) 7 else (width / minimum).coerceIn(1, 4)
+            if (columnCount != columns) {
+                for (chip in chips) chip.layoutParams = LayoutParams()
+                columnCount = columns
+                for ((i, chip) in chips.withIndex()) {
+                    chip.minHeight = dp(48)
+                    chip.layoutParams = LayoutParams(spec(i / columns), spec(i % columns, 1f)).apply {
+                        this.width = 0
+                        setMargins(dp(2), dp(2), dp(2), dp(2))
+                        setGravity(Gravity.FILL_HORIZONTAL)
+                    }
+                }
+            }
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
         }
     }
-    val dayShortcuts = row().apply {
+    val dayShortcuts = AdaptiveRow(this).apply {
         for ((caption, set) in listOf(getString(R.string.workweek) to Recurrence.WORKWEEK, getString(R.string.weekend) to Recurrence.WEEKEND, getString(R.string.all_days) to ALL_DAYS)) {
             addView(button(caption, ButtonStyle.TEXT) {
                 days = set
@@ -201,8 +218,7 @@ internal fun Activity.editRecurrence(initial: Recurrence, start: LocalDateTime, 
     val daysBlock = column().apply {
         setPadding(0, dp(12), 0, 0)
         fill(chipRow)
-        // The text of the first button lines up with the chips.
-        addView(dayShortcuts, LinearLayout.LayoutParams(-2, -2).apply { marginStart = -dp(12) })
+        fill(dayShortcuts)
     }
     content.fill(daysBlock)
 
