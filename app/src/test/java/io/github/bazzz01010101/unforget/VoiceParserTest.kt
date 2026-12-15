@@ -15,7 +15,7 @@ class VoiceParserTest {
             "с 23 до 5 утра" to DayWindow(1380, 1740),
             "с 9 до 6" to DayWindow(540, 1080)
         )) {
-            val r = VoiceParser.parse("каждый час $words проверить", noon, null).recurrence
+            val r = RussianVoiceParser.parse("каждый час $words проверить", noon, null).recurrence
             assertEquals(words, expected, DayWindow.of(r.from, r.until))
         }
     }
@@ -23,7 +23,7 @@ class VoiceParserTest {
     @Test fun invalidMonthlyOrdinalsAreLeftForReview() {
         for (freq in listOf("каждый месяц", "каждые 2 месяца")) {
             for (day in listOf("0-го", "32-го", "99го")) {
-                val draft = VoiceParser.parse("$freq $day в 10 позвонить", noon, null)
+                val draft = RussianVoiceParser.parse("$freq $day в 10 позвонить", noon, null)
                 assertTrue(draft.recurrence.once)
                 assertTrue(draft.title.contains(day))
             }
@@ -34,15 +34,15 @@ class VoiceParserTest {
 
     @Test fun nestedRepeatCuesPreserveTheTask() {
         for (text in listOf("пить воду с 9 каждый час до 18", "с 9 каждый час до 18 пить воду")) {
-            assertEquals(VoiceParser.parse("каждый час с 9 до 18 пить воду", noon, null),
-                VoiceParser.parse(text, noon, null))
+            assertEquals(RussianVoiceParser.parse("каждый час с 9 до 18 пить воду", noon, null),
+                RussianVoiceParser.parse(text, noon, null))
         }
     }
 
     @Test fun omittedDayUsesNextMatchingTime() {
-        assertEquals(LocalTime.of(10, 0), VoiceParser.parse("в десять позвонить", noon.withHour(9), null).time)
-        assertEquals(LocalTime.of(22, 0), VoiceParser.parse("в десять позвонить", noon, null).time)
-        val draft = VoiceParser.parse("в десять позвонить", noon.withHour(23), null)
+        assertEquals(LocalTime.of(10, 0), RussianVoiceParser.parse("в десять позвонить", noon.withHour(9), null).time)
+        assertEquals(LocalTime.of(22, 0), RussianVoiceParser.parse("в десять позвонить", noon, null).time)
+        val draft = RussianVoiceParser.parse("в десять позвонить", noon.withHour(23), null)
         assertEquals(LocalDate.of(2026, 12, 10), draft.date)
         assertEquals(LocalTime.of(10, 0), draft.time)
         assertEquals("позвонить", draft.title)
@@ -52,40 +52,40 @@ class VoiceParserTest {
         val evening = noon.withHour(21).withMinute(52)
         val today = evening.toLocalDate()
         assertEquals(Draft("посмотреть фильм", today, LocalTime.of(22, 0)),
-            VoiceParser.parse("посмотреть фильм в 10", evening, null))
+            RussianVoiceParser.parse("посмотреть фильм в 10", evening, null))
         assertEquals(Draft("посмотреть фильм", today, LocalTime.of(22, 5)),
-            VoiceParser.parse("посмотреть фильм в 10:05", evening, null))
+            RussianVoiceParser.parse("посмотреть фильм в 10:05", evening, null))
         assertEquals(Draft("посмотреть фильм", today, LocalTime.of(22, 0)),
-            VoiceParser.parse("сегодня в 10:00 посмотреть фильм", evening, null))
+            RussianVoiceParser.parse("сегодня в 10:00 посмотреть фильм", evening, null))
         assertEquals(Draft("посмотреть фильм", today.plusDays(1), LocalTime.of(10, 5)),
-            VoiceParser.parse("завтра в 10:05 посмотреть фильм", evening, null))
+            RussianVoiceParser.parse("завтра в 10:05 посмотреть фильм", evening, null))
         assertEquals(Draft("посмотреть фильм", today.plusDays(1), LocalTime.of(10, 5)),
-            VoiceParser.parse("в 10:05 утра посмотреть фильм", evening, null))
+            RussianVoiceParser.parse("в 10:05 утра посмотреть фильм", evening, null))
         assertEquals(Draft("посмотреть фильм", today.plusDays(1), LocalTime.of(10, 5)),
-            VoiceParser.parse("в 10:05 посмотреть фильм", evening.withHour(23), null))
+            RussianVoiceParser.parse("в 10:05 посмотреть фильм", evening.withHour(23), null))
     }
 
     @Test fun explicitDayUsesTheSpokenHourWithoutEveningGuess() {
-        val draft = VoiceParser.parse("завтра в шесть зайти домой", noon, null)
+        val draft = RussianVoiceParser.parse("завтра в шесть зайти домой", noon, null)
         assertEquals(Draft("зайти домой", noon.toLocalDate().plusDays(1), LocalTime.of(6, 0), checkMorning = true), draft)
-        assertEquals(LocalTime.of(21, 0), VoiceParser.parse("Позвонить в 9 вечера", noon, null).time)
-        assertEquals(LocalDate.of(2026, 12, 10), VoiceParser.parse("В четверг в 13 часов встреча", noon, null).date)
+        assertEquals(LocalTime.of(21, 0), RussianVoiceParser.parse("Позвонить в 9 вечера", noon, null).time)
+        assertEquals(LocalDate.of(2026, 12, 10), RussianVoiceParser.parse("В четверг в 13 часов встреча", noon, null).date)
     }
 
     @Test fun preservesEventAndAdvanceSeparately() {
-        val draft = VoiceParser.parse("21 января 2028 года в 13:15 встреча, предупреди за один день", noon, null)
+        val draft = RussianVoiceParser.parse("21 января 2028 года в 13:15 встреча, предупреди за один день", noon, null)
         assertEquals(Draft("встреча", LocalDate.of(2028, 1, 21), LocalTime.of(13, 15), 1440), draft)
-        assertEquals(LocalDate.of(2027, 3, 5), VoiceParser.parse("пятого марта в 9 утра позвонить", noon, null).date)
-        assertEquals(60L, VoiceParser.parse("в 13 встреча, напомни за час", noon, null).advanceMinutes)
-        assertEquals(LocalTime.of(12, 15), VoiceParser.parse("через 15 минут позвонить", noon, null).time)
+        assertEquals(LocalDate.of(2027, 3, 5), RussianVoiceParser.parse("пятого марта в 9 утра позвонить", noon, null).date)
+        assertEquals(60L, RussianVoiceParser.parse("в 13 встреча, напомни за час", noon, null).advanceMinutes)
+        assertEquals(LocalTime.of(12, 15), RussianVoiceParser.parse("через 15 минут позвонить", noon, null).time)
     }
 
     @Test fun onlyUsesDefaultTimeWhenADayIsRecognized() {
         val default = LocalTime.NOON
-        assertEquals(Draft("позвонить"), VoiceParser.parse("позвонить", noon, default))
-        assertEquals(default, VoiceParser.parse("завтра позвонить", noon, default).time)
-        assertNull(VoiceParser.parse("завтра позвонить", noon, null).time)
-        assertNull(VoiceParser.parse("31 февраля 2027 в 10 позвонить", noon, default).date)
+        assertEquals(Draft("позвонить"), RussianVoiceParser.parse("позвонить", noon, default))
+        assertEquals(default, RussianVoiceParser.parse("завтра позвонить", noon, default).time)
+        assertNull(RussianVoiceParser.parse("завтра позвонить", noon, null).time)
+        assertNull(RussianVoiceParser.parse("31 февраля 2027 в 10 позвонить", noon, default).date)
     }
 
     @Test fun calendarIntervalsSupportSpokenAndNumericCounts() {
@@ -98,7 +98,7 @@ class VoiceParserTest {
             "год и два месяца" to noon.plusMonths(14)
         )) {
             assertEquals(words, Draft("продлить полис", date.toLocalDate(), noon.toLocalTime()),
-                VoiceParser.parse("через $words продлить полис", noon, LocalTime.of(9, 0)))
+                RussianVoiceParser.parse("через $words продлить полис", noon, LocalTime.of(9, 0)))
         }
     }
 
@@ -106,34 +106,34 @@ class VoiceParserTest {
         val jan31 = ZonedDateTime.parse("2028-01-31T14:35+01:00[Europe/Madrid]")
         val feb29 = jan31.plusMonths(1)
         assertEquals(Draft("оплатить", feb29.toLocalDate(), LocalTime.of(9, 15)),
-            VoiceParser.parse("оплатить через месяц в 9:15", jan31, null))
-        assertEquals(LocalDate.of(2029, 2, 28), VoiceParser.parse("через год оплатить", feb29, null).date)
+            RussianVoiceParser.parse("оплатить через месяц в 9:15", jan31, null))
+        assertEquals(LocalDate.of(2029, 2, 28), RussianVoiceParser.parse("через год оплатить", feb29, null).date)
         val march = ZonedDateTime.parse("2026-03-26T14:35+01:00[Europe/Madrid]")
         assertEquals(Draft("встреча", march.toLocalDate().plusWeeks(1), LocalTime.of(14, 35), 7 * 1440L - 60),
-            VoiceParser.parse("через неделю встреча, напомни за неделю", march, null))
+            RussianVoiceParser.parse("через неделю встреча, напомни за неделю", march, null))
     }
 
     @Test fun earlyVoiceTimeNeedsReviewOnlyWhenItsPeriodWasImplicit() {
         for (clock in listOf("0:01", "семь", "08:00")) {
-            assertTrue(clock, VoiceParser.parse("завтра в $clock позвонить", noon, null).checkMorning)
+            assertTrue(clock, RussianVoiceParser.parse("завтра в $clock позвонить", noon, null).checkMorning)
         }
         for (phrase in listOf("завтра в 0:00", "завтра в 8:01", "завтра в 7 вечера",
             "завтра в семь утра", "завтра в семь часов утра", "завтра в два ночи",
             "завтра утром в семь", "утром в семь", "завтра 07:10 утра", "завтра в 7 утром")) {
-            val parsed = VoiceParser.parse("$phrase позвонить", noon, null)
+            val parsed = RussianVoiceParser.parse("$phrase позвонить", noon, null)
             assertFalse(phrase, parsed.checkMorning)
             assertEquals(phrase, "позвонить", parsed.title)
         }
         for (phrase in listOf("утром позвонить в семь", "позвонить в семь утром", "позвонить завтра в семь утром")) {
-            val parsed = VoiceParser.parse(phrase, noon, null)
+            val parsed = RussianVoiceParser.parse(phrase, noon, null)
             assertFalse(phrase, parsed.checkMorning)
             assertEquals(phrase, LocalTime.of(7, 0), parsed.time)
             assertEquals(phrase, "позвонить", parsed.title)
         }
-        assertTrue(VoiceParser.parse("завтра в 7 приготовить завтрак на утро", noon, null).checkMorning)
-        assertTrue(VoiceParser.parse("через 15 минут позвонить", noon.withHour(6), null).checkMorning)
-        assertTrue(VoiceParser.parse("завтра позвонить", noon, LocalTime.of(7, 30)).checkMorning)
-        assertFalse(VoiceParser.parse("завтра утром позвонить", noon, LocalTime.of(7, 30)).checkMorning)
+        assertTrue(RussianVoiceParser.parse("завтра в 7 приготовить завтрак на утро", noon, null).checkMorning)
+        assertTrue(RussianVoiceParser.parse("через 15 минут позвонить", noon.withHour(6), null).checkMorning)
+        assertTrue(RussianVoiceParser.parse("завтра позвонить", noon, LocalTime.of(7, 30)).checkMorning)
+        assertFalse(RussianVoiceParser.parse("завтра утром позвонить", noon, LocalTime.of(7, 30)).checkMorning)
     }
 
     /** Wednesday 16 December 2026, 15:00:37. */
@@ -141,7 +141,7 @@ class VoiceParserTest {
 
     private fun check(phrase: String, title: String, date: String?, time: LocalTime?, now: ZonedDateTime = wednesday,
                       advance: Long = 0, repeat: Recurrence = Recurrence.ONCE) {
-        val draft = VoiceParser.parse(phrase, now, LocalTime.of(9, 0))
+        val draft = RussianVoiceParser.parse(phrase, now, LocalTime.of(9, 0))
         assertEquals(phrase, title, draft.title)
         assertEquals(phrase, date?.let(LocalDate::parse), draft.date)
         assertEquals(phrase, time, draft.time)
@@ -250,7 +250,7 @@ class VoiceParserTest {
 
     @Test fun repeatsWithinADay() {
         fun hourly(phrase: String, title: String, time: LocalTime, rule: Recurrence, advance: Long = 0) {
-            val draft = VoiceParser.parse(phrase, wednesday, LocalTime.of(9, 0))
+            val draft = RussianVoiceParser.parse(phrase, wednesday, LocalTime.of(9, 0))
             assertEquals(phrase, Draft(title, wednesday.toLocalDate(), time, advance, false, rule, wednesday.toLocalDate()), draft)
         }
         val nine = LocalTime.of(9, 0)
@@ -301,14 +301,14 @@ class VoiceParserTest {
         hourly("в 0:30 каждый час проверить тесто", "проверить тесто", LocalTime.of(15, 30),
             Recurrence(Frequency.HOURS, from = nine, until = LocalTime.of(0, 30)))
         // A window that has closed for today starts tomorrow.
-        val late = VoiceParser.parse("каждый час с 9 до 12 сделать перерыв", wednesday, null)
+        val late = RussianVoiceParser.parse("каждый час с 9 до 12 сделать перерыв", wednesday, null)
         assertEquals(LocalDate.of(2026, 12, 17), late.date)
         assertEquals(nine, late.time)
         // The waking hours come from the settings.
-        val own = VoiceParser.parse("каждые 2 часа пить воду", wednesday, null, DayWindow(8 * 60, 20 * 60))
+        val own = RussianVoiceParser.parse("каждые 2 часа пить воду", wednesday, null, DayWindow(8 * 60, 20 * 60))
         assertEquals(Recurrence(Frequency.HOURS, 2, from = LocalTime.of(8, 0), until = LocalTime.of(20, 0)), own.recurrence)
         assertEquals(LocalTime.of(16, 0), own.time)
-        val owl = VoiceParser.parse("каждый час пить воду", wednesday, null, DayWindow(10 * 60, 26 * 60))
+        val owl = RussianVoiceParser.parse("каждый час пить воду", wednesday, null, DayWindow(10 * 60, 26 * 60))
         assertEquals(Recurrence(Frequency.HOURS, from = LocalTime.of(10, 0), until = LocalTime.of(2, 0)), owl.recurrence)
     }
 }

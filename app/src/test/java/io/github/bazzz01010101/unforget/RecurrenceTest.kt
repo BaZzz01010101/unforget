@@ -36,7 +36,7 @@ class RecurrenceTest {
             Triple("каждый год 5 марта", Recurrence.YEARLY, "2027-03-05"),
             Triple("ежедневно", Recurrence.DAILY, "2026-05-01")
         )) {
-            val result = VoiceParser.parse("$words в 9 оплатить", now, null)
+            val result = RussianVoiceParser.parse("$words в 9 оплатить", now, null)
             assertEquals(words, expected, result.recurrence)
             assertEquals(words, LocalDate.parse(date), result.date)
             assertEquals(words, LocalTime.of(9, 0), result.time)
@@ -72,7 +72,7 @@ class RecurrenceTest {
     }
 
     @Test fun bothFinalDaysCanFormOneSeries() {
-        val phrase = VoiceParser.parse("в последние два рабочих дня месяца в 16 отчёт", now, null)
+        val phrase = RussianVoiceParser.parse("в последние два рабочих дня месяца в 16 отчёт", now, null)
         assertEquals(Recurrence.LAST_TWO_WORKDAYS, phrase.recurrence)
         assertEquals("отчёт", phrase.title)
         val start = LocalDate.parse("2026-05-01")

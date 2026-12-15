@@ -303,7 +303,7 @@ open class EditorActivity : LocalizedActivity() {
                 awaitingSpeech = false
                 if (spoken != null) {
                     val preferences = Preferences(this)
-                    draft = VoiceParser.parse(spoken, ZonedDateTime.now(zone), preferences.defaultTime, preferences.waking)
+                    draft = RussianVoiceParser.parse(spoken, ZonedDateTime.now(zone), preferences.defaultTime, preferences.waking)
                     applyAdvance()
                 }
                 showForm()
