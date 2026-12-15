@@ -1,0 +1,35 @@
+<resources>
+    <string name="guide_repeat">Repeats</string>
+    <string name="guide_intraday">During the day</string>
+    <string name="guide_monthly">Days of the month</string>
+    <string-array name="phrases_time">
+        <item>Check email in 15 minutes</item>
+        <item>Call tomorrow at 7 AM</item>
+        <item>Call tomorrow evening at 7</item>
+        <item>Call in three days at 10</item>
+        <item>Renew insurance in two months at 10</item>
+    </string-array>
+    <string-array name="phrases_advance">
+        <item>Meeting on Tuesday at 1 PM, remind me half an hour before</item>
+    </string-array>
+    <string-array name="phrases_repeat">
+        <item>Exercise every morning at 8</item>
+        <item>Check email on weekdays at 6 PM</item>
+        <item>Work out on Mondays and Fridays at 9</item>
+        <item>Go to the market on weekends at 10</item>
+        <item>Clean every two weeks on Saturday at 10</item>
+        <item>Water plants every three days</item>
+        <item>Call Anna every year on March 5 at noon</item>
+    </string-array>
+    <string-array name="phrases_intraday">
+        <item>Take a break every hour from 9 to 18</item>
+        <item>Drink water every half hour</item>
+        <item>Take medicine at 13:00, repeat every 4 hours</item>
+    </string-array>
+    <string-array name="phrases_monthly">
+        <item>Pay for internet on the 15th of each month at 10</item>
+        <item>Team meeting on the first Monday of every month at 10</item>
+        <item>Read the meter on the last day of the month at 18</item>
+        <item>Check invoices on the second-to-last working day of every month at 10</item>
+    </string-array>
+</resources>

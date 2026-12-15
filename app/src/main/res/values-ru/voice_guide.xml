@@ -1,0 +1,35 @@
+<resources>
+    <string name="guide_repeat">Повторы</string>
+    <string name="guide_intraday">В течение дня</string>
+    <string name="guide_monthly">Числа и дни месяца</string>
+    <string-array name="phrases_time">
+        <item>Через 15 минут проверить почту</item>
+        <item>Завтра в семь утра позвонить</item>
+        <item>Завтра вечером в 7 позвонить</item>
+        <item>Через 3 дня в 10 позвонить</item>
+        <item>Через два месяца в 10 продлить полис</item>
+    </string-array>
+    <string-array name="phrases_advance">
+        <item>Во вторник в 13:00 встреча, предупреди за полчаса</item>
+    </string-array>
+    <string-array name="phrases_repeat">
+        <item>Каждое утро в 8 зарядка</item>
+        <item>По будням в 18 проверить почту</item>
+        <item>По понедельникам и пятницам в 9 спорт</item>
+        <item>По выходным в 10 рынок</item>
+        <item>Каждые 2 недели в субботу в 10 уборка</item>
+        <item>Каждые 3 дня полить цветы</item>
+        <item>Каждый год 5 марта в 12 поздравить Анну</item>
+    </string-array>
+    <string-array name="phrases_intraday">
+        <item>Каждый час с 9 до 18 сделать перерыв</item>
+        <item>Каждые полчаса пить воду</item>
+        <item>Принять таблетки в 13:00, повторять каждые 4 часа</item>
+    </string-array>
+    <string-array name="phrases_monthly">
+        <item>Каждое 15 число в 10 оплатить интернет</item>
+        <item>В первый понедельник месяца в 10 планёрка</item>
+        <item>В последний день месяца в 18 снять показания</item>
+        <item>В предпоследний рабочий день месяца в 10 проверить счета</item>
+    </string-array>
+</resources>

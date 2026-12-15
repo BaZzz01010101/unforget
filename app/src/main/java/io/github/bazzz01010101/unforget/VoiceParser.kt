@@ -83,3 +83,6 @@ internal fun resolveDraft(
     return Draft(title, first, time, advanceMinutes, checkMorning,
         repeat?.rule ?: Recurrence.ONCE, if (repeat != null) anchor else null)
 }
+
+internal fun parserFor(languageTag: String): VoiceParser =
+    if (languageTag.substringBefore('-') == "ru") RussianVoiceParser else EnglishVoiceParser

@@ -316,21 +316,12 @@ class MainActivity : LocalizedActivity() {
     private fun showVoiceCommands() {
         val examples = column().apply {
             setPadding(dp(20), 0, dp(20), dp(12))
-            for ((heading, phrases) in listOf(
-                getString(R.string.time) to listOf("Через 15 минут проверить почту", "Завтра в семь утра позвонить",
-                    "Завтра вечером в 7 позвонить", "Через 3 дня в 10 позвонить", "Через два месяца в 10 продлить полис"),
-                getString(R.string.advance) to listOf("Во вторник в 13:00 встреча, предупреди за полчаса"),
-                "Повторы" to listOf("Каждое утро в 8 зарядка", "По будням в 18 проверить почту",
-                    "По понедельникам и пятницам в 9 спорт", "По выходным в 10 рынок",
-                    "Каждые 2 недели в субботу в 10 уборка", "Каждые 3 дня полить цветы",
-                    "Каждый год 5 марта в 12 поздравить Анну"),
-                "В течение дня" to listOf("Каждый час с 9 до 18 сделать перерыв",
-                    "Каждые полчаса пить воду", "Принять таблетки в 13:00, повторять каждые 4 часа"),
-                "Числа и дни месяца" to listOf("Каждое 15 число в 10 оплатить интернет",
-                    "В первый понедельник месяца в 10 планёрка", "В последний день месяца в 18 снять показания",
-                    "В предпоследний рабочий день месяца в 10 проверить счета")
-            )) {
-                fill(sectionHeader(heading))
+            val locale = java.util.Locale.forLanguageTag(AppLanguages(this@MainActivity).recognitionTag)
+            val guide = forLocale(locale).resources
+            fill(label(locale.getDisplayLanguage(locale).replaceFirstChar { it.titlecase(locale) }, SIZE_BODY, MUTED))
+            for ((heading, group) in voiceSections) {
+                val phrases = guide.getStringArray(group)
+                fill(sectionHeader(getString(heading)))
                 phrases.forEach { fill(label(it, SIZE_BODY, INK).apply { setPadding(0, dp(4), 0, dp(6)) }) }
             }
         }

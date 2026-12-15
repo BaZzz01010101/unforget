@@ -73,6 +73,14 @@ abstract class LocalizedActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (resources.configuration.locales[0] != AppLanguages(this).locale) recreate()
+        if (resources.configuration.locales[0].language != AppLanguages(this).locale.language) recreate()
     }
 }
+
+internal val voiceSections = listOf(
+    R.string.time to R.array.phrases_time,
+    R.string.advance to R.array.phrases_advance,
+    R.string.guide_repeat to R.array.phrases_repeat,
+    R.string.guide_intraday to R.array.phrases_intraday,
+    R.string.guide_monthly to R.array.phrases_monthly
+)

@@ -43,6 +43,7 @@ open class EditorActivity : LocalizedActivity() {
     private var openedRevision = 0L
     private var draft = Draft()
     private var awaitingSpeech = false
+    private var recognitionTag = ""
     private var signalPoint = EditorPoint()
     private var eventOffset: java.time.ZoneOffset? = null
     private val eventPoint get() = EditorPoint(draft.date, draft.time, eventOffset)
@@ -100,6 +101,7 @@ open class EditorActivity : LocalizedActivity() {
         } else {
             applyAdvance()
         }
+        recognitionTag = state?.getString("recognitionTag").orEmpty()
         awaitingSpeech = compact && (state?.getBoolean("awaitingSpeech") ?: true)
         if (awaitingSpeech) {
             if (state == null && !speak(FULL_SPEECH)) {
@@ -259,6 +261,7 @@ open class EditorActivity : LocalizedActivity() {
         state.putString("local", localChoice?.toString())
         state.putLong("openedRevision", openedRevision)
         state.putBoolean("awaitingSpeech", awaitingSpeech)
+        state.putString("recognitionTag", recognitionTag)
         state.putString("eventOffset", eventOffset?.id)
         state.putString("signalOffset", signalPoint.offset?.id)
         state.putString("signalDate", signalPoint.date?.toString())
@@ -278,9 +281,10 @@ open class EditorActivity : LocalizedActivity() {
     }
 
     private fun speak(request: Int): Boolean {
+        recognitionTag = AppLanguages(this).recognitionTag
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, recognitionTag)
             .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             .putExtra(RecognizerIntent.EXTRA_PROMPT, if (request == FULL_SPEECH) getString(R.string.speech_prompt) else getString(R.string.title_hint))
         return try {
@@ -303,7 +307,7 @@ open class EditorActivity : LocalizedActivity() {
                 awaitingSpeech = false
                 if (spoken != null) {
                     val preferences = Preferences(this)
-                    draft = RussianVoiceParser.parse(spoken, ZonedDateTime.now(zone), preferences.defaultTime, preferences.waking)
+                    draft = parserFor(recognitionTag).parse(spoken, ZonedDateTime.now(zone), preferences.defaultTime, preferences.waking)
                     applyAdvance()
                 }
                 showForm()
