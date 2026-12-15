@@ -204,7 +204,7 @@ class MainActivity : LocalizedActivity() {
             }
             card.addView(CheckBox(this).apply {
                 isChecked = chosen
-                contentDescription = getString(R.string.select_item, reminder.title)
+                contentDescription = getString(R.string.select_item, formats.title(reminder))
                 setOnCheckedChangeListener { _, checked ->
                     if (checked) selected.add(reminder.id) else selected.remove(reminder.id)
                     draw()
@@ -212,7 +212,7 @@ class MainActivity : LocalizedActivity() {
             }, LinearLayout.LayoutParams(dp(48), dp(48)))
             val summary = column().apply {
                 setPadding(dp(4), 0, dp(8), 0)
-                fill(label(reminder.title, SIZE_LARGE, INK).apply {
+                fill(label(formats.title(reminder), SIZE_LARGE, INK).apply {
                     maxLines = 2
                     ellipsize = TextUtils.TruncateAt.END
                 })

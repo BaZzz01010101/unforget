@@ -59,10 +59,10 @@ class ArchiveActivity : LocalizedActivity() {
                 setPadding(dp(16), dp(8), dp(4), dp(8))
                 background = surface(SURFACE, 8, OUTLINE)
                 weight(column().apply {
-                    fill(label(record.title, SIZE_LARGE, INK))
+                    fill(label(formats.title(record), SIZE_LARGE, INK))
                     fill(label(formats.dateTime(record.eventAt), SIZE_BODY, MUTED))
                 })
-                addView(iconButton(R.drawable.ic_restore, getString(R.string.restore_item, record.title), ACCENT, onDark = false) {
+                addView(iconButton(R.drawable.ic_restore, getString(R.string.restore_item, formats.title(record)), ACCENT, onDark = false) {
                     if (alarms.reactivate(record)) {
                         message(getString(R.string.restored))
                     } else if (store.find(record.id, source) != null) {

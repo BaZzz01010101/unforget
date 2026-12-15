@@ -50,12 +50,14 @@ internal data class EventBackup(val events: List<Reminder>, val completedDays: I
                 r.optString("seriesAnchor").takeIf(String::isNotEmpty)?.let(LocalDateTime::parse),
                 EventList.valueOf(r.optString("list", "ACTIVE")), r.optLong("archivedAt"), r.optLong("triggeredAt"),
                 !timer && r.optBoolean("localTime", !rule.once),
-                r.optString("scheduledZone").takeIf(String::isNotEmpty)?.let(java.time.ZoneId::of))
+                r.optString("scheduledZone").takeIf(String::isNotEmpty)?.let(java.time.ZoneId::of),
+                r.optInt("generatedTimerMinutes").takeIf { timer && it in 1..720 })
         }
 
         fun writeRecords(events: List<Reminder>) = JSONArray().apply {
             for (r in events) put(JSONObject().put("id", r.id).put("title", r.title).put("eventAt", r.eventAt)
                 .put("nextAlertAt", r.nextAlertAt).put("advanceMinutes", r.advanceMinutes).put("timer", r.timer)
+                .put("generatedTimerMinutes", r.generatedTimerMinutes)
                 .put("fired", r.fired).put("revision", r.revision).put("recurrence", r.recurrence.encode())
                 .put("seriesAnchor", r.seriesAnchor?.toString()).put("list", r.list.name).put("archivedAt", r.archivedAt)
                 .put("triggeredAt", r.triggeredAt).put("localTime", r.localTime).put("scheduledZone", r.scheduledZone?.id))

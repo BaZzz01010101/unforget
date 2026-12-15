@@ -79,12 +79,13 @@ open class EditorActivity : LocalizedActivity() {
         eventOffset = if (state != null) state.getString("eventOffset")?.let(java.time.ZoneOffset::of)
             else existing?.let { Instant.ofEpochMilli(it.eventAt).atZone(zone).offset }
         draft = if (state != null) {
-            Draft(state.getString("title").orEmpty(), state.getString("date")?.let(LocalDate::parse),
+            Draft(if (state.getBoolean("generatedTitle") && existing != null) formats.title(existing)
+                else state.getString("title").orEmpty(), state.getString("date")?.let(LocalDate::parse),
                 state.getString("time")?.let(LocalTime::parse), state.getLong("advance"), state.getBoolean("checkMorning"),
                 Recurrence.decode(state.getString("recurrence")), state.getString("anchorDate")?.let(LocalDate::parse))
         } else if (existing != null) {
             val event = Instant.ofEpochMilli(existing.eventAt).atZone(zone)
-            Draft(existing.title, proposed?.toLocalDate() ?: event.toLocalDate(), proposed?.toLocalTime() ?: event.toLocalTime(),
+            Draft(formats.title(existing), proposed?.toLocalDate() ?: event.toLocalDate(), proposed?.toLocalTime() ?: event.toLocalTime(),
                 existing.advanceMinutes, recurrence = existing.recurrence, anchorDate = existing.seriesAnchor?.toLocalDate())
         } else {
             Draft()
@@ -264,6 +265,8 @@ open class EditorActivity : LocalizedActivity() {
         state.putString("signalTime", signalPoint.time?.toString())
         if (::titleField.isInitialized) {
             state.putString("title", titleField.text.toString())
+            state.putBoolean("generatedTitle", existing()?.let { it.generatedTimerMinutes != null &&
+                titleField.text.toString() == formats.title(it) } == true)
             state.putString("date", draft.date?.toString())
             state.putString("time", draft.time?.toString())
             state.putBoolean("checkMorning", draft.checkMorning)
@@ -433,13 +436,16 @@ open class EditorActivity : LocalizedActivity() {
                 current.seriesAnchor?.toLocalTime() ?: event.toLocalTime() else event.toLocalTime()
             (draft.anchorDate ?: event.toLocalDate()).atTime(time)
         }
+        val renamed = current != null && title != formats.title(current)
+        val editedTitle = if (renamed || current == null) title else current.title
+        val generated = if (renamed) null else current?.generatedTimerMinutes
         val unchangedEvent = current != null && current.eventAt == event.toInstant().toEpochMilli() &&
             current.recurrence == draft.recurrence && current.localTime == useLocalTime
         val seriesZone = if (unchangedEvent) current?.scheduledZone ?: zone else zone
         val sameSchedule = current != null && unchangedEvent &&
             current.nextAlertAt == alert.toEpochMilli() && current.recurrence == draft.recurrence && current.seriesAnchor == anchor
         if (current != null && sourceList != EventList.ACTIVE) {
-            val edited = current.copy(title = title, eventAt = event.toInstant().toEpochMilli(),
+            val edited = current.copy(title = editedTitle, generatedTimerMinutes = generated, eventAt = event.toInstant().toEpochMilli(),
                 nextAlertAt = alert.toEpochMilli(), advanceMinutes = draft.advanceMinutes,
                 recurrence = draft.recurrence, seriesAnchor = anchor, localTime = useLocalTime, scheduledZone = seriesZone)
             if (!alarms.reactivate(current, edited)) {
@@ -449,9 +455,9 @@ open class EditorActivity : LocalizedActivity() {
             message(getString(R.string.restored))
         } else if (current != null) {
             if (sameSchedule) {
-                store.rename(current.id, title)
+                if (renamed) store.rename(current.id, title)
             } else {
-                val updated = current.copy(title = title, advanceMinutes = draft.advanceMinutes,
+                val updated = current.copy(title = editedTitle, generatedTimerMinutes = generated, advanceMinutes = draft.advanceMinutes,
                     recurrence = draft.recurrence, seriesAnchor = anchor, localTime = useLocalTime,
                     scheduledZone = seriesZone).withEvent(event)
                 if (!alarms.update(updated.copy(nextAlertAt = alert.toEpochMilli()))) return

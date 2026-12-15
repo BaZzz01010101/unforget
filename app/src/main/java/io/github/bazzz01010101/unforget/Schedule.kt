@@ -29,7 +29,8 @@ internal data class Reminder(
     val archivedAt: Long = 0,
     val triggeredAt: Long = 0,
     val localTime: Boolean = !timer && !recurrence.once,
-    val scheduledZone: ZoneId? = null
+    val scheduledZone: ZoneId? = null,
+    val generatedTimerMinutes: Int? = null
 ) {
     /** Wall-clock correction within one boot. A fired notification must keep its action revision. */
     fun adjustTimer(delta: Long): Reminder {

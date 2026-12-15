@@ -207,7 +207,7 @@ internal class ReminderAlarms(private val context: Context) {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val page = PendingIntent.getActivity(context, reminder.id, details, FLAGS)
         val controls = RemoteViews(context.packageName, R.layout.notification_reminder).apply {
-            setTextViewText(R.id.notice_title, reminder.title)
+            setTextViewText(R.id.notice_title, context.formats.title(reminder))
             setTextViewText(R.id.notice_time, context.formats.dateTime(reminder.eventAt))
             setTextViewText(R.id.notice_first, "+${context.formats.duration(preferences.firstSnooze.toLong())}")
             setTextViewText(R.id.notice_second, "+${context.formats.duration(preferences.secondSnooze.toLong())}")
@@ -218,7 +218,7 @@ internal class ReminderAlarms(private val context: Context) {
         val notice = Notification.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(ACCENT)
-            .setContentTitle(reminder.title)
+            .setContentTitle(context.formats.title(reminder))
             .setContentText(context.formats.dateTime(reminder.eventAt))
             .setContentIntent(page)
             .setDeleteIntent(broadcast(reminder, ACTION_SILENCE))

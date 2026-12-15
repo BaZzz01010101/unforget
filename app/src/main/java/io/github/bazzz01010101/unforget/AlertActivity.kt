@@ -99,7 +99,7 @@ class AlertActivity : LocalizedActivity() {
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(dp(24), dp(32), dp(24), dp(32))
             if (ringing) addView(badge(), LinearLayout.LayoutParams(dp(72), dp(72)).apply { bottomMargin = dp(24) })
-            fill(label(reminder.title, SIZE_HEADLINE, if (ringing) WHITE else INK, medium = true).apply {
+            fill(label(formats.title(reminder), SIZE_HEADLINE, if (ringing) WHITE else INK, medium = true).apply {
                 gravity = Gravity.CENTER
             })
             fill(label(formats.dateTime(reminder.eventAt), SIZE_LARGE, if (ringing) ON_DARK_MUTED else MUTED).apply {

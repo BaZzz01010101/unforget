@@ -70,6 +70,10 @@ internal class ReminderText(private val context: android.content.Context,
         else -> "${minutes / 1440} ${text(R.string.day_short)} " to "${(minutes / 60 % 24).toString().padStart(2, '0')} ${text(R.string.hour_short)}"
     }
 
+    fun title(reminder: Reminder): String = reminder.generatedTimerMinutes?.let {
+        text(R.string.timer_title, duration(it.toLong()))
+    } ?: reminder.title
+
     fun duration(minutes: Long): String {
         if (minutes == 0L) return text(R.string.at_event)
         if (minutes < 60) return "$minutes ${text(R.string.minute_short)}"
