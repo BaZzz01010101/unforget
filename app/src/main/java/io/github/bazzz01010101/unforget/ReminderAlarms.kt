@@ -16,7 +16,8 @@ import java.time.Instant
 internal const val EXTRA_ID = "reminderId"
 internal const val EXTRA_REVISION = "revision"
 
-internal class ReminderAlarms(private val context: Context) {
+internal class ReminderAlarms(base: Context) {
+    private val context = base.localized()
     private val alarms = context.getSystemService(AlarmManager::class.java)
     private val notifications = context.getSystemService(NotificationManager::class.java)
     private val store = ReminderStore(context)
@@ -188,18 +189,35 @@ internal class ReminderAlarms(private val context: Context) {
      * good: a channel muted in settings stays muted. Those channels are removed.
      */
     private fun ensureChannel() {
-        if (notifications.getNotificationChannel(CHANNEL_ID) == null) {
-            val channel = NotificationChannel(CHANNEL_ID, context.getString(R.string.channel_name), NotificationManager.IMPORTANCE_HIGH)
-            channel.description = context.getString(R.string.channel_description)
+        val existing = notifications.getNotificationChannel(CHANNEL_ID)
+        val name = context.getString(R.string.channel_name)
+        val description = context.getString(R.string.channel_description)
+        if (existing == null) {
+            val channel = NotificationChannel(CHANNEL_ID, name, NotificationManager.IMPORTANCE_HIGH)
+            channel.description = description
             channel.setSound(null, null)
             channel.enableVibration(false)
             notifications.createNotificationChannel(channel)
+        } else if (existing.name != name || existing.description != description) {
+            existing.name = name
+            existing.description = description
+            notifications.createNotificationChannel(existing)
         }
         notifications.notificationChannels.filter { it.id.startsWith("alerts-") }
             .forEach { notifications.deleteNotificationChannel(it.id) }
     }
 
-    internal fun notice(reminder: Reminder): Notification {
+    fun refreshLanguage() {
+        if (!canShowNotifications()) return
+        for (active in notifications.activeNotifications) {
+            if (active.notification.channelId != CHANNEL_ID || active.id == Ringer.ringing ||
+                active.notification.flags and Notification.FLAG_FOREGROUND_SERVICE != 0) continue
+            val reminder = store.find(active.id)?.takeIf { it.fired } ?: continue
+            notifications.notify(active.id, notice(reminder, refresh = true))
+        }
+    }
+
+    internal fun notice(reminder: Reminder, refresh: Boolean = false): Notification {
         ensureChannel()
         val details = Intent(context, AlertActivity::class.java)
             .setAction("alert:${reminder.id}")
@@ -207,6 +225,7 @@ internal class ReminderAlarms(private val context: Context) {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val page = PendingIntent.getActivity(context, reminder.id, details, FLAGS)
         val controls = RemoteViews(context.packageName, R.layout.notification_reminder).apply {
+            setContentDescription(R.id.notice_finish, context.getString(R.string.notification_finish))
             setTextViewText(R.id.notice_title, context.formats.title(reminder))
             setTextViewText(R.id.notice_time, context.formats.dateTime(reminder.eventAt))
             setTextViewText(R.id.notice_first, "+${context.formats.duration(preferences.firstSnooze.toLong())}")
@@ -228,7 +247,8 @@ internal class ReminderAlarms(private val context: Context) {
             .setStyle(Notification.DecoratedCustomViewStyle())
             .setCustomHeadsUpContentView(controls)
             .setCustomBigContentView(controls)
-        if (Build.VERSION.SDK_INT < 34 || notifications.canUseFullScreenIntent()) {
+        if (refresh) notice.setOnlyAlertOnce(true)
+        else if (Build.VERSION.SDK_INT < 34 || notifications.canUseFullScreenIntent()) {
             notice.setFullScreenIntent(page, true)
         }
         if (Build.VERSION.SDK_INT >= 31) {
@@ -287,6 +307,7 @@ class ReminderReceiver : BroadcastReceiver() {
 class ScheduleRestoreReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
+            Intent.ACTION_LOCALE_CHANGED -> context.refreshLanguage()
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_MY_PACKAGE_REPLACED,
             Intent.ACTION_TIME_CHANGED,

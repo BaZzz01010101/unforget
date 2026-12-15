@@ -4,12 +4,17 @@ import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
+import android.content.ComponentName
 import android.content.Intent
 import android.widget.RemoteViews
 
 class ReminderWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         val widget = RemoteViews(context.packageName, R.layout.reminder_widget)
+        val localized = context.localized()
+        widget.setContentDescription(R.id.widget_voice, localized.getString(R.string.widget_voice))
+        widget.setContentDescription(R.id.widget_open, localized.getString(R.string.widget_open))
+        widget.setContentDescription(R.id.widget_timer, localized.getString(R.string.widget_timer))
         bind(context, widget, R.id.widget_voice, EditorActivity.intent(context, voice = true))
         bind(context, widget, R.id.widget_open, Intent(context, MainActivity::class.java))
         bind(context, widget, R.id.widget_timer, Intent(context, QuickTimersActivity::class.java))
@@ -23,4 +28,11 @@ class ReminderWidget : AppWidgetProvider() {
         )
         widget.setOnClickPendingIntent(button, operation)
     }
+}
+
+internal fun Context.refreshLanguage() {
+    val manager = AppWidgetManager.getInstance(this)
+    val ids = manager.getAppWidgetIds(ComponentName(this, ReminderWidget::class.java))
+    if (ids.isNotEmpty()) ReminderWidget().onUpdate(this, manager, ids)
+    ReminderAlarms(this).refreshLanguage()
 }

@@ -87,6 +87,12 @@ class SettingsActivity : LocalizedActivity() {
                 addDivider(inset = 16)
                 fill(secondSnooze.view)
             })
+            fill(sectionHeader(getString(R.string.language)))
+            fill(group {
+                fill(languageRow(false).view)
+                addDivider(inset = 16)
+                fill(languageRow(true).view)
+            })
             fill(sectionHeader(getString(R.string.dictation)))
             fill(group { fill(dictation.view) })
             fill(sectionHeader(getString(R.string.intraday)))
@@ -114,6 +120,29 @@ class SettingsActivity : LocalizedActivity() {
         super.onResume()
         refresh()
     }
+
+    private fun languageRow(speech: Boolean): ListLine {
+        val languages = AppLanguages(this)
+        val title = getString(if (speech) R.string.speech_language else R.string.app_language)
+        val tags = listOf("", "en", "ru")
+        val names = arrayOf(getString(if (speech) R.string.follow_app else R.string.follow_system),
+            java.util.Locale.ENGLISH.displayNameInOwnLanguage(), java.util.Locale.forLanguageTag("ru").displayNameInOwnLanguage())
+        val selected = tags.indexOf(if (speech) languages.dictation else languages.selection).coerceAtLeast(0)
+        return line(title, names[selected]) {
+            AlertDialog.Builder(this).setTitle(title).setSingleChoiceItems(names, selected) { dialog, index ->
+                dialog.dismiss()
+                if (index != selected) {
+                    if (speech) languages.dictation = tags[index] else languages.selection = tags[index]
+                    if (!speech) applicationContext.refreshLanguage()
+                    if (speech || android.os.Build.VERSION.SDK_INT < 33 || languages.locale == resources.configuration.locales[0])
+                        recreate()
+                }
+            }.show()
+        }
+    }
+
+    private fun java.util.Locale.displayNameInOwnLanguage() =
+        getDisplayLanguage(this).replaceFirstChar { it.titlecase(this) }
 
     private fun refresh() {
         deliveryOptions().forEachIndexed { index, option ->
