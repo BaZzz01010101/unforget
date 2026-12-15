@@ -25,9 +25,7 @@
     <string name="select_item">Select %1$s</string>
     <string name="with_countdown">%1$s (in %2$s)</string>
     <string name="alert_at">Alert · %1$s</string>
-    <string name="timer_rang">Time is up</string>
     <string name="seconds_short">%1$d s</string>
-    <string name="timer_expired">Timer expired</string>
     <string name="missed">Alerts already due: %1$d. Edit these reminders individually.</string>
     <string name="export_events">Export</string>
     <string name="import_events">Import</string>
@@ -187,8 +185,7 @@
     <string name="no_default">No default</string>
     <string name="no_backup">No backup attempts recorded</string>
     <string name="last_backup">Last attempt · %1$s</string>
-    <string name="drive_backup">Google Drive backup</string>
-    <string name="understood">Got it</string>
+    <string name="android_backup">Android Auto Backup</string>
     <string name="forever">Keep forever</string>
     <string name="one_year">1 year</string>
     <string name="shorten">Shorten retention period?</string>
@@ -213,7 +210,6 @@
     <string name="repeat_count">Every %1$s</string>
     <string name="interval_range">Interval: %1$d–%2$d</string>
     <string name="monthly_weekday">Select a weekday of the month</string>
-    <string name="drive_info">Android backs up your events, lists and settings to a hidden Google Drive folder, usually once a day while charging on Wi-Fi. Unforget can show the last attempt but cannot confirm the upload.\n\nAndroid restores backups when you reinstall with the same Google account. For a separate copy, choose Export in the main menu.\n\nCheck Settings → Google → Backup on your phone to enable backups or start one manually.</string>
     <string-array name="short_days">
         <item>Mo</item>
         <item>Tu</item>
@@ -273,4 +269,19 @@
     <string name="agenda_widget">Unforget · Upcoming</string>
     <string name="widgets">Widgets</string>
     <string name="dark_icons">Dark icons for light wallpapers</string>
+    <string name="drive_auto">Automatic backup</string>
+    <string name="drive_off">Off</string>
+    <string name="drive_enable">Enable automatic backup</string>
+    <string name="drive_reconnect">Reconnect Google Drive</string>
+    <string name="drive_working">Connecting…</string>
+    <string name="drive_error">Could not access Google Drive</string>
+    <string name="drive_pending">Backup queued</string>
+    <string name="drive_retry">Backup failed · Will retry</string>
+    <string name="drive_last">Last saved · %1$s</string>
+    <string name="drive_now">Back up now</string>
+    <string name="drive_disable">Turn off automatic backup</string>
+    <string name="drive_restore">Restore from Drive</string>
+    <string name="drive_empty">No backups found</string>
+    <string name="drive_contents">%1$s · Events: %2$d</string>
+    <string name="drive_info">After changes, Unforget saves events, completed items, trash and retention periods to a hidden Google Drive folder when online. Five snapshots are kept per installation. Choose Restore to review existing copies before enabling backups on a new phone. Turning backups off keeps stored copies.</string>
 </resources>

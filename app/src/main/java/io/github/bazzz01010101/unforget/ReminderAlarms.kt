@@ -173,6 +173,7 @@ internal class ReminderAlarms(base: Context) {
         removeLegacyAlarms()
         store.syncClocks(restored)
         context.refreshWidgets(agendaOnly = true)
+        DriveBackup(context).schedule()
         scheduleNext()
         refreshArchiveExpiry()
     }

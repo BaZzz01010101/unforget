@@ -8,6 +8,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
 
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
     <queries>
         <intent>
             <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
@@ -50,6 +53,9 @@
             android:taskAffinity="io.github.bazzz01010101.unforget.widget"
             android:theme="@style/PopupTheme" />
         <activity android:name=".ArchiveActivity" android:exported="false" />
+        <activity android:name=".DriveActivity" android:exported="false" />
+        <service android:name=".DriveJob" android:permission="android.permission.BIND_JOB_SERVICE"
+            android:exported="false" />
         <activity android:name=".SettingsActivity" android:exported="false" />
         <activity
             android:name=".AlertActivity"

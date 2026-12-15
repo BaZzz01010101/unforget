@@ -59,7 +59,7 @@ class SettingsActivity : LocalizedActivity() {
             refresh()
         }
         dictation.view.addView(resetDictation)
-        driveBackup = line(getString(R.string.drive), "") { explainDriveBackup() }
+        driveBackup = line(getString(R.string.drive), "") { startActivity(Intent(this, DriveActivity::class.java)) }
         waking = line(getString(R.string.waking), "") { chooseWaking() }
 
         val content = column().apply {
@@ -166,16 +166,7 @@ class SettingsActivity : LocalizedActivity() {
         val time = preferences.defaultTime
         dictation.value = time?.format(formats.clock) ?: getString(R.string.no_default)
         resetDictation.visibility = if (time == null) View.GONE else View.VISIBLE
-        val backedUp = BackupStatus(this).lastBackupAt
-        driveBackup.value = if (backedUp == 0L) getString(R.string.no_backup)
-            else getString(R.string.last_backup, formats.dateTime(backedUp))
-    }
-
-    private fun explainDriveBackup() {
-        AlertDialog.Builder(this).setTitle(getString(R.string.drive_backup))
-            .setMessage(getString(R.string.drive_info))
-            .setPositiveButton(getString(R.string.understood), null)
-            .show()
+        driveBackup.value = DriveBackup(this).status(this)
     }
 
     private fun retentionLabel(days: Int) = when (days) {
