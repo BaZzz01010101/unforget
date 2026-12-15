@@ -39,9 +39,12 @@ class LocalizedTextTest {
     }
 
     @Test
-    fun countdownStopsAtAnHourAndWhenTheSignalIsDue() {
-        assertNull(at(59.5))
-        assertNull(at(90.0))
+    fun countdownStopsAtADayAndWhenTheSignalIsDue() {
+        assertEquals("1 ч", at(59.5))
+        assertEquals("1 ч 30 мин", at(90.0))
+        assertEquals("2 ч 30 мин", at(150.0))
+        assertEquals("24 ч", at(1439.9))
+        assertNull(at(1440.0))
         assertNull(formats.countdown(0))
         assertNull(formats.countdown(-5_000))
     }

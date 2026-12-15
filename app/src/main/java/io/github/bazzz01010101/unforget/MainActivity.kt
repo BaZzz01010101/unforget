@@ -21,11 +21,9 @@ import android.widget.TextView
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import kotlin.math.ceil
 
 class MainActivity : LocalizedActivity() {
     private val selected = linkedSetOf<Int>()
-    private val countdowns = mutableMapOf<Reminder, TextView>()
     private val signals = mutableMapOf<Reminder, TextView>()
     private lateinit var list: LinearLayout
     private lateinit var actions: LinearLayout
@@ -37,7 +35,6 @@ class MainActivity : LocalizedActivity() {
     private val ticker = object : Runnable {
         override fun run() {
             if (displayedDay != LocalDate.now()) draw()
-            countdowns.forEach { (timer, label) -> label.text = description(timer) }
             val now = System.currentTimeMillis()
             signals.forEach { (reminder, view) -> updateSignal(reminder, view, now) }
             handler.postDelayed(this, 1_000)
@@ -145,7 +142,6 @@ class MainActivity : LocalizedActivity() {
             })
         }
         list.removeAllViews()
-        countdowns.clear()
         signals.clear()
         val missing = missingDelivery()
         if (missing.isNotEmpty()) {
@@ -211,40 +207,43 @@ class MainActivity : LocalizedActivity() {
                     maxLines = 2
                     ellipsize = TextUtils.TruncateAt.END
                 })
-                val timing = label(description(reminder), SIZE_BODY, if (reminder.fired) ALERT else MUTED,
-                    medium = reminder.fired).apply { setPadding(0, dp(2), 0, 0) }
-                fill(timing)
-                if (reminder.timer && !reminder.fired) countdowns[reminder] = timing
-                if (!reminder.timer) {
-                    val signal = label("", SIZE_SMALL, MUTED).apply { setPadding(0, dp(2), 0, 0) }
-                    signals[reminder] = signal
-                    updateSignal(reminder, signal, System.currentTimeMillis())
-                    fill(signal)
+                if (reminder.nextAlertAt != reminder.eventAt) {
+                    fill(label(formats.dateTime(reminder.eventAt), SIZE_BODY, if (reminder.fired) ALERT else MUTED,
+                        medium = reminder.fired))
                 }
+                val signal = label("", if (reminder.nextAlertAt == reminder.eventAt) SIZE_BODY else SIZE_SMALL,
+                    MUTED).apply { setPadding(0, dp(2), 0, 0) }
+                signals[reminder] = signal
+                updateSignal(reminder, signal, System.currentTimeMillis())
+                fill(signal)
             }
             card.weight(summary)
+            if (reminder.timer || !reminder.recurrence.once) {
+                card.addView(column().apply {
+                    fun marker(icon: Int, description: String) {
+                        addView(ImageView(this@MainActivity).apply {
+                            setImageResource(icon)
+                            imageTintList = ColorStateList.valueOf(ACCENT)
+                            contentDescription = description
+                            tooltipText = description
+                        }, LinearLayout.LayoutParams(dp(20), dp(20)))
+                    }
+                    setPadding(0, 0, dp(8), 0)
+                    if (reminder.timer) marker(R.drawable.ic_timer, getString(R.string.widget_timer))
+                    if (!reminder.recurrence.once) marker(R.drawable.ic_repeat, formats.recurrence(reminder.recurrence))
+                })
+            }
             list.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(4) })
         }
     }
 
     private fun updateSignal(reminder: Reminder, view: TextView, now: Long) {
-        val text = formats.countdown(reminder.nextAlertAt - now)?.let { getString(R.string.alert_in, it) }
-            ?: getString(R.string.alert_at, formats.dateTime(reminder.nextAlertAt)).takeIf { reminder.nextAlertAt != reminder.eventAt }
-        view.visibility = if (text == null) View.GONE else View.VISIBLE
-        if (text != null && view.text != text) view.text = text
-    }
-
-    private fun description(reminder: Reminder): String {
-        if (reminder.fired) return if (reminder.timer) getString(R.string.timer_rang) else formats.dateTime(reminder.eventAt)
-        if (!reminder.timer) return listOfNotNull(formats.dateTime(reminder.eventAt),
-            reminder.recurrence.takeUnless { it == Recurrence.ONCE }?.let(formats::recurrence)).joinToString(" · ")
-        val remaining = reminder.nextAlertAt - System.currentTimeMillis()
-        if (remaining in 1L until 60_000L) return getString(R.string.seconds_short, Formats.secondsLeft(remaining))
-        val seconds = ceil(remaining / 1000.0).toLong().coerceAtLeast(0)
-        return when (seconds) {
-            0L -> getString(R.string.timer_expired)
-            else -> "%02d:%02d:%02d".format(java.util.Locale.ROOT, seconds / 3600, seconds / 60 % 60, seconds % 60)
-        }
+        val remaining = reminder.nextAlertAt - now
+        val countdown = formats.countdown(remaining)
+        val time = formats.dateTime(reminder.nextAlertAt)
+        val base = if (reminder.nextAlertAt == reminder.eventAt) time else getString(R.string.alert_at, time)
+        val text = if (countdown == null) base else getString(R.string.with_countdown, base, countdown)
+        if (view.text != text) view.text = text
     }
 
     private fun showMovePanel(anchor: View) {

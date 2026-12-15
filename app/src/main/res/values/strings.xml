@@ -23,7 +23,7 @@
     <string name="empty_list">No reminders yet</string>
     <string name="add_hint">Tap + to add a reminder or use the microphone to dictate one.</string>
     <string name="select_item">Select %1$s</string>
-    <string name="alert_in">Alert in %1$s</string>
+    <string name="with_countdown">%1$s (in %2$s)</string>
     <string name="alert_at">Alert · %1$s</string>
     <string name="timer_rang">Time is up</string>
     <string name="seconds_short">%1$d s</string>

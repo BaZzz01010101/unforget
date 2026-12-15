@@ -53,12 +53,13 @@ internal class ReminderText(private val context: android.content.Context,
 
     /**
      * Time left until a signal: seconds below one minute, then minutes rounded to the nearest whole
-     * minute (90 s → 2 min, 89 s → 1 min). Use the clock time from 59.5 minutes onward.
+     * minute (90 s → 2 min, 89 s → 1 min). Only show a countdown for the next 24 hours.
      */
     fun countdown(millis: Long): String? = when {
-        millis <= 0 -> null
+        millis <= 0 || millis >= 86_400_000 -> null
         millis < 60_000 -> text(R.string.seconds_short, Formats.secondsLeft(millis))
-        else -> ((millis + 30_000) / 60_000).takeIf { it < 60 }?.let { "$it ${text(R.string.minute_short)}" }
+        millis >= 86_370_000 -> "24 ${text(R.string.hour_short)}"
+        else -> duration((millis + 30_000) / 60_000)
     }
 
     fun durationParts(minutes: Int): Pair<String, String> = when {
