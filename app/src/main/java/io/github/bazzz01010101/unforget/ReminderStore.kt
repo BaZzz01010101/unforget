@@ -74,10 +74,16 @@ internal class ReminderStore(private val context: Context) {
         if (before != after || newBoot) persist(after, delivery = true)
     }
 
-    fun update(r: Reminder, from: EventList = EventList.ACTIVE): Boolean {
+    fun update(r: Reminder, from: EventList = EventList.ACTIVE, continuation: Reminder? = null): Boolean {
         val records = records()
         if (records.none { it.id == r.id && it.list == from && !expired(it) && it.revision + 1 == r.revision }) return false
-        persist(records.map { if (it.id == r.id) r else it })
+        if (continuation == null) {
+            persist(records.map { if (it.id == r.id) r else it })
+        } else {
+            val id = Math.incrementExact(data.getInt("lastId", 0))
+            val single = r.copy(id = id, revision = 1, recurrence = Recurrence.ONCE, seriesAnchor = null)
+            persist(records.map { if (it.id == r.id) continuation else it } + single, data.edit().putInt("lastId", id))
+        }
         return true
     }
 

@@ -9,6 +9,18 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class RecurrenceTest {
+    @Test fun delaysPreserveDailyTimeEvenWithoutALegacyAnchor() {
+        val ms = now.toInstant().toEpochMilli()
+        val first = Reminder(1, "Call", ms, ms, recurrence = Recurrence.DAILY)
+        val moved = first.movedBy(60, zone).movedBy(30, zone)
+        assertEquals(ms + 90 * 60000L, moved.eventAt)
+        assertNull(first.continuationAfterMove(moved, now.toInstant(), zone))
+        val tomorrow = now.plusDays(1).toInstant().toEpochMilli()
+        assertEquals(tomorrow, moved.nextInSeries(now.toInstant(), zone)!!.eventAt)
+        for (later in listOf(first.movedBy(1500, zone), first.snooze(now.toInstant(), 1500))) {
+            assertEquals(tomorrow, first.continuationAfterMove(later, now.toInstant(), zone)!!.eventAt)
+        }
+    }
     @Test fun overnightGridSurvivesSavingTheFirstSlotAfterMidnight() {
         val rule = Recurrence(Frequency.HOURS, 5, from = LocalTime.of(20, 0), until = LocalTime.of(2, 0))
         val evening = ZonedDateTime.parse("2026-12-16T22:00+01:00[Europe/Madrid]")

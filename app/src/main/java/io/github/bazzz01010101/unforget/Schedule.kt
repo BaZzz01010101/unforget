@@ -97,12 +97,25 @@ internal data class Reminder(
     fun movedBy(minutes: Int, zone: ZoneId): Reminder {
         val event = Instant.ofEpochMilli(eventAt).atZone(zone)
         val moved = event.plusDays((minutes / 1440).toLong()).plusMinutes((minutes % 1440).toLong())
-        return withEvent(moved)
+        return moveOccurrence(moved)
     }
 
     fun moveToDay(date: LocalDate, zone: ZoneId): Reminder {
         val time = Instant.ofEpochMilli(eventAt).atZone(zone).toLocalTime()
-        return withEvent(LocalDateTime.of(date, time).atZone(zone))
+        return moveOccurrence(LocalDateTime.of(date, time).atZone(zone))
+    }
+
+    private fun moveOccurrence(event: ZonedDateTime): Reminder {
+        val moved = withEvent(event)
+        if (recurrence.once || seriesAnchor != null) return moved
+        val zone = if (localTime) event.zone else scheduledZone ?: event.zone
+        return moved.copy(seriesAnchor = Instant.ofEpochMilli(eventAt).atZone(zone).toLocalDateTime())
+    }
+
+    /** If this delay overlaps another occurrence, keep both deadlines independently. */
+    fun continuationAfterMove(moved: Reminder, now: Instant, zone: ZoneId): Reminder? {
+        val next = nextInSeries(now, zone) ?: return null
+        return next.takeIf { moved.eventAt >= it.eventAt || moved.nextAlertAt >= it.nextAlertAt }
     }
 }
 

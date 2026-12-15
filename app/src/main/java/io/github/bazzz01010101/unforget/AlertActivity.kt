@@ -304,7 +304,7 @@ open class AlertActivity : LocalizedActivity() {
 
     private fun delay(minutes: Long) {
         val reminder = current() ?: return
-        if (alarms.update(reminder.snooze(Instant.now(), minutes))) finish()
+        if (alarms.postpone(reminder.snooze(Instant.now(), minutes))) finish()
     }
 
     private fun moveTomorrow() {
@@ -322,7 +322,7 @@ open class AlertActivity : LocalizedActivity() {
         if (updated.nextAlertAt <= System.currentTimeMillis()) {
             openEditor(EditorActivity.intent(this, id = updated.id,
                 proposedEvent = Instant.ofEpochMilli(updated.eventAt).atZone(zone).toLocalDateTime()))
-        } else if (alarms.update(updated)) finish()
+        } else if (alarms.postpone(updated)) finish()
     }
 
     private fun openEditor(editor: Intent) {

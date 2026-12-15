@@ -75,8 +75,13 @@ internal class ReminderAlarms(base: Context) {
         migration.edit().putBoolean("queue", true).apply()
     }
 
-    fun update(reminder: Reminder): Boolean {
-        if (!store.update(reminder)) return false
+    fun postpone(moved: Reminder): Boolean {
+        val original = store.find(moved.id) ?: return false
+        return update(moved, original.continuationAfterMove(moved, Instant.now(), java.time.ZoneId.systemDefault()))
+    }
+
+    fun update(reminder: Reminder, continuation: Reminder? = null): Boolean {
+        if (!store.update(reminder, continuation = continuation)) return false
         scheduleNext()
         Ringer.stop(reminder.id)
         notifications.cancel(reminder.id)
@@ -307,7 +312,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     alarms.finish(reminder)
                 } else {
                     val minutes = intent.getIntExtra("minutes", 0)
-                    if (minutes > 0) alarms.update(reminder.snooze(Instant.now(), minutes.toLong()))
+                    if (minutes > 0) alarms.postpone(reminder.snooze(Instant.now(), minutes.toLong()))
                 }
             }
         }

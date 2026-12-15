@@ -276,7 +276,7 @@ class MainActivity : LocalizedActivity() {
         var missed = 0
         changes.forEach {
             if (it.nextAlertAt <= now.toEpochMilli()) missed++
-            else if (alarms.update(it)) selected.remove(it.id)
+            else if (alarms.postpone(it)) selected.remove(it.id)
         }
         if (missed > 0) {
             message(getString(R.string.missed, missed))

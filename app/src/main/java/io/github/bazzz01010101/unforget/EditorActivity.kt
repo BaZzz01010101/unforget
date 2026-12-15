@@ -419,7 +419,11 @@ open class EditorActivity : LocalizedActivity() {
                 }.show()
             return
         }
-        val anchor = if (draft.recurrence.once) null else {
+        val moving = intent.hasExtra("proposedEvent") && intent.getStringExtra("proposedEvent") != null &&
+            current != null && current.recurrence == draft.recurrence && current.localTime == useLocalTime
+        val anchor = if (draft.recurrence.once) null else if (moving && current != null) {
+            current.seriesAnchor ?: Instant.ofEpochMilli(current.eventAt).atZone(zone).toLocalDateTime()
+        } else {
             val previousEvent = current?.let { Instant.ofEpochMilli(it.eventAt).atZone(zone).toLocalTime() }
             val time = if (current?.recurrence == draft.recurrence && current.localTime == useLocalTime &&
                 previousEvent == event.toLocalTime() && (useLocalTime || current.scheduledZone == zone ||
@@ -451,7 +455,8 @@ open class EditorActivity : LocalizedActivity() {
                 val updated = current.copy(title = editedTitle, generatedTimerMinutes = generated, advanceMinutes = draft.advanceMinutes,
                     recurrence = draft.recurrence, seriesAnchor = anchor, localTime = useLocalTime,
                     scheduledZone = seriesZone).withEvent(event)
-                if (!alarms.update(updated.copy(nextAlertAt = alert.toEpochMilli()))) return
+                val saved = updated.copy(nextAlertAt = alert.toEpochMilli())
+                if (!(if (moving) alarms.postpone(saved) else alarms.update(saved))) return
             }
         } else if (reminderId == 0) {
             store.insert(title, event.toInstant().toEpochMilli(), alert.toEpochMilli(), draft.advanceMinutes,
