@@ -1,0 +1,72 @@
+{
+  "format": "unforget-events",
+  "version": 1,
+  "completedDays": 30,
+  "trashDays": 30,
+  "events": [
+    {
+      "id": 1,
+      "title": "Pay rent",
+      "eventAt": 2000000000000,
+      "nextAlertAt": 1999996400000,
+      "advanceMinutes": 60,
+      "revision": 1,
+      "timer": false,
+      "fired": false,
+      "list": "ACTIVE",
+      "archivedAt": 0,
+      "triggeredAt": 0,
+      "localTime": false,
+      "scheduledZone": "Europe/Madrid",
+      "recurrence": "ONCE"
+    },
+    {
+      "id": 2,
+      "title": "Чай • Tea",
+      "eventAt": 2000000000000,
+      "nextAlertAt": 2000000000000,
+      "advanceMinutes": 0,
+      "revision": 1,
+      "timer": true,
+      "fired": false,
+      "list": "COMPLETED",
+      "archivedAt": 1900000000000,
+      "triggeredAt": 0,
+      "localTime": false,
+      "scheduledZone": "Europe/Madrid",
+      "recurrence": "ONCE"
+    },
+    {
+      "id": 3,
+      "title": "Dentist",
+      "eventAt": 2000000000000,
+      "nextAlertAt": 2000000000000,
+      "advanceMinutes": 0,
+      "revision": 1,
+      "timer": false,
+      "fired": false,
+      "list": "TRASH",
+      "archivedAt": 1900000000000,
+      "triggeredAt": 0,
+      "localTime": false,
+      "scheduledZone": "Europe/Madrid",
+      "recurrence": "ONCE"
+    },
+    {
+      "id": 4,
+      "title": "Night shift",
+      "eventAt": 2000000000000,
+      "nextAlertAt": 2000000000000,
+      "advanceMinutes": 0,
+      "revision": 1,
+      "timer": false,
+      "fired": false,
+      "list": "ACTIVE",
+      "archivedAt": 0,
+      "triggeredAt": 0,
+      "localTime": false,
+      "scheduledZone": "Europe/Madrid",
+      "recurrence": "HOURS:2;from=21:00;until=01:00"
+    }
+  ]
+}

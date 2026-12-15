@@ -12,6 +12,7 @@ android {
         applicationId = "io.github.bazzz01010101.unforget"
         minSdk = 30
         targetSdk = 36
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = 23
         versionName = "0.1.22"
     }
@@ -35,4 +36,6 @@ kotlin {
 
 dependencies {
     testImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }
