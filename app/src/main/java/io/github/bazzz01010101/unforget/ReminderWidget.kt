@@ -28,7 +28,7 @@ class ReminderWidget : AppWidgetProvider() {
             val sizes = options.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES)
             // RemoteViews accepts at most 16 size variants.
             if (sizes != null && sizes.size in 1..16) {
-                return RemoteViews(sizes.associateWith { controls(context, it.height > it.width) })
+                return RemoteViews(sizes.associateWith { controls(context, layout(it.width.toInt(), it.height.toInt())) })
             }
         }
 
@@ -37,21 +37,28 @@ class ReminderWidget : AppWidgetProvider() {
         val maxWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, minWidth)
         val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
         val maxHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, minHeight)
-        val portrait = minWidth > 0 && maxHeight > minWidth
-        val landscape = maxWidth > 0 && minHeight > maxWidth
+        val portrait = layout(minWidth, maxHeight)
+        val landscape = layout(maxWidth, minHeight)
         if (portrait == landscape) return controls(context, portrait)
         return RemoteViews(controls(context, landscape), controls(context, portrait))
     }
 
-    private fun controls(context: Context, vertical: Boolean): RemoteViews {
-        val layout = if (vertical) R.layout.reminder_widget_vertical else R.layout.reminder_widget
+    private fun layout(width: Int, height: Int): Int = when {
+        width <= 0 || height <= 0 -> R.layout.reminder_widget
+        maxOf(width, height) < 144 -> R.layout.reminder_widget_compact
+        height > width -> R.layout.reminder_widget_vertical
+        else -> R.layout.reminder_widget
+    }
+
+    private fun controls(context: Context, layout: Int): RemoteViews {
         val widget = RemoteViews(context.packageName, layout)
         val localized = context.localized()
-        widget.setContentDescription(R.id.widget_voice, localized.getString(R.string.widget_voice))
         widget.setContentDescription(R.id.widget_open, localized.getString(R.string.widget_open))
+        bind(context, widget, R.id.widget_open, Intent(context, MainActivity::class.java))
+        if (layout == R.layout.reminder_widget_compact) return widget
+        widget.setContentDescription(R.id.widget_voice, localized.getString(R.string.widget_voice))
         widget.setContentDescription(R.id.widget_timer, localized.getString(R.string.widget_timer))
         bind(context, widget, R.id.widget_voice, EditorActivity.intent(context, voice = true))
-        bind(context, widget, R.id.widget_open, Intent(context, MainActivity::class.java))
         bind(context, widget, R.id.widget_timer, Intent(context, QuickTimersActivity::class.java))
         return widget
     }
