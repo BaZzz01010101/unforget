@@ -105,6 +105,7 @@ internal object EnglishVoiceParser : VoiceParser {
         val today = now.toLocalDate()
         if (ambiguousDate.containsMatchIn(input)) return Draft(input)
         val lead = phrase.take(warning)?.let { interval(it.groupValues[1]) }
+        val repeat = EnglishRepeatSpeech.find(phrase, today, waking)
         val relative = phrase.take(offset)?.let {
             interval(it.groupValues[1].ifEmpty { it.groupValues[2] }).shift(now, 1)
         }
@@ -130,6 +131,7 @@ internal object EnglishVoiceParser : VoiceParser {
                 else TemporalAdjusters.nextOrSame(day))
         }
         val period = phrase.take(part)?.groupValues?.get(1)?.lowercase().orEmpty().replace("tonight", "evening")
+            .ifEmpty { repeat?.period.orEmpty() }
         val hit = phrase.take(at)?.let {
             EnglishWords.time(it.groupValues[1].ifEmpty { it.groupValues[2] }, period) ?: return Draft(input)
         }
@@ -137,9 +139,10 @@ internal object EnglishVoiceParser : VoiceParser {
             "morning" -> LocalTime.of(9, 0)
             "afternoon" -> LocalTime.of(13, 0)
             "evening" -> LocalTime.of(19, 0)
-            else -> relative?.toLocalTime()?.withNano(0) ?: defaultTime.takeIf { target != null }
+            "night" -> LocalTime.of(23, 0)
+            else -> relative?.toLocalTime()?.withNano(0) ?: defaultTime.takeIf { target != null || repeat?.rule?.intraday == false }
         }
-        if (time != null && (target == null || saidToday)) {
+        if (repeat == null && time != null && (target == null || saidToday)) {
             val next = nextTime(time.hour, time.minute, hit?.fixed ?: true, now)
             if (!saidToday || next.toLocalDate() == today) {
                 target = next.toLocalDate()
@@ -148,6 +151,6 @@ internal object EnglishVoiceParser : VoiceParser {
         }
         if (namedWeekday && target == today && time != null && !today.atTime(time).atZone(now.zone).isAfter(now))
             target = today.plusWeeks(1)
-        return resolveDraft(phrase.title(), target, time, now, null, lead, hit?.morning == true || period == "morning")
+        return resolveDraft(phrase.title(), target, time, now, repeat, lead, hit?.morning == true || period == "morning")
     }
 }
