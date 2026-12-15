@@ -10,7 +10,6 @@ import android.os.Handler
 import android.os.Looper
 import android.text.TextUtils
 import android.view.Gravity
-import android.view.Menu
 import android.view.View
 import android.widget.CheckBox
 import android.widget.FrameLayout
@@ -18,7 +17,6 @@ import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupWindow
-import android.widget.PopupMenu
 import android.widget.TextView
 import java.time.Instant
 import java.time.LocalDate
@@ -119,20 +117,17 @@ class MainActivity : LocalizedActivity() {
                 startActivity(Intent(this, QuickTimersActivity::class.java))
             })
             val menu = iconButton(R.drawable.ic_menu, getString(R.string.menu)) {}
-            menu.setOnClickListener {
-                PopupMenu(this, menu).apply {
-                    setForceShowIcon(true)
-                    this.menu.setGroupDividerEnabled(true)
-                    menuItems(this)
-                    show()
-                }
-            }
+            menu.setOnClickListener { showMenu(menu) }
             actions.addView(menu)
         } else {
             actions.toolbarTitle(getString(R.string.selected, selected.size), iconButton(R.drawable.ic_close, getString(R.string.deselect)) {
                 selected.clear()
                 draw()
             })
+            (actions.getChildAt(1) as TextView).apply {
+                contentDescription = text
+                text = selected.size.toString()
+            }
             val move = iconButton(R.drawable.ic_next_day, getString(R.string.move)) {}
             move.setOnClickListener { showMovePanel(move) }
             actions.addView(move)
@@ -253,16 +248,13 @@ class MainActivity : LocalizedActivity() {
     }
 
     private fun showMovePanel(anchor: View) {
-        val bounds = windowManager.currentWindowMetrics.bounds
         val popup = PopupWindow(this)
         popup.contentView = intervalPanel(IntervalMode.MOVE, 1440) { minutes ->
             popup.dismiss()
             moveSelected(store.all(), minutes)
         }
-        popup.width = minOf(dp(320), bounds.width() - dp(16))
-        val point = IntArray(2)
-        anchor.getLocationOnScreen(point)
-        popup.height = minOf(dp(420), (bounds.bottom - point[1] - anchor.height - dp(40)).coerceAtLeast(dp(96)))
+        popup.width = minOf(dp(320), actions.width - dp(16))
+        popup.height = minOf(dp(420), popup.getMaxAvailableHeight(anchor))
         popup.isFocusable = true
         popup.isOutsideTouchable = true
         popup.setBackgroundDrawable(surface(DARK_RAISED, 16))
@@ -293,13 +285,31 @@ class MainActivity : LocalizedActivity() {
     }
 
     /** The overflow menu in three groups: the other lists, events in files, and the app itself. */
-    private fun menuItems(popup: PopupMenu) {
+    private fun showMenu(anchor: View) {
+        val options = column().apply { setPadding(0, dp(8), 0, dp(8)) }
+        val popup = PopupWindow(scroll(options), 0, -2, true).apply {
+            isOutsideTouchable = true
+            setBackgroundDrawable(surface(SURFACE, 12))
+            elevation = dp(8).toFloat()
+        }
+        var previousGroup = -1
         fun item(group: Int, title: String, icon: Int, action: () -> Unit) {
-            popup.menu.add(group, Menu.NONE, Menu.NONE, title).apply {
-                setIcon(icon)
-                iconTintList = ColorStateList.valueOf(MUTED)
-                setOnMenuItemClickListener { action(); true }
-            }
+            if (previousGroup != -1 && previousGroup != group) options.addDivider()
+            previousGroup = group
+            options.fill(row().apply {
+                minimumHeight = dp(48)
+                setPadding(dp(16), dp(10), dp(16), dp(10))
+                background = listPress()
+                isFocusable = true
+                addView(ImageView(context).apply {
+                    setImageResource(icon)
+                    imageTintList = ColorStateList.valueOf(MUTED)
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                }, dp(24), dp(24))
+                gap(12)
+                weight(label(title, SIZE_LARGE))
+                setOnClickListener { popup.dismiss(); action() }
+            })
         }
         item(LISTS, getString(EventList.COMPLETED.label), R.drawable.ic_check) { openList(EventList.COMPLETED) }
         item(LISTS, getString(EventList.TRASH.label), R.drawable.ic_delete) { openList(EventList.TRASH) }
@@ -307,6 +317,13 @@ class MainActivity : LocalizedActivity() {
         item(FILES, getString(R.string.import_events), R.drawable.ic_import) { files.import() }
         item(APP, getString(R.string.settings), R.drawable.ic_settings) { startActivity(Intent(this, SettingsActivity::class.java)) }
         item(APP, getString(R.string.commands), R.drawable.ic_voice, ::showVoiceCommands)
+        val available = (actions.width - dp(16)).coerceAtLeast(1)
+        options.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+        popup.width = minOf(available, options.measuredWidth.coerceIn(dp(208), dp(360)))
+        options.measure(View.MeasureSpec.makeMeasureSpec(popup.width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.UNSPECIFIED)
+        popup.height = minOf(options.measuredHeight, popup.getMaxAvailableHeight(anchor))
+        popup.showAsDropDown(anchor, 0, 0, Gravity.END)
     }
 
     private fun openList(list: EventList) {
