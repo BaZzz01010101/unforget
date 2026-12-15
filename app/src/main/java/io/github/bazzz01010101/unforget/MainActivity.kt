@@ -25,7 +25,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.ceil
 
-class MainActivity : Activity() {
+class MainActivity : LocalizedActivity() {
     private val selected = linkedSetOf<Int>()
     private val countdowns = mutableMapOf<Reminder, TextView>()
     private val signals = mutableMapOf<Reminder, TextView>()

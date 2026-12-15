@@ -8,7 +8,7 @@ import android.os.Looper
 import android.view.Gravity
 import android.widget.LinearLayout
 
-class ArchiveActivity : Activity() {
+class ArchiveActivity : LocalizedActivity() {
     private val source by lazy { EventList.valueOf(intent.getStringExtra("list")!!) }
     private val store by lazy { ReminderStore(this) }
     private val alarms by lazy { ReminderAlarms(this) }

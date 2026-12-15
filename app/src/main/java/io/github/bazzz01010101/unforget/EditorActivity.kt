@@ -26,7 +26,7 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 
-open class EditorActivity : Activity() {
+open class EditorActivity : LocalizedActivity() {
     protected open val compact = false
 
     private val zone get() = ZoneId.systemDefault()

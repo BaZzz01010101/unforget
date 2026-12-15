@@ -13,7 +13,7 @@ import android.widget.LinearLayout
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
-class SettingsActivity : Activity() {
+class SettingsActivity : LocalizedActivity() {
     private val preferences by lazy { Preferences(this) }
     private val store by lazy { ReminderStore(this) }
     private val deliveryRows = mutableListOf<ListLine>()

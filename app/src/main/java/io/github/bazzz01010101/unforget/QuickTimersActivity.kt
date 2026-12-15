@@ -5,7 +5,7 @@ import android.os.Bundle
 import android.widget.LinearLayout
 import java.time.Instant
 
-class QuickTimersActivity : Activity() {
+class QuickTimersActivity : LocalizedActivity() {
     private val preferences by lazy { Preferences(this) }
 
     override fun onCreate(state: Bundle?) {

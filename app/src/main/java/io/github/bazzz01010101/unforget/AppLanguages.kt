@@ -1,0 +1,78 @@
+package io.github.bazzz01010101.unforget
+
+import android.app.Activity
+import android.app.LocaleManager
+import android.content.Context
+import android.content.res.Configuration
+import android.content.res.Resources
+import android.os.Build
+import android.os.LocaleList
+import java.util.Locale
+
+internal fun supportedLocale(locales: List<Locale>): Locale =
+    locales.firstOrNull { it.language == "en" || it.language == "ru" } ?: Locale.ENGLISH
+
+internal fun speechTag(selection: String, ui: Locale, system: List<Locale>): String {
+    if (selection.ifEmpty { ui.language } == "ru") return "ru-RU"
+    return system.firstOrNull { it.language == "en" && it.country.isNotEmpty() }?.toLanguageTag() ?: "en-US"
+}
+
+internal class AppLanguages(private val context: Context) {
+    private val prefs = context.getSharedPreferences("preferences", Context.MODE_PRIVATE)
+    private val system: List<Locale> get() {
+        val locales = if (Build.VERSION.SDK_INT >= 33) context.getSystemService(LocaleManager::class.java).systemLocales
+            else Resources.getSystem().configuration.locales
+        return List(locales.size()) { locales[it] }
+    }
+
+    fun initialize() {
+        if (!prefs.contains("dictationLanguage")) {
+            val existing = prefs.all.isNotEmpty() ||
+                context.getSharedPreferences("reminders", Context.MODE_PRIVATE).all.isNotEmpty()
+            dictation = if (existing) "ru" else ""
+        }
+        if (Build.VERSION.SDK_INT >= 33 && prefs.contains("appLanguage")) {
+            val previous = prefs.getString("appLanguage", "").orEmpty()
+            if (previous.isNotEmpty() && selection.isEmpty()) selection = previous
+            prefs.edit().remove("appLanguage").apply()
+        }
+    }
+
+    var selection: String
+        get() = if (Build.VERSION.SDK_INT >= 33)
+            context.getSystemService(LocaleManager::class.java).applicationLocales[0]?.language.orEmpty()
+        else prefs.getString("appLanguage", "").orEmpty()
+        set(value) {
+            if (Build.VERSION.SDK_INT >= 33) {
+                context.getSystemService(LocaleManager::class.java).applicationLocales = LocaleList.forLanguageTags(value)
+            } else prefs.edit().putString("appLanguage", value).apply()
+        }
+
+    var dictation: String
+        get() = prefs.getString("dictationLanguage", "").orEmpty()
+        set(value) { prefs.edit().putString("dictationLanguage", value).apply() }
+
+    val locale: Locale get() {
+        val choice = selection
+        return if (choice.isEmpty()) supportedLocale(system)
+        else system.firstOrNull { it.language == choice } ?: Locale.forLanguageTag(choice)
+    }
+    val recognitionTag get() = speechTag(dictation, locale, system)
+}
+
+internal fun Context.forLocale(locale: Locale): Context =
+    createConfigurationContext(Configuration().apply { setLocale(locale) })
+
+internal fun Context.localized(): Context = forLocale(AppLanguages(this).locale)
+
+abstract class LocalizedActivity : Activity() {
+    override fun attachBaseContext(base: Context) {
+        AppLanguages(base).initialize()
+        super.attachBaseContext(base.localized())
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (resources.configuration.locales[0] != AppLanguages(this).locale) recreate()
+    }
+}

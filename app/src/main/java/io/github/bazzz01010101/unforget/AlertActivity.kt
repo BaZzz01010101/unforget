@@ -25,7 +25,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.abs
 
-class AlertActivity : Activity() {
+class AlertActivity : LocalizedActivity() {
     private val store by lazy { ReminderStore(this) }
     private val alarms by lazy { ReminderAlarms(this) }
     private var revealed = false
