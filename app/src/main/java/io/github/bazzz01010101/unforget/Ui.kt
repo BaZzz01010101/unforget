@@ -379,26 +379,21 @@ internal fun Activity.numberDialog(title: String, initial: Int, range: IntRange,
     dialog.show()
 }
 
-/** Two fixed columns keep the boundary between the duration fields stationary. */
-internal class DurationReadout(context: Context, size: Float, color: Int) : LinearLayout(context) {
-    private val left = context.label("", size, color, medium = true)
-    private val right = context.label("", size, color, medium = true)
+/** A figure space reserves the missing tens digit without clipping either unit. */
+internal class DurationReadout(context: Context, size: Float, color: Int) : TextView(context) {
     init {
-        gravity = Gravity.CENTER_VERTICAL
-        left.gravity = Gravity.END
-        for (part in listOf(left, right)) {
-            part.isSingleLine = true
-            part.fontFeatureSettings = "tnum"
-            part.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            addView(part, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-        }
-        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+        gravity = Gravity.CENTER
+        textSize = size
+        setTextColor(color)
+        typeface = MEDIUM
+        fontFeatureSettings = "tnum"
     }
+
     fun display(minutes: Int) {
         val (before, after) = context.formats.durationParts(minutes)
-        left.text = before
-        right.text = after
-        contentDescription = before + after
+        val label = before + after
+        contentDescription = label
+        text = if (label.takeWhile { it.isDigit() }.length == 1) "\u2007$label" else label
     }
 }
 

@@ -115,7 +115,16 @@ class AlertActivity : LocalizedActivity() {
                 })
             }
         }
-        val stage = FrameLayout(this).apply {
+        val stage = object : FrameLayout(this) {
+            var overlay: View? = null
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                overlay?.layoutParams?.apply {
+                    width = minOf(dp(300), (MeasureSpec.getSize(widthMeasureSpec) - dp(32)).coerceAtLeast(0))
+                    height = minOf(dp(440), (MeasureSpec.getSize(heightMeasureSpec) - dp(32)).coerceAtLeast(0))
+                }
+                super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+            }
+        }.apply {
             addView(scroll(details), FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
             if (snoozeOpen && (!locked || revealed)) {
                 addView(View(this@AlertActivity).apply {
@@ -123,16 +132,12 @@ class AlertActivity : LocalizedActivity() {
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                     setOnClickListener { closeSnooze() }
                 }, FrameLayout.LayoutParams(-1, -1))
-                val bounds = windowManager.currentWindowMetrics.bounds
                 val mode = if (ringing) IntervalMode.SNOOZE else IntervalMode.MOVE
                 val panel = intervalPanel(mode, customMinutes, { customMinutes = it }, { moveTomorrow() }) {
                     if (ringing) delay(it.toLong()) else moveCurrent(it)
                 }
-                addView(panel, FrameLayout.LayoutParams(
-                    minOf(dp(300), (bounds.width() * 0.82f).toInt()),
-                    minOf(dp(440), (bounds.height() * 0.66f).toInt()),
-                    Gravity.BOTTOM or Gravity.START
-                ).apply {
+                overlay = panel
+                addView(panel, FrameLayout.LayoutParams(-1, -1, Gravity.BOTTOM or Gravity.START).apply {
                     leftMargin = dp(16)
                     topMargin = dp(16)
                     bottomMargin = dp(16)
@@ -164,7 +169,17 @@ class AlertActivity : LocalizedActivity() {
         }, FrameLayout.LayoutParams(dp(36), dp(36), Gravity.CENTER))
     }
 
-    private fun actionBar(reminder: Reminder) = row().apply {
+    private fun actionBar(reminder: Reminder) = object : LinearLayout(this) {
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val width = (MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight) / childCount
+            val labels = (0 until childCount).map {
+                (getChildAt(it) as LinearLayout).getChildAt(1) as android.widget.TextView
+            }
+            val hide = labels.any { it.naturalWidth() + dp(2) > width }
+            labels.forEach { it.visibility = if (hide) GONE else VISIBLE }
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        }
+    }.apply {
         setBackgroundColor(DARK)
         setPadding(dp(8), 0, dp(8), 0)
         when {
@@ -198,6 +213,7 @@ class AlertActivity : LocalizedActivity() {
             gravity = Gravity.CENTER
             background = listPress(onDark = true)
             contentDescription = description
+            tooltipText = description
             setOnClickListener { action() }
             addView(ImageView(context).apply {
                 setImageResource(icon)
