@@ -42,4 +42,38 @@ class EnglishVoiceParserTest {
         assertEquals(30L, parse("Meeting on Tuesday at 1 pm, remind me half an hour before").advanceMinutes)
         assertEquals(today.plusDays(1), parse("Call on Thursday at 10").date)
     }
+
+    @Test fun monthlyTimesAndQuantitiesStaySeparate() {
+        val monthly = parse("Buy 2 tickets every month at 10")
+        assertEquals("Buy 2 tickets", monthly.title)
+        assertEquals(LocalTime.of(10, 0), monthly.time)
+        assertEquals(today, monthly.anchorDate)
+        assertEquals(today.plusMonths(1), monthly.date)
+        assertEquals(LocalTime.of(10, 0), parse("Call every month at 10").time)
+        assertEquals(15, parse("Call every month on the 15th at 10").date?.dayOfMonth)
+    }
+
+    @Test fun malformedRulesLeaveTheOriginalForManualReview() {
+        for (text in listOf("Call every 99 weeks at 10", "Call every 0 hours", "Call every 32nd at noon",
+            "Call every hour from 30 to 32", "Call in zero minutes", "Call every month on the 35th")) {
+            assertEquals(text, Draft(text), parse(text))
+        }
+    }
+
+    @Test fun calendarOffsetsCrossLeapDaysAndClockChanges() {
+        val leap = ZonedDateTime.parse("2028-01-31T12:00+01:00[Europe/Madrid]")
+        assertEquals(LocalDate.of(2028, 2, 29), parse("Call in one month", leap).date)
+        val spring = ZonedDateTime.parse("2027-03-27T12:00+01:00[Europe/Madrid]")
+        assertEquals(LocalTime.NOON, parse("Call in a day", spring).time)
+        assertEquals(23 * 60L, parse("Call tomorrow at noon, remind me a day before", spring).advanceMinutes)
+    }
+
+    @Test fun explicitNightAndBiweeklyStart() {
+        assertEquals(LocalTime.MIDNIGHT, parse("Call tomorrow at 12 at night").time)
+        assertEquals(LocalTime.MIDNIGHT, parse("Call tomorrow at 12 tonight").time)
+        val next = parse("Call every other Monday at 10")
+        assertEquals(today.plusDays(5), next.date)
+        assertEquals(2, next.recurrence.interval)
+        assertEquals(next, RussianVoiceParser.parse("Каждые 2 недели в понедельник в 10 Call", now, null))
+    }
 }

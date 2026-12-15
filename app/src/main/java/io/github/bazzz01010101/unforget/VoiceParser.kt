@@ -71,7 +71,15 @@ internal fun resolveDraft(
         return Draft(title, first.toLocalDate(), first.toLocalTime(), advanceMinutes, false,
             window, first.toLocalDate())
     }
-    val anchor = repeat?.anchor ?: date ?: today
+    var anchor = repeat?.anchor ?: date ?: today
+    // An interval of several weeks starts with the first eligible week.
+    if (date == null && rule?.frequency == Frequency.WEEKS && rule.interval > 1 && rule.weekdays.isNotEmpty()) {
+        val available = rule.weekdays.any { day ->
+            day > today.dayOfWeek || day == today.dayOfWeek &&
+                (time == null || today.atTime(time).atZone(now.zone).isAfter(now))
+        }
+        if (!available) anchor = today.plusWeeks(1)
+    }
     var first = repeat?.rule?.onOrAfter(date ?: today, anchor) ?: date
     if (repeat != null && first == today && time != null && !today.atTime(time).atZone(now.zone).isAfter(now)) {
         first = repeat.rule.onOrAfter(today.plusDays(1), anchor)

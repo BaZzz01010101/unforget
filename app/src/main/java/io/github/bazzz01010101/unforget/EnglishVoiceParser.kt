@@ -54,18 +54,19 @@ internal object EnglishWords {
         if (token == "midnight") return Time(LocalTime.MIDNIGHT, true, true)
         val (fraction, h, m, part) = clockParts.matchEntire(token)?.destructured ?: return null
         val qualifier = part.ifEmpty { period }.replace(".", "")
+        val night = qualifier.endsWith("night")
         val am = qualifier == "am" || qualifier.endsWith("morning")
         val pm = qualifier == "pm" || qualifier.endsWith("afternoon") || qualifier.endsWith("evening")
         val hour = number(h)
         val minutes = when (fraction) { "half" -> 30; "quarter" -> 15; else -> m.toIntOrNull() ?: 0 }
         if (hour > 23 || minutes > 59 || (qualifier in setOf("am", "pm") && hour !in 1..12)) return null
         val adjusted = when {
-            am && hour == 12 -> 0
-            hour in 1..11 && (pm || qualifier.endsWith("night") && hour >= 6) -> hour + 12
+            (am || night) && hour == 12 -> 0
+            hour in 1..11 && (pm || night && hour >= 6) -> hour + 12
             else -> hour
         }
         return Time(LocalTime.of(adjusted, minutes), qualifier.isNotEmpty() || hour !in 1..11,
-            am || qualifier.endsWith("night"))
+            am || night)
     }
 }
 
@@ -86,10 +87,12 @@ internal object EnglishVoiceParser : VoiceParser {
     private val at = EnglishWords.words("""(?:at|by)\s+(${EnglishWords.clock})|(\d{1,2}:\d\d(?:\s*[ap]\.?m\.?)?|$count\s*[ap]\.?m\.?|noon|midnight)""")
     private val ambiguousDate = Regex("""(?<![\d-])\d{1,2}[./-]\d{1,2}(?:[./-]\d{2,4})?\b""")
 
-    private fun interval(text: String): SpokenInterval {
+    private fun interval(text: String): SpokenInterval? {
         val value = text.lowercase()
         if (value == "half an hour") return SpokenInterval(minutes = 30)
-        val amount = EnglishWords.number(value.substringBeforeLast(' ')).toLong().coerceAtLeast(1)
+        val count = value.substringBeforeLast(' ')
+        val amount = if (count == "a" || count == "an") 1L else EnglishWords.number(count).toLong()
+        if (amount == 0L) return null
         return when (value.substringAfterLast(' ').removeSuffix("s")) {
             "year" -> SpokenInterval(months = amount * 12)
             "month" -> SpokenInterval(months = amount)
@@ -104,10 +107,13 @@ internal object EnglishVoiceParser : VoiceParser {
         val phrase = EnglishPhrase(input)
         val today = now.toLocalDate()
         if (ambiguousDate.containsMatchIn(input)) return Draft(input)
-        val lead = phrase.take(warning)?.let { interval(it.groupValues[1]) }
+        val lead = phrase.take(warning)?.let { interval(it.groupValues[1]) ?: return Draft(input) }
+        val beforeRepeat = phrase.text
         val repeat = EnglishRepeatSpeech.find(phrase, today, waking)
+        // Do not turn an unsupported recurring request into a one-off alert.
+        if (repeat == null && phrase.text != beforeRepeat) return Draft(input)
         val relative = phrase.take(offset)?.let {
-            interval(it.groupValues[1].ifEmpty { it.groupValues[2] }).shift(now, 1)
+            interval(it.groupValues[1].ifEmpty { it.groupValues[2] })?.shift(now, 1) ?: return Draft(input)
         }
         var target = relative?.toLocalDate()
         var namedWeekday = false
@@ -130,7 +136,7 @@ internal object EnglishVoiceParser : VoiceParser {
             target = today.with(if (it.value.startsWith("next ", true)) TemporalAdjusters.next(day)
                 else TemporalAdjusters.nextOrSame(day))
         }
-        val period = phrase.take(part)?.groupValues?.get(1)?.lowercase().orEmpty().replace("tonight", "evening")
+        val period = phrase.take(part)?.groupValues?.get(1)?.lowercase().orEmpty()
             .ifEmpty { repeat?.period.orEmpty() }
         val hit = phrase.take(at)?.let {
             EnglishWords.time(it.groupValues[1].ifEmpty { it.groupValues[2] }, period) ?: return Draft(input)
@@ -138,7 +144,7 @@ internal object EnglishVoiceParser : VoiceParser {
         var time = hit?.value ?: when (period) {
             "morning" -> LocalTime.of(9, 0)
             "afternoon" -> LocalTime.of(13, 0)
-            "evening" -> LocalTime.of(19, 0)
+            "evening", "tonight" -> LocalTime.of(19, 0)
             "night" -> LocalTime.of(23, 0)
             else -> relative?.toLocalTime()?.withNano(0) ?: defaultTime.takeIf { target != null || repeat?.rule?.intraday == false }
         }

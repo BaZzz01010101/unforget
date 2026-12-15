@@ -8,7 +8,7 @@ internal object EnglishRepeatSpeech {
     private val monthEnd = """(last two|last 2|second[- ]to[- ]last|penultimate|last) (?:(working|business) )?days?"""
     private val ordinal = """(first|second|third|fourth|last|1st|2nd|3rd|4th) ($weekday)"""
     private val monthly = words("""(?:on )?(?:the )?(?:$monthEnd|$ordinal|(${EnglishWords.day})) of (?:every|each|the) month""")
-    private val monthlyPrefix = words("""(?:on )?(?:the )?(?:$monthEnd|$ordinal|(${EnglishWords.day})(?![:\d]))""")
+    private val monthlyPrefix = words("""(?:(?:on )?(?:the )?(?:$monthEnd|$ordinal)|(?:on (?:the )?|the )(${EnglishWords.day})(?![:\d]))""")
     private val eachDate = words("""(?:every|each) (\d{1,2})(?:st|nd|rd|th)""")
     private val frequency = words("""(?:(?:repeat )?(?:every|each|once a) (?:(other|${EnglishWords.count}|half an|half) )?(minutes?|hours?|days?|weeks?|months?|years?)|(?:repeat )?(hourly|daily|weekly|monthly|yearly|annually))""")
     private val daySet = words("""(?:(?:on|every|each) )?(weekdays?|weekends?|working days|business days)""")
