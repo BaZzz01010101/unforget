@@ -12,7 +12,7 @@
     <string name="follow_app">Как в приложении</string>
     <string name="new_reminder">Новое напоминание</string>
     <string name="menu">Меню</string>
-    <string name="selected">Выбрано: %1$s</string>
+    <string name="selected">Выбрано: %1$d</string>
     <string name="deselect">Снять выделение</string>
     <string name="move">Перенести</string>
     <string name="trash_action">В корзину</string>
@@ -25,9 +25,9 @@
     <string name="alert_in">Сигнал через %1$s</string>
     <string name="alert_at">Сигнал · %1$s</string>
     <string name="timer_rang">Таймер сработал</string>
-    <string name="seconds_short">%1$s с</string>
+    <string name="seconds_short">%1$d с</string>
     <string name="timer_expired">Таймер истёк</string>
-    <string name="missed">Прошедших сигналов: %1$s. Измени их по одному.</string>
+    <string name="missed">Прошедших сигналов: %1$d. Измени их по одному.</string>
     <string name="export_events">Экспорт</string>
     <string name="import_events">Импорт</string>
     <string name="settings">Настройки</string>
@@ -70,7 +70,7 @@
     <string name="weekend">Выходные</string>
     <string name="all_days">Все</string>
     <string name="day_of_month">День месяца</string>
-    <string name="month_date">%1$s-го числа</string>
+    <string name="month_date">%1$d-го числа</string>
     <string name="cancel">Отмена</string>
     <string name="done">Готово</string>
     <string name="edit_number">%1$s. Ввести число</string>
@@ -116,7 +116,7 @@
     <string name="until_tomorrow">На завтра</string>
     <string name="custom_interval">Свой интервал</string>
     <string name="ok">ОК</string>
-    <string name="range">Допустимый диапазон: %1$s–%2$s</string>
+    <string name="range">Допустимый диапазон: %1$d–%2$d</string>
     <string name="duration">Длительность</string>
     <string name="enter_duration">Ввести длительность</string>
     <string name="duration_minutes">Длительность в минутах</string>
@@ -191,7 +191,7 @@
     <string name="forever">Хранить всегда</string>
     <string name="one_year">1 год</string>
     <string name="shorten">Сократить срок хранения?</string>
-    <string name="remove_older">События за пределами нового срока будут удалены: %1$s.</string>
+    <string name="remove_older">События за пределами нового срока будут удалены: %1$d.</string>
     <string name="delete">Удалить</string>
     <string name="default_sound">По умолчанию</string>
     <string name="reset_waking">Вернуть %1$s</string>
@@ -210,7 +210,7 @@
     <string name="once">Один раз</string>
     <string name="minutely">Каждую минуту</string>
     <string name="repeat_count">Каждые %1$s</string>
-    <string name="interval_range">Интервал: от %1$s до %2$s</string>
+    <string name="interval_range">Интервал: от %1$d до %2$d</string>
     <string name="monthly_weekday">Выбери день недели месяца</string>
     <string name="drive_info">Копию делает сам Android: примерно раз в сутки, когда телефон заряжается и подключён к Wi-Fi, он сохраняет события, списки и настройки Unforget в скрытую папку на Google Диске. Unforget видит время попытки, но не может подтвердить загрузку на Диск.\n\nВосстанавливает события тоже Android, когда Unforget ставят на телефон с тем же аккаунтом Google. Чтобы перенести события наверняка, сохраните файл: меню на главном экране → Экспорт.\n\nЕсли копии всё нет, проверьте, что копирование включено: Настройки → Google → Резервное копирование. Там же можно запустить его вручную.</string>
     <string-array name="short_days">

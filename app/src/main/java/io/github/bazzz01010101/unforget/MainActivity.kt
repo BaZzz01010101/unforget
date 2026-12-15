@@ -248,7 +248,7 @@ class MainActivity : LocalizedActivity() {
         val seconds = ceil(remaining / 1000.0).toLong().coerceAtLeast(0)
         return when (seconds) {
             0L -> getString(R.string.timer_expired)
-            else -> "%02d:%02d:%02d".format(seconds / 3600, seconds / 60 % 60, seconds % 60)
+            else -> "%02d:%02d:%02d".format(java.util.Locale.ROOT, seconds / 3600, seconds / 60 % 60, seconds % 60)
         }
     }
 

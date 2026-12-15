@@ -324,7 +324,7 @@ internal data class DayWindow(val start: Int, val end: Int) {
 
         /** "09:00"; 1440 is "24:00", and later minutes are the next day's. */
         fun clock(minutes: Int): String =
-            if (minutes == DAY) "24:00" else (minutes % DAY).let { "%02d:%02d".format(it / 60, it % 60) }
+            if (minutes == DAY) "24:00" else (minutes % DAY).let { "%02d:%02d".format(java.util.Locale.ROOT, it / 60, it % 60) }
 
         private fun minutes(time: LocalTime) = time.toSecondOfDay() / 60
         private fun time(minutes: Int) = LocalTime.of(minutes % DAY / 60, minutes % 60)

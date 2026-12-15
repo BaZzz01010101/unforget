@@ -33,14 +33,16 @@ internal class AppLanguages(private val context: Context) {
         }
         if (Build.VERSION.SDK_INT >= 33 && prefs.contains("appLanguage")) {
             val previous = prefs.getString("appLanguage", "").orEmpty()
-            if (previous.isNotEmpty() && selection.isEmpty()) selection = previous
+            val manager = context.getSystemService(LocaleManager::class.java)
+            if (previous.isNotEmpty() && manager.applicationLocales.isEmpty) selection = previous
             prefs.edit().remove("appLanguage").apply()
         }
     }
 
     var selection: String
         get() = if (Build.VERSION.SDK_INT >= 33)
-            context.getSystemService(LocaleManager::class.java).applicationLocales[0]?.language.orEmpty()
+            context.getSystemService(LocaleManager::class.java).applicationLocales[0]?.language
+                ?: prefs.getString("appLanguage", "").orEmpty()
         else prefs.getString("appLanguage", "").orEmpty()
         set(value) {
             if (Build.VERSION.SDK_INT >= 33) {

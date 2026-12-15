@@ -6,6 +6,7 @@ plugins {
 android {
     namespace = "io.github.bazzz01010101.unforget"
     compileSdk = 36
+    bundle.language.enableSplit = false
     buildToolsVersion = "36.0.0"
 
     defaultConfig {

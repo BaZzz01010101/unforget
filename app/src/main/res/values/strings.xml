@@ -13,7 +13,7 @@
     <string name="follow_app">Same as app</string>
     <string name="new_reminder">New reminder</string>
     <string name="menu">Menu</string>
-    <string name="selected">Selected: %1$s</string>
+    <string name="selected">Selected: %1$d</string>
     <string name="deselect">Clear selection</string>
     <string name="move">Move</string>
     <string name="trash_action">Move to trash</string>
@@ -26,9 +26,9 @@
     <string name="alert_in">Alert in %1$s</string>
     <string name="alert_at">Alert · %1$s</string>
     <string name="timer_rang">Time is up</string>
-    <string name="seconds_short">%1$s s</string>
+    <string name="seconds_short">%1$d s</string>
     <string name="timer_expired">Timer expired</string>
-    <string name="missed">Alerts already due: %1$s. Edit these reminders individually.</string>
+    <string name="missed">Alerts already due: %1$d. Edit these reminders individually.</string>
     <string name="export_events">Export</string>
     <string name="import_events">Import</string>
     <string name="settings">Settings</string>
@@ -71,7 +71,7 @@
     <string name="weekend">Weekend</string>
     <string name="all_days">All</string>
     <string name="day_of_month">Day of month</string>
-    <string name="month_date">Day %1$s</string>
+    <string name="month_date">Day %1$d</string>
     <string name="cancel">Cancel</string>
     <string name="done">Done</string>
     <string name="edit_number">%1$s. Enter a number</string>
@@ -117,7 +117,7 @@
     <string name="until_tomorrow">Tomorrow</string>
     <string name="custom_interval">Custom interval</string>
     <string name="ok">OK</string>
-    <string name="range">Allowed range: %1$s–%2$s</string>
+    <string name="range">Allowed range: %1$d–%2$d</string>
     <string name="duration">Duration</string>
     <string name="enter_duration">Enter duration</string>
     <string name="duration_minutes">Duration in minutes</string>
@@ -192,7 +192,7 @@
     <string name="forever">Keep forever</string>
     <string name="one_year">1 year</string>
     <string name="shorten">Shorten retention period?</string>
-    <string name="remove_older">Events older than the new limit will be deleted: %1$s.</string>
+    <string name="remove_older">Events older than the new limit will be deleted: %1$d.</string>
     <string name="delete">Delete</string>
     <string name="default_sound">Default</string>
     <string name="reset_waking">Reset to %1$s</string>
@@ -211,7 +211,7 @@
     <string name="once">Once</string>
     <string name="minutely">Every minute</string>
     <string name="repeat_count">Every %1$s</string>
-    <string name="interval_range">Interval: %1$s–%2$s</string>
+    <string name="interval_range">Interval: %1$d–%2$d</string>
     <string name="monthly_weekday">Select a weekday of the month</string>
     <string name="drive_info">Android backs up your events, lists and settings to a hidden Google Drive folder, usually once a day while charging on Wi-Fi. Unforget can show the last attempt but cannot confirm the upload.\n\nAndroid restores backups when you reinstall with the same Google account. For a separate copy, choose Export in the main menu.\n\nCheck Settings → Google → Backup on your phone to enable backups or start one manually.</string>
     <string-array name="short_days">

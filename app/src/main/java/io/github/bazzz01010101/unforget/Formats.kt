@@ -90,7 +90,7 @@ internal class ReminderText(private val context: android.content.Context,
 
     fun window(value: DayWindow): String = "${boundary(value.start)}–${boundary(value.end)}"
 
-    fun boundary(minutes: Int) = if (use24) DayWindow.clock(minutes)
+    fun boundary(minutes: Int) = if (use24 || minutes == Recurrence.DAY_MINUTES) DayWindow.clock(minutes)
         else java.time.LocalTime.ofSecondOfDay(minutes % 1440 * 60L).format(clock)
 
     fun shortName(day: java.time.DayOfWeek) = context.resources.getStringArray(R.array.short_days)[day.value - 1]
