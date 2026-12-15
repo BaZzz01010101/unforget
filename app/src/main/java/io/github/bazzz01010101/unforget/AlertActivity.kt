@@ -25,7 +25,10 @@ import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.abs
 
-class AlertActivity : LocalizedActivity() {
+// Full-screen notifications must never reuse the details activity beneath an open editor.
+class RingingActivity : AlertActivity()
+
+open class AlertActivity : LocalizedActivity() {
     private val store by lazy { ReminderStore(this) }
     private val alarms by lazy { ReminderAlarms(this) }
     private var revealed = false
@@ -44,10 +47,6 @@ class AlertActivity : LocalizedActivity() {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) {
                 if (snoozeOpen) closeSnooze() else { silence(); finish() }
             }
-        }
-        if (!intent.getBooleanExtra("fromList", false)) {
-            setShowWhenLocked(true)
-            setTurnScreenOn(true)
         }
     }
 
@@ -85,7 +84,7 @@ class AlertActivity : LocalizedActivity() {
 
     private fun draw() {
         val reminder = current()
-        if (reminder == null) {
+        if (reminder == null || (this is RingingActivity && !reminder.fired)) {
             finish()
             return
         }
@@ -341,7 +340,7 @@ class AlertActivity : LocalizedActivity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == EDIT_REMINDER && resultCode == RESULT_OK) {
             startActivity(Intent(this, MainActivity::class.java).addFlags(
-                Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             ))
             finish()
         }
@@ -352,6 +351,9 @@ class AlertActivity : LocalizedActivity() {
         private const val SCRIM = 0x66000000
 
         internal fun intent(context: Context, id: Int, fromList: Boolean = false) =
-            Intent(context, AlertActivity::class.java).putExtra(EXTRA_ID, id).putExtra("fromList", fromList)
+            Intent(context, if (fromList) AlertActivity::class.java else RingingActivity::class.java)
+                .putExtra(EXTRA_ID, id).putExtra("fromList", fromList).apply {
+                    if (!fromList) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                }
     }
 }

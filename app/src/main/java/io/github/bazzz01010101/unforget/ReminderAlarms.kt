@@ -142,6 +142,9 @@ internal class ReminderAlarms(base: Context) {
      */
     private fun signal(reminder: Reminder) {
         ensureChannel()
+        // Start a fresh notification for each real alarm. Foreground service updates to the
+        // same notification must not generate a second heads-up when the sound stops.
+        notifications.cancel(reminder.id)
         val rings = preferences.sound || preferences.vibration
         // Without exact-alarm access the alarm can't start a foreground service, and Android 14 refuses the type.
         val service = rings && hasExactAccess() && try {
@@ -156,7 +159,7 @@ internal class ReminderAlarms(base: Context) {
         }
         // A blocked notification can't show the alert, but an open app may show it directly.
         if (!canShowNotifications() && appInForeground()) {
-            context.startActivity(AlertActivity.intent(context, reminder.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            context.startActivity(AlertActivity.intent(context, reminder.id))
         }
     }
 
@@ -219,10 +222,7 @@ internal class ReminderAlarms(base: Context) {
 
     internal fun notice(reminder: Reminder, refresh: Boolean = false): Notification {
         ensureChannel()
-        val details = Intent(context, AlertActivity::class.java)
-            .setAction("alert:${reminder.id}")
-            .putExtra(EXTRA_ID, reminder.id)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val details = AlertActivity.intent(context, reminder.id).setAction("alert:${reminder.id}")
         val page = PendingIntent.getActivity(context, reminder.id, details, FLAGS)
         val formats = context.formats
         val event = Instant.ofEpochMilli(reminder.eventAt).atZone(java.time.ZoneId.systemDefault())
@@ -257,8 +257,8 @@ internal class ReminderAlarms(base: Context) {
             .setStyle(Notification.DecoratedCustomViewStyle())
             .setCustomHeadsUpContentView(controls(true))
             .setCustomBigContentView(controls(false))
-        if (refresh) notice.setOnlyAlertOnce(true)
-        else if (Build.VERSION.SDK_INT < 34 || notifications.canUseFullScreenIntent()) {
+            .setOnlyAlertOnce(true)
+        if (!refresh && (Build.VERSION.SDK_INT < 34 || notifications.canUseFullScreenIntent())) {
             notice.setFullScreenIntent(page, true)
         }
         if (Build.VERSION.SDK_INT >= 31) {

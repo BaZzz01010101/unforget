@@ -56,6 +56,14 @@
             android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleTop" />
+        <activity
+            android:name=".RingingActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:taskAffinity="io.github.bazzz01010101.unforget.ringing" />
         <service
             android:name=".AlertService"
             android:exported="false"
