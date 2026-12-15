@@ -7,7 +7,7 @@
     <color name="notification_action">@color/accent</color>
 
     <color name="launcher_background">#243859</color>
-    <color name="launcher_ink">#FFD2AD</color>
+    <color name="launcher_ink">@android:color/white</color>
     <color name="launcher_pivot">#FF7859</color>
     <color name="widget_outline">#111A29</color>
 </resources>
