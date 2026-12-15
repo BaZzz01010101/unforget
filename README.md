@@ -5,7 +5,9 @@ Android reminders and quick timers with a home screen widget. Unforget runs on A
 - Dictate a reminder in English or Russian and review it before saving. Try “Call tomorrow at six” or “Meeting on January 21, 2028 at 1:15 PM, remind me a day before”.
 - Keep the event time visible when an advance alert is snoozed. Select a reminder in the list and use the one-day move option to move the event to the next calendar day.
 - Use the local time option to keep the same clock time when crossing time zones. It starts checked for recurring events and unchecked for one-time events. With it off, the schedule stays in the original zone.
-- Start independent quick timers from six editable presets or choose a duration from one minute to twelve hours.
+- Start independent quick timers from six editable presets or choose a duration from one minute to twelve hours. Explicit commands like “Set a timer for five minutes” start immediately.
+- Add a microphone shortcut, the three-button widget or the upcoming reminders widget. Resize the agenda to show up to three alerts. For light wallpapers, enable dark icons under **Settings → Widgets**.
+- A move or snooze affects one occurrence. If the delay overlaps the next occurrence, the moved reminder appears separately.
 
 ## Language and dictation
 
@@ -21,7 +23,9 @@ See [Localization](docs/localization.md) for language resources, parsing rules a
 
 Select events in the main list and tap the bin to delete them. The menu opens **Trash** and **Completed**. Each list keeps events for 30 days by default and has its own retention setting, including **Keep forever**. Restore returns an event to the active list. If the event or its alert is already due, first correct its time in the editor and save.
 
-Android backs up all three lists, their retention periods and the app settings automatically, about once a day while the phone is charging on Wi-Fi. The copy goes to a hidden app folder in Google Drive: it doesn't appear among your Drive files or count toward your storage. When you reinstall Unforget with the same Google account, Android restores the events and Unforget reschedules their alerts. This needs Google backup turned on in Android settings. **Settings → Backup → Google Drive** shows the last backup attempt, including size checks. Android does not confirm successful upload to the app.
+For optional automatic snapshots, open **Settings → Backup → Google Drive**. After authorization, event changes queue a background backup to hidden app storage. Restore lets you choose a snapshot before replacing all three lists and their retention periods. On a new phone you can restore before turning uploads on. Google Play services and [OAuth registration for the signed build](docs/google-drive.md) are required.
+
+Android Auto Backup can also restore events and app preferences during installation when enabled in Android settings.
 
 To keep a separate copy, open the main menu and use **Export** to save everything to one JSON file. **Import** asks before replacing local events and reschedules active reminders.
 
