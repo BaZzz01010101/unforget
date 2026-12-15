@@ -419,9 +419,9 @@ open class EditorActivity : LocalizedActivity() {
                 }.show()
             return
         }
-        val moving = intent.hasExtra("proposedEvent") && intent.getStringExtra("proposedEvent") != null &&
+        val moving = intent.getStringExtra("proposedEvent") != null &&
             current != null && current.recurrence == draft.recurrence && current.localTime == useLocalTime
-        val anchor = if (draft.recurrence.once) null else if (moving && current != null) {
+        val anchor = if (draft.recurrence.once) null else if (moving) {
             current.seriesAnchor ?: Instant.ofEpochMilli(current.eventAt).atZone(zone).toLocalDateTime()
         } else {
             val previousEvent = current?.let { Instant.ofEpochMilli(it.eventAt).atZone(zone).toLocalTime() }

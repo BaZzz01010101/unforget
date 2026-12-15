@@ -24,7 +24,9 @@ import java.time.ZoneId
 
 class MainActivity : LocalizedActivity() {
     private val selected = linkedSetOf<Int>()
-    private val signals = mutableMapOf<Reminder, TextView>()
+    private data class Signal(val label: TextView, val time: String)
+    private val signals = mutableMapOf<Reminder, Signal>()
+    private val signalFormatter by lazy { formats }
     private lateinit var list: LinearLayout
     private lateinit var actions: LinearLayout
     private val store by lazy { ReminderStore(this) }
@@ -213,8 +215,11 @@ class MainActivity : LocalizedActivity() {
                 }
                 val signal = label("", if (reminder.nextAlertAt == reminder.eventAt) SIZE_BODY else SIZE_SMALL,
                     MUTED).apply { setPadding(0, dp(2), 0, 0) }
-                signals[reminder] = signal
-                updateSignal(reminder, signal, System.currentTimeMillis())
+                val time = formats.dateTime(reminder.nextAlertAt)
+                val base = if (reminder.nextAlertAt == reminder.eventAt) time else getString(R.string.alert_at, time)
+                val entry = Signal(signal, base)
+                signals[reminder] = entry
+                updateSignal(reminder, entry, System.currentTimeMillis())
                 fill(signal)
             }
             card.weight(summary)
@@ -237,13 +242,10 @@ class MainActivity : LocalizedActivity() {
         }
     }
 
-    private fun updateSignal(reminder: Reminder, view: TextView, now: Long) {
-        val remaining = reminder.nextAlertAt - now
-        val countdown = formats.countdown(remaining)
-        val time = formats.dateTime(reminder.nextAlertAt)
-        val base = if (reminder.nextAlertAt == reminder.eventAt) time else getString(R.string.alert_at, time)
-        val text = if (countdown == null) base else getString(R.string.with_countdown, base, countdown)
-        if (view.text != text) view.text = text
+    private fun updateSignal(reminder: Reminder, entry: Signal, now: Long) {
+        val countdown = signalFormatter.countdown(reminder.nextAlertAt - now)
+        val text = if (countdown == null) entry.time else getString(R.string.with_countdown, entry.time, countdown)
+        if (entry.label.text != text) entry.label.text = text
     }
 
     private fun showMovePanel(anchor: View) {
