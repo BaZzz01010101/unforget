@@ -5,6 +5,17 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class BackupTest {
+    @Test fun answeredAlertsStayAnsweredAfterRestore() {
+        val rules = listOf(AlertRule(clock = java.time.LocalTime.of(21, 0), days = 1), AlertRule(90), AlertRule(30))
+        val r = Reminder(1, "Call", 1800000000000, 0, alerts = rules, scheduledZone = java.time.ZoneOffset.UTC)
+        val answered = r.acknowledge()!!
+        val backup = EventBackup(listOf(answered), 30, 30)
+        val saved = EventBackup.decode(backup.encode()).events.single()
+        assertEquals(answered, saved)
+        assertEquals(r.eventAt - 90 * 60000, saved.nextAlertAt)
+        assertEquals(r.eventAt - 30 * 60000, saved.followingAlert)
+    }
+
     @Test fun legacyRecordsSurviveRoundTrip() {
         val assets = InstrumentationRegistry.getInstrumentation().context.assets
         val backup = EventBackup.decode(assets.open("legacy.json").bufferedReader().use { it.readText() })

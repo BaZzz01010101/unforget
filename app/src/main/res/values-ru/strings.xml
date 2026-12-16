@@ -301,4 +301,17 @@
     <string name="restore_question">Восстановить копию?</string>
     <string name="backup_more">Подробнее</string>
     <string name="backup_less">Свернуть</string>
+    <string name="add_alert">＋ Добавить напоминание</string>
+    <string name="remove_alert">Убрать напоминание</string>
+    <string name="eve_alert">Накануне в…</string>
+    <string name="same_day_alert">В день события в…</string>
+    <string name="eve_at">Накануне в %1$s</string>
+    <string name="same_day_at">В день события в %1$s</string>
+    <string name="next_planned">Следующий сигнал %1$s</string>
+    <string name="acknowledge">Принято</string>
+    <string name="day_after_next">Послезавтра</string>
+    <string name="time_ago">%1$s назад</string>
+    <string name="elapsed_alert">Уже учтено</string>
+    <string name="alert_list">Напоминания</string>
+    <string name="duplicate_alert">Такой сигнал уже есть</string>
 </resources>

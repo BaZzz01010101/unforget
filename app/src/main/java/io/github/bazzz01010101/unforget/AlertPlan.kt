@@ -14,8 +14,8 @@ internal data class AlertRule(val minutes: Long = 0, val clock: LocalTime? = nul
 
     companion object {
         fun decode(value: String): AlertRule {
-            if ('@' !in value) return AlertRule(value.toLong().also { require(it in 0..525_960_000_000L) })
-            val days = value.substringBefore('@').toInt().also { require(it in 0..7) }
+            if ('@' !in value) return AlertRule(value.toLong().also { require(it in 0..MAX_ADVANCE_MINUTES.toLong()) })
+            val days = value.substringBefore('@').toInt().also { require(it in 0..1) }
             return AlertRule(clock = LocalTime.parse(value.substringAfter('@')), days = days)
         }
     }

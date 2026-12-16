@@ -44,6 +44,11 @@ open class EditorActivity : LocalizedActivity() {
     private lateinit var localBox: android.widget.CheckBox
     private var openedRevision = 0L
     private var draft = Draft()
+    private var repeatStart: LocalDate? = null
+    private lateinit var singleAlert: android.widget.LinearLayout
+    private lateinit var alertRows: android.widget.LinearLayout
+    private lateinit var addAlert: View
+    private var planIndex = 0
     private var awaitingSpeech = false
     private var recognitionTag = ""
     private var signalPoint = EditorPoint()
@@ -94,6 +99,9 @@ open class EditorActivity : LocalizedActivity() {
         } else {
             Draft()
         }
+        repeatStart = state?.getString("repeatStart")?.let(LocalDate::parse)
+        draft = draft.copy(alerts = state?.getStringArrayList("alerts")?.map(AlertRule::decode)
+            ?: existing?.alerts.orEmpty())
         if (state != null) {
             signalPoint = EditorPoint(state.getString("signalDate")?.let(LocalDate::parse),
                 state.getString("signalTime")?.let(LocalTime::parse),
@@ -145,6 +153,7 @@ open class EditorActivity : LocalizedActivity() {
         body.fill(sectionHeader(getString(R.string.event)))
         dateField = field(getString(R.string.date)) {
             chooseDate(draft.date ?: LocalDate.now(zone)) { picked ->
+                repeatStart = picked
                 draft = draft.copy(date = draft.recurrence.onOrAfter(picked, picked), anchorDate = picked)
                 eventEdited()
             }
@@ -160,11 +169,12 @@ open class EditorActivity : LocalizedActivity() {
         }
         body.fill(morningHint)
         repeatField = field(getString(R.string.repeat_action)) {
-            val base = draft.date ?: LocalDate.now(zone)
+            val base = repeatStart ?: draft.date ?: LocalDate.now(zone)
             // Without a time, repeats within a day start on the next whole hour.
             val start = base.atTime(draft.time ?: LocalTime.now(zone).truncatedTo(ChronoUnit.HOURS).plusHours(1))
             editRecurrence(draft.recurrence, start) { rule ->
                 if (rule != draft.recurrence) {
+                    repeatStart = base
                     draft = if (rule.once) draft.copy(recurrence = rule, anchorDate = base) else {
                         val first = rule.firstAt(start, ZonedDateTime.now(zone))
                         // Repeats within a day set the hour too; the others keep the hour as it was.
@@ -189,7 +199,7 @@ open class EditorActivity : LocalizedActivity() {
         }
         body.fill(localBox)
 
-        body.fill(sectionHeader(getString(R.string.reminder)))
+        body.fill(sectionHeader(getString(if (timer) R.string.reminder else R.string.alert_list)))
         advanceField = field(getString(R.string.advance)) { editAdvance() }
         signalDateField = field(getString(R.string.date)) {
             chooseDate(signalPoint.date ?: draft.date ?: LocalDate.now(zone)) {
@@ -203,9 +213,16 @@ open class EditorActivity : LocalizedActivity() {
                 signalEdited()
             }
         }
-        body.fill(advanceField.view)
-        body.gap(8)
-        body.fill(dateTimeRow(signalDateField, signalTimeField))
+        singleAlert = column().apply {
+            fill(advanceField.view)
+            gap(8)
+            fill(dateTimeRow(signalDateField, signalTimeField))
+        }
+        body.fill(singleAlert)
+        alertRows = column()
+        body.fill(alertRows)
+        addAlert = button(getString(R.string.add_alert), ButtonStyle.TEXT) { editPlannedAlert(null) }
+        body.fill(addAlert)
         summary = label("", SIZE_SMALL, MUTED).apply {
             setPadding(dp(4), dp(8), dp(4), 0)
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
@@ -251,6 +268,8 @@ open class EditorActivity : LocalizedActivity() {
     }
 
     override fun onSaveInstanceState(state: Bundle) {
+        state.putString("repeatStart", repeatStart?.toString())
+        state.putStringArrayList("alerts", ArrayList(draft.alerts.map { it.encode() }))
         state.putString("local", localChoice?.toString())
         state.putLong("openedRevision", openedRevision)
         state.putBoolean("awaitingSpeech", awaitingSpeech)
@@ -334,6 +353,7 @@ open class EditorActivity : LocalizedActivity() {
 
     private fun updateFields() {
         val event = eventPoint.at(zone)
+        val planProblem = updatePlan(event)
         val signal = signalPoint.at(zone)
         val early = draft.time?.takeIf { compact && draft.checkMorning }
         morningHint.visibility = if (early == null) View.GONE else View.VISIBLE
@@ -346,7 +366,7 @@ open class EditorActivity : LocalizedActivity() {
         val advance = if (event != null && signal != null) Duration.between(signal, event).toMinutes()
             else draft.advanceMinutes
         draft = draft.copy(advanceMinutes = advance)
-        advanceField.show(when {
+        if (draft.alerts.isEmpty()) advanceField.show(when {
             signal != null && event != null && signal > event -> "—"
             advance == 0L -> getString(R.string.at_event)
             else -> getString(R.string.before_event, formats.duration(advance))
@@ -361,7 +381,7 @@ open class EditorActivity : LocalizedActivity() {
             signal != null && !signal.toInstant().isAfter(now) -> getString(R.string.alert_passed)
             else -> null
         }
-        val problem = expiredHint ?: timingHint(event, signal, now)?.let { getString(it) } ?: if (advance > MAX_ADVANCE_MINUTES && legacy == null)
+        val problem = expiredHint ?: planProblem ?: timingHint(event, signal, now)?.let { getString(it) } ?: if (advance > MAX_ADVANCE_MINUTES && legacy == null)
             getString(R.string.max_advance) else null
         summary.text = problem.orEmpty()
         summary.setTextColor(if (event == null || signal == null) MUTED else ALERT)
@@ -386,6 +406,90 @@ open class EditorActivity : LocalizedActivity() {
     private fun chooseTime(initial: LocalTime, change: (LocalTime) -> Unit) {
         TimePickerDialog(this, { _, hour, minute -> change(LocalTime.of(hour, minute)) },
             initial.hour, initial.minute, android.text.format.DateFormat.is24HourFormat(this)).show()
+    }
+
+    private fun updatePlan(event: ZonedDateTime?): String? {
+        val rules = draft.alerts
+        singleAlert.visibility = if (rules.isEmpty()) View.VISIBLE else View.GONE
+        addAlert.visibility = if (timer || event == null) View.GONE else View.VISIBLE
+        addAlert.available(rules.isNotEmpty() || draft.advanceMinutes in 0..MAX_ADVANCE_MINUTES.toLong())
+        alertRows.removeAllViews()
+        planIndex = 0
+        if (rules.isEmpty() || event == null) return null
+        val current = original?.takeIf { it.eventAt == event.toInstant().toEpochMilli() && sourceList == EventList.ACTIVE }
+        val base = if (current?.localTime == false && !useLocalTime) event.withZoneSameInstant(current.scheduledZone ?: zone) else event
+        val times = rules.deadlines(base)
+        val consumed = current?.let { it.deadlines().take(it.alertIndex) }.orEmpty()
+        planIndex = times.takeWhile { it in consumed }.size.coerceAtMost(times.lastIndex)
+        val unchanged = current != null && current.alerts == rules
+        val pending = if (unchanged && !current.fired) current.nextAlertAt else times[planIndex]
+        signalPoint = EditorPoint(Instant.ofEpochMilli(pending).atZone(zone))
+        var problem: String? = null
+        for (rule in rules.sortedBy { it.at(base).toInstant() }) {
+            val at = rule.at(base).withZoneSameInstant(zone)
+            val index = times.indexOf(at.toInstant().toEpochMilli())
+            val handled = index < planIndex
+            val error = when {
+                handled -> null
+                at.isAfter(event) -> R.string.after_event
+                Duration.between(at, event).toMinutes() > MAX_ADVANCE_MINUTES -> R.string.max_advance
+                !at.toInstant().isAfter(Instant.now()) && !(unchanged && pending > System.currentTimeMillis() && index == planIndex) -> R.string.past_signal
+                else -> null
+            }
+            if (error != null && problem == null) problem = getString(error)
+            val caption = when {
+                handled -> getString(R.string.elapsed_alert)
+                rule.clock != null -> getString(if (rule.days == 1) R.string.eve_at else R.string.same_day_at, rule.clock.format(formats.clock))
+                rule.minutes == 0L -> getString(R.string.at_event)
+                else -> getString(R.string.before_event, formats.duration(rule.minutes))
+            }
+            alertRows.fill(row().apply {
+                val field = field(caption) { editPlannedAlert(rule) }
+                val instant = if (unchanged && !current.fired && index == planIndex) pending else at.toInstant().toEpochMilli()
+                field.show(formats.dateTime(instant), if (error != null) ALERT else if (handled) MUTED else INK)
+                weight(field.view)
+                if (rules.size > 1) addView(iconButton(R.drawable.ic_close, getString(R.string.remove_alert), MUTED, false) {
+                    setAlerts(rules - rule)
+                })
+            })
+            alertRows.gap(6)
+        }
+        return problem
+    }
+
+    private fun setAlerts(rules: List<AlertRule>) {
+        val single = rules.singleOrNull()?.takeIf { it.clock == null }
+        draft = if (single == null) draft.copy(alerts = rules)
+            else draft.copy(alerts = emptyList(), advanceMinutes = single.minutes)
+        if (single != null) applyAdvance()
+        updateFields()
+    }
+
+    private fun editPlannedAlert(previous: AlertRule?) {
+        val event = eventPoint.at(zone) ?: return
+        val rules = draft.alerts.ifEmpty { listOf(AlertRule(draft.advanceMinutes)) }
+        fun set(rule: AlertRule) {
+            val others = if (previous == null) rules else rules - previous
+            if (others.any { it.at(event).isEqual(rule.at(event)) }) {
+                message(getString(R.string.duplicate_alert))
+                return
+            }
+            setAlerts(others + rule)
+        }
+        val amounts = listOf(0L, 15, 30, 60, 90, 120, 1440)
+        val labels = listOf(getString(R.string.at_event)) +
+            amounts.drop(1).map { getString(R.string.before_event, formats.duration(it)) } +
+            listOf(getString(R.string.eve_alert), getString(R.string.same_day_alert), getString(R.string.custom_interval_option))
+        AlertDialog.Builder(this).setTitle(getString(R.string.reminder)).setItems(labels.toTypedArray()) { _, index ->
+            when (index) {
+                amounts.size -> chooseTime(previous?.clock ?: LocalTime.of(21, 0)) { set(AlertRule(clock = it, days = 1)) }
+                amounts.size + 1 -> chooseTime(previous?.clock ?: LocalTime.of(9, 0)) { set(AlertRule(clock = it)) }
+                labels.lastIndex -> showDurationPicker(getString(R.string.early_alert),
+                    (previous?.minutes ?: 60).toInt().coerceIn(0, MAX_ADVANCE_MINUTES), getString(R.string.choose),
+                    0..MAX_ADVANCE_MINUTES, 80) { set(AlertRule(it.toLong())) }
+                else -> set(AlertRule(amounts[index]))
+            }
+        }.show()
     }
 
     private fun editAdvance() {
@@ -435,7 +539,7 @@ open class EditorActivity : LocalizedActivity() {
         val visible = event != null && !draft.recurrence.once
         upcomingHeading.visibility = if (visible) View.VISIBLE else View.GONE
         upcoming.visibility = upcomingHeading.visibility
-        if (!visible || event == null) return
+        if (!visible) return
         val timing = seriesTiming(original, event)
         val anchor = timing.anchor ?: return
         val seriesZone = if (useLocalTime) zone else timing.seriesZone
@@ -472,11 +576,12 @@ open class EditorActivity : LocalizedActivity() {
         val renamed = current != null && title != formats.title(current)
         val editedTitle = if (renamed || current == null) title else current.title
         val generated = if (renamed) null else current?.generatedTimerMinutes
-        val sameSchedule = current != null && unchangedEvent &&
+        val sameSchedule = current != null && unchangedEvent && current.alerts == draft.alerts &&
             current.nextAlertAt == alert.toEpochMilli() && current.recurrence == draft.recurrence && current.seriesAnchor == anchor
         if (current != null && sourceList != EventList.ACTIVE) {
             val edited = current.copy(title = editedTitle, generatedTimerMinutes = generated, eventAt = event.toInstant().toEpochMilli(),
                 nextAlertAt = alert.toEpochMilli(), advanceMinutes = draft.advanceMinutes,
+                alerts = draft.alerts, alertIndex = planIndex, attempts = 0,
                 recurrence = draft.recurrence, seriesAnchor = anchor, localTime = useLocalTime, scheduledZone = seriesZone)
             if (!alarms.reactivate(current, edited)) {
                 updateFields()
@@ -490,12 +595,12 @@ open class EditorActivity : LocalizedActivity() {
                 val updated = current.copy(title = editedTitle, generatedTimerMinutes = generated, advanceMinutes = draft.advanceMinutes,
                     recurrence = draft.recurrence, seriesAnchor = anchor, localTime = useLocalTime,
                     scheduledZone = seriesZone).withEvent(event)
-                val saved = updated.copy(nextAlertAt = alert.toEpochMilli())
+                val saved = updated.copy(nextAlertAt = alert.toEpochMilli(), alerts = draft.alerts, alertIndex = planIndex, attempts = 0)
                 if (!(if (moving) alarms.postpone(saved) else alarms.update(saved))) return
             }
         } else if (reminderId == 0) {
             store.insert(title, event.toInstant().toEpochMilli(), alert.toEpochMilli(), draft.advanceMinutes,
-                recurrence = draft.recurrence, seriesAnchor = anchor, localTime = useLocalTime)
+                recurrence = draft.recurrence, seriesAnchor = anchor, localTime = useLocalTime, alerts = draft.alerts)
             alarms.scheduleNext()
         }
         setResult(RESULT_OK)

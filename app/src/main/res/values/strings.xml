@@ -302,4 +302,17 @@
     <string name="restore_question">Restore this backup?</string>
     <string name="backup_more">Learn more</string>
     <string name="backup_less">Show less</string>
+    <string name="add_alert">＋ Add reminder</string>
+    <string name="remove_alert">Remove reminder</string>
+    <string name="eve_alert">Day before at…</string>
+    <string name="same_day_alert">On the day at…</string>
+    <string name="eve_at">Day before at %1$s</string>
+    <string name="same_day_at">On the day at %1$s</string>
+    <string name="next_planned">Next alert %1$s</string>
+    <string name="acknowledge">Got it</string>
+    <string name="day_after_next">Day after tomorrow</string>
+    <string name="time_ago">%1$s ago</string>
+    <string name="elapsed_alert">Already handled</string>
+    <string name="alert_list">Reminders</string>
+    <string name="duplicate_alert">This reminder is already set</string>
 </resources>
