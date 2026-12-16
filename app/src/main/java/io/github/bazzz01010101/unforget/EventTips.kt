@@ -7,6 +7,7 @@ import android.widget.FrameLayout
 
 /** A single in-window tip, anchored to the list even while it scrolls or reflows. */
 internal class EventTips(private val host: FrameLayout, private val microphone: View) {
+    private var activeAnchor: View? = null
     private var panel: View? = null
     private var close: Runnable? = null
 
@@ -16,16 +17,28 @@ internal class EventTips(private val host: FrameLayout, private val microphone: 
     fun dismissOutside(x: Float, y: Float): Boolean {
         val tip = panel ?: return false
         val location = IntArray(2)
-        tip.getLocationInWindow(location)
-        if (x >= location[0] && x < location[0] + tip.width &&
-            y >= location[1] && y < location[1] + tip.height) return false
-
-        // Keep following the card until the fade finishes, even during a drag.
-        if (tip.alpha == 1f) tip.animate().alpha(0f).setDuration(160).withEndAction(close).start()
+        fun View.containsTouch(): Boolean {
+            getLocationInWindow(location)
+            return x >= location[0] && x < location[0] + width &&
+                y >= location[1] && y < location[1] + height
+        }
+        // Keep the anchor active until its click, even if the press outlasts the fade.
+        if (tip.containsTouch() || activeAnchor?.containsTouch() == true) return false
+        fadeOut()
         return true
     }
 
-    fun show(anchor: View, card: View, heading: String, entries: List<String>): Unit = with(host.context) {
+    fun fadeOut() {
+        if (activeAnchor == null) return
+        activeAnchor = null
+        panel?.animate()?.alpha(0f)?.setDuration(160)?.withEndAction(close)?.start()
+    }
+
+    fun toggle(anchor: View, card: View, heading: String, entries: List<String>): Unit = with(host.context) {
+        if (anchor === activeAnchor) {
+            fadeOut()
+            return@with
+        }
         dismiss()
         if (!anchor.isShown || entries.isEmpty()) return@with
         val bounds = Rect()
@@ -78,11 +91,13 @@ internal class EventTips(private val host: FrameLayout, private val microphone: 
             true
         }
         host.viewTreeObserver.addOnPreDrawListener(follow)
+        activeAnchor = anchor
         this@EventTips.panel = panel
         close = Runnable {
             panel.animate().cancel()
             host.viewTreeObserver.removeOnPreDrawListener(follow)
             host.removeView(panel)
+            activeAnchor = null
             this@EventTips.panel = null
             close = null
         }

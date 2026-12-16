@@ -56,7 +56,9 @@ class MainActivity : LocalizedActivity() {
         root.fill(actions)
         list = column().apply { setPadding(dp(6), dp(4), dp(6), dp(96)) }
         val content = FrameLayout(this)
-        content.addView(scroll(list), FrameLayout.LayoutParams(-1, -1))
+        content.addView(scroll(list).apply {
+            setOnScrollChangeListener { _, _, _, _, _ -> tips.fadeOut() }
+        }, FrameLayout.LayoutParams(-1, -1))
         val microphone = ImageButton(this).apply {
             setImageResource(R.drawable.ic_voice)
             imageTintList = ColorStateList.valueOf(WHITE)
@@ -238,7 +240,7 @@ class MainActivity : LocalizedActivity() {
                 if (alerts.isNotEmpty()) {
                     val color = if (reminder.nextAlertAt > reminder.eventAt) ALERT else ACCENT
                     fill(AlertLine(this@MainActivity, alerts, color) { anchor ->
-                        tips.show(anchor, card, getString(R.string.alert_list), alerts.map { it.spoken })
+                        tips.toggle(anchor, card, getString(R.string.alert_list), alerts.map { it.spoken })
                     })
                 }
             }
@@ -266,7 +268,7 @@ class MainActivity : LocalizedActivity() {
                                 val zone = ZoneId.systemDefault()
                                 val dates = generateSequence(reminder) { it.nextInSeries(now, zone) }
                                     .drop(1).take(3).map { signalFormatter.dateTime(it.eventAt) }.toList()
-                                tips.show(anchor, card, period, dates)
+                                tips.toggle(anchor, card, period, dates)
                             }
                         }, LinearLayout.LayoutParams(dp(36), dp(36)))
                     }
