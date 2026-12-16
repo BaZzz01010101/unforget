@@ -68,8 +68,10 @@ internal data class Reminder(
     fun expiresAt(days: Int): Long? = if (list == EventList.ACTIVE || days == 0) null
         else archivedAt + Duration.ofDays(days.toLong()).toMillis()
 
-    fun snooze(now: Instant, minutes: Long) = copy(
-        nextAlertAt = minOf(now.plus(Duration.ofMinutes(minutes)).toEpochMilli(), followingAlert ?: Long.MAX_VALUE),
+    fun snooze(now: Instant, minutes: Long) = snoozeUntil(now.plus(Duration.ofMinutes(minutes)).toEpochMilli())
+
+    fun snoozeUntil(deadline: Long) = copy(
+        nextAlertAt = minOf(deadline, followingAlert ?: Long.MAX_VALUE),
         attempts = 0,
         fired = false,
         triggeredAt = 0,

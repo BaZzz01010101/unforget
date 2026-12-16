@@ -14,6 +14,16 @@ class LocalizedTextTest {
     private val Recurrence.label get() = formats.recurrence(this)
     private fun at(minutes: Double) = formats.countdown((minutes * 60_000).toLong())
 
+    @Test fun alertHeadingsUseTheEventAndNeverAnnounceRetries() {
+        val midnight = LocalDate.now().plusDays(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val r = Reminder(1, "Call", midnight + 600000, midnight + 900000, fired = true)
+        assertEquals("Через 20 мин", formats.alertHeading(r, midnight - 600000))
+        assertEquals("Завтра", formats.alertHeading(r, midnight - 5 * 3600000))
+        assertEquals("20 мин назад", formats.alertHeading(r, r.eventAt + 1200000))
+        assertNull(formats.alertHeading(r, r.eventAt))
+        assertNull(formats.nextPlanned(r))
+    }
+
     @Test fun listTimesUseEventUntilItStartsAndSignalForTimers() {
         assertNull(formats.alertOffset(0))
         assertEquals("−1ч\u00a030м", formats.alertOffset(-90 * 60_000L)?.first)

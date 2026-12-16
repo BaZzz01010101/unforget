@@ -130,7 +130,7 @@ class MainActivity : LocalizedActivity() {
             move.setOnClickListener { showMovePanel(move) }
             actions.addView(move)
             // A repeating event finishes only this time; deleting it ends the whole series.
-            actions.addView(iconButton(R.drawable.ic_check, getString(R.string.notification_finish)) {
+            actions.addView(iconButton(R.drawable.ic_finish, getString(R.string.notification_finish)) {
                 records.filter { it.id in selected }.forEach(alarms::finish)
                 selected.clear()
                 draw()

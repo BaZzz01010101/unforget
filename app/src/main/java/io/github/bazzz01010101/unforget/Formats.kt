@@ -62,6 +62,23 @@ internal class ReminderText(private val context: android.content.Context,
         else -> duration((millis + 30_000) / 60_000)
     }
 
+    fun alertHeading(reminder: Reminder, now: Long = System.currentTimeMillis()): String? {
+        val delta = reminder.eventAt - now
+        if (reminder.timer || kotlin.math.abs(delta) < 60_000) return null
+        if (delta < 0) return text(R.string.time_ago, duration((-delta + 30_000) / 60_000))
+        val zone = ZoneId.systemDefault()
+        val days = (Instant.ofEpochMilli(reminder.eventAt).atZone(zone).toLocalDate().toEpochDay() -
+            Instant.ofEpochMilli(now).atZone(zone).toLocalDate().toEpochDay()).toInt()
+        return when {
+            days == 0 || delta < 3_600_000 -> text(R.string.event_countdown, duration((delta + 30_000) / 60_000))
+            days == 1 -> text(R.string.tomorrow)
+            days == 2 -> text(R.string.day_after_next)
+            else -> text(R.string.event_countdown, context.resources.getQuantityString(R.plurals.days, days, days))
+        }
+    }
+
+    fun nextPlanned(reminder: Reminder) = reminder.followingAlert?.let { text(R.string.next_planned, dateTime(it)) }
+
     fun listCountdown(untilEvent: Long, untilSignal: Long, timer: Boolean): String? {
         if (!timer && untilEvent > 0) {
             return countdown(untilEvent)?.let { text(R.string.event_countdown, it) }

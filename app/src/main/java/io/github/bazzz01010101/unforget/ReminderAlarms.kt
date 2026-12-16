@@ -88,6 +88,11 @@ internal class ReminderAlarms(base: Context) {
         return true
     }
 
+    fun answer(reminder: Reminder) {
+        val next = reminder.acknowledge()
+        if (next != null) update(next) else finish(reminder)
+    }
+
     fun finish(reminder: Reminder) {
         val next = reminder.nextInSeries(Instant.now(), java.time.ZoneId.systemDefault())
         if (next != null) {
@@ -234,13 +239,17 @@ internal class ReminderAlarms(base: Context) {
         val formats = context.formats
         val event = Instant.ofEpochMilli(reminder.eventAt).atZone(java.time.ZoneId.systemDefault())
         val clock = formats.clock.format(event)
-        val time = "$clock · ${formats.date(event.toLocalDate())}"
-        val title = formats.title(reminder)
+        val next = formats.nextPlanned(reminder)
+        val heading = formats.alertHeading(reminder)
+        val time = listOfNotNull("$clock · ${formats.date(event.toLocalDate())}", next).joinToString("\n")
+        val title = listOfNotNull(heading, formats.title(reminder)).joinToString(" · ")
         fun controls(compact: Boolean) = RemoteViews(context.packageName, R.layout.notification_reminder).apply {
-            setContentDescription(R.id.notice_finish, context.getString(R.string.notification_finish))
-            setTextViewText(R.id.notice_title, if (compact) "$clock · $title" else title)
-            if (compact) setViewVisibility(R.id.notice_time, android.view.View.GONE)
-            setTextViewText(R.id.notice_time, time)
+            setImageViewResource(R.id.notice_finish, if (next == null) R.drawable.ic_finish else R.drawable.ic_check)
+            setContentDescription(R.id.notice_finish, context.getString(if (next == null) R.string.notification_finish else R.string.acknowledge))
+            val compactTitle = if (heading == null) "$clock · $title" else "$heading · $clock · ${formats.title(reminder)}"
+            setTextViewText(R.id.notice_title, if (compact) compactTitle else title)
+            if (compact && next == null) setViewVisibility(R.id.notice_time, android.view.View.GONE)
+            setTextViewText(R.id.notice_time, if (compact) next else time)
             val first = "+" + formats.duration(preferences.firstSnooze.toLong())
             setTextViewText(R.id.notice_first, first.replace(" ", ""))
             setContentDescription(R.id.notice_first, first)
@@ -279,6 +288,7 @@ internal class ReminderAlarms(base: Context) {
         context,
         reminder.id,
         Intent(context, ReminderReceiver::class.java).setAction(action)
+            .setIdentifier("${reminder.id}:${reminder.revision}")
             .putExtra(EXTRA_ID, reminder.id)
             .putExtra(EXTRA_REVISION, reminder.revision)
             .putExtra("minutes", minutes),
@@ -311,7 +321,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 val reminder = ReminderStore(context).find(id) ?: return
                 if (reminder.revision != revision || !reminder.fired) return
                 if (intent.action == ReminderAlarms.ACTION_FINISH) {
-                    alarms.finish(reminder)
+                    alarms.answer(reminder)
                 } else {
                     val minutes = intent.getIntExtra("minutes", 0)
                     if (minutes > 0) alarms.postpone(reminder.snooze(Instant.now(), minutes.toLong()))

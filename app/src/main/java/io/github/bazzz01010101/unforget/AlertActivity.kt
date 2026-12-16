@@ -98,6 +98,13 @@ open class AlertActivity : LocalizedActivity() {
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(dp(24), dp(32), dp(24), dp(32))
             if (ringing) addView(badge(), LinearLayout.LayoutParams(dp(72), dp(72)).apply { bottomMargin = dp(24) })
+            if (ringing) formats.alertHeading(reminder)?.let { heading ->
+                fill(label(heading.uppercase(), SIZE_TITLE,
+                    if (reminder.eventAt < System.currentTimeMillis()) 0xffffa69a.toInt() else ACCENT_ON_DARK, medium = true).apply {
+                    gravity = Gravity.CENTER
+                    setPadding(0, 0, 0, dp(12))
+                })
+            }
             fill(label(formats.title(reminder), SIZE_HEADLINE, if (ringing) WHITE else INK, medium = true).apply {
                 gravity = Gravity.CENTER
             })
@@ -107,6 +114,12 @@ open class AlertActivity : LocalizedActivity() {
             })
             if (reminder.recurrence != Recurrence.ONCE) fill(label(formats.recurrence(reminder.recurrence), SIZE_BODY,
                 if (ringing) ON_DARK_MUTED else MUTED).apply { gravity = Gravity.CENTER })
+            if (ringing) formats.nextPlanned(reminder)?.let { next ->
+                fill(label(next, SIZE_BODY, ON_DARK_MUTED).apply {
+                    gravity = Gravity.CENTER
+                    setPadding(0, dp(24), 0, 0)
+                })
+            }
             if (!ringing && reminder.nextAlertAt != reminder.eventAt) {
                 fill(label(getString(R.string.alert_at, formats.dateTime(reminder.nextAlertAt)), SIZE_BODY, MUTED).apply {
                     gravity = Gravity.CENTER
@@ -196,8 +209,11 @@ open class AlertActivity : LocalizedActivity() {
                 draw()
             }
         }
-        barAction(R.drawable.ic_check, getString(R.string.notification_finish)) {
-            current()?.let(alarms::finish)
+        val intermediate = reminder.fired && reminder.followingAlert != null
+        barAction(if (intermediate) R.drawable.ic_check else R.drawable.ic_finish,
+            getString(if (intermediate) R.string.acknowledge else R.string.notification_finish)) {
+            if (current()?.revision != reminder.revision) return@barAction
+            if (reminder.fired) alarms.answer(reminder) else alarms.finish(reminder)
             finish()
         }
         barAction(R.drawable.ic_edit, getString(R.string.edit)) {
@@ -309,7 +325,13 @@ open class AlertActivity : LocalizedActivity() {
 
     private fun moveTomorrow() {
         val zone = ZoneId.systemDefault()
-        current()?.let { applyMove(it.moveToDay(LocalDate.now(zone).plusDays(1), zone), zone) }
+        val reminder = current() ?: return
+        val tomorrow = LocalDate.now(zone).plusDays(1)
+        if (reminder.fired && reminder.alerts.isNotEmpty()) {
+            val time = Instant.ofEpochMilli(reminder.eventAt).atZone(zone).toLocalTime()
+            val until = tomorrow.atTime(time).atZone(zone).toInstant().toEpochMilli()
+            if (alarms.postpone(reminder.snoozeUntil(until))) finish()
+        } else applyMove(reminder.moveToDay(tomorrow, zone), zone)
     }
 
     private fun moveCurrent(minutes: Int) {
