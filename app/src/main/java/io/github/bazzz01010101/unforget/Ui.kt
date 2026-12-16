@@ -189,6 +189,17 @@ internal fun Context.group(content: LinearLayout.() -> Unit) = column().apply {
     content()
 }
 
+internal fun Context.settingsCard(title: Int, content: LinearLayout.() -> Unit) = group {
+    fill(label(getString(title).uppercase(resources.configuration.locales[0]), 16f, ACCENT).apply {
+        typeface = android.graphics.Typeface.DEFAULT_BOLD
+        letterSpacing = 0.035f
+        isAccessibilityHeading = true
+        setPadding(dp(16), dp(12), dp(16), dp(10))
+    })
+    addDivider()
+    content()
+}
+
 internal fun Context.divider(onDark: Boolean = false) = View(this).apply {
     setBackgroundColor(if (onDark) HAIRLINE_ON_DARK else OUTLINE)
     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -212,12 +223,12 @@ internal class ListLine(val view: LinearLayout, private val valueView: TextView?
 }
 
 internal fun Context.line(title: String, value: CharSequence? = null, action: (() -> Unit)? = null): ListLine {
-    val valueView = value?.let { label(it, SIZE_BODY, MUTED) }
+    val valueView = value?.let { label(it, 14f, MUTED) }
     val view = row().apply {
-        minimumHeight = dp(if (valueView == null) 56 else 68)
-        setPadding(dp(16), dp(10), dp(8), dp(10))
+        minimumHeight = dp(if (valueView == null) 48 else 56)
+        setPadding(dp(16), dp(7), dp(12), dp(7))
         addView(column().apply {
-            fill(label(title, SIZE_LARGE, INK))
+            fill(label(title, 16f, INK))
             if (valueView != null) fill(valueView.apply { setPadding(0, dp(2), 0, 0) })
         }, LinearLayout.LayoutParams(0, -2, 1f))
         if (action != null) {
@@ -230,10 +241,10 @@ internal fun Context.line(title: String, value: CharSequence? = null, action: ((
 
 internal fun Context.switchLine(title: String, checked: Boolean, change: (Boolean) -> Unit) = Switch(this).apply {
     text = title
-    textSize = SIZE_LARGE
+    textSize = 16f
     setTextColor(INK)
     isChecked = checked
-    minHeight = dp(56)
+    minHeight = dp(48)
     setPadding(dp(16), 0, dp(16), 0)
     background = listPress()
     setOnCheckedChangeListener { _, on -> change(on) }

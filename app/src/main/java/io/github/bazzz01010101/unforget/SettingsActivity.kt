@@ -59,13 +59,13 @@ class SettingsActivity : LocalizedActivity() {
             refresh()
         }
         dictation.view.addView(resetDictation)
-        driveBackup = line(getString(R.string.drive), "") { startActivity(Intent(this, DriveActivity::class.java)) }
+        driveBackup = line(getString(R.string.backup_methods), "") { startActivity(Intent(this, DriveActivity::class.java)) }
         waking = line(getString(R.string.waking), "") { chooseWaking() }
 
         val content = column().apply {
-            setPadding(dp(16), dp(4), dp(16), dp(24))
-            fill(sectionHeader(getString(R.string.alert)))
-            fill(group {
+            setPadding(dp(12), 0, dp(12), dp(24))
+            gap(12)
+            fill(settingsCard(R.string.alert) {
                 fill(switchLine(getString(R.string.sound), preferences.sound) {
                     preferences.sound = it
                     refresh()
@@ -75,10 +75,10 @@ class SettingsActivity : LocalizedActivity() {
                 addDivider(inset = 16)
                 fill(switchLine(getString(R.string.vibration), preferences.vibration) { preferences.vibration = it; refresh() })
             })
-            fill(sectionHeader(getString(R.string.repeat_section)))
-            fill(group { fill(repeat.view) })
-            fill(sectionHeader(getString(R.string.notification)))
-            fill(group {
+            gap(12)
+            fill(settingsCard(R.string.repeat_section) { fill(repeat.view) })
+            gap(12)
+            fill(settingsCard(R.string.notification) {
                 for (delivery in deliveryRows) {
                     fill(delivery.view)
                     addDivider(inset = 16)
@@ -87,31 +87,31 @@ class SettingsActivity : LocalizedActivity() {
                 addDivider(inset = 16)
                 fill(secondSnooze.view)
             })
-            fill(sectionHeader(getString(R.string.language)))
-            fill(group {
+            gap(12)
+            fill(settingsCard(R.string.language) {
                 fill(languageRow(false).view)
                 addDivider(inset = 16)
                 fill(languageRow(true).view)
             })
-            fill(sectionHeader(getString(R.string.dictation)))
-            fill(group { fill(dictation.view) })
-            fill(sectionHeader(getString(R.string.intraday)))
-            fill(group { fill(waking.view) })
-            fill(sectionHeader(getString(R.string.retention)))
-            fill(group {
+            gap(12)
+            fill(settingsCard(R.string.dictation) { fill(dictation.view) })
+            gap(12)
+            fill(settingsCard(R.string.intraday) { fill(waking.view) })
+            gap(12)
+            fill(settingsCard(R.string.retention) {
                 fill(retentionRows.getValue(EventList.COMPLETED).view)
                 addDivider(inset = 16)
                 fill(retentionRows.getValue(EventList.TRASH).view)
             })
-            fill(sectionHeader(getString(R.string.widgets)))
-            fill(group {
+            gap(12)
+            fill(settingsCard(R.string.widgets) {
                 fill(switchLine(getString(R.string.dark_icons), preferences.darkIcons) {
                     preferences.darkIcons = it
                     refreshWidgets()
                 })
             })
-            fill(sectionHeader(getString(R.string.backup)))
-            fill(group {
+            gap(12)
+            fill(settingsCard(R.string.backup) {
                 fill(driveBackup.view)
             })
         }
@@ -166,7 +166,7 @@ class SettingsActivity : LocalizedActivity() {
         val time = preferences.defaultTime
         dictation.value = time?.format(formats.clock) ?: getString(R.string.no_default)
         resetDictation.visibility = if (time == null) View.GONE else View.VISIBLE
-        driveBackup.value = DriveBackup(this).status(this)
+        driveBackup.value = getString(R.string.drive_summary, DriveBackup(this).status(this))
     }
 
     private fun retentionLabel(days: Int) = when (days) {

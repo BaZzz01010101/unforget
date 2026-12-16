@@ -183,7 +183,7 @@
     <string name="backup">Backup</string>
     <string name="after_duration">After %1$s</string>
     <string name="no_default">No default</string>
-    <string name="no_backup">No backup attempts recorded</string>
+    <string name="no_backup">No attempts recorded</string>
     <string name="last_backup">Last attempt · %1$s</string>
     <string name="android_backup">Android Auto Backup</string>
     <string name="forever">Keep forever</string>
@@ -270,8 +270,8 @@
     <string name="widgets">Widgets</string>
     <string name="dark_icons">Dark icons for light wallpapers</string>
     <string name="drive_auto">Automatic backup</string>
-    <string name="drive_off">Off</string>
-    <string name="drive_enable">Enable automatic backup</string>
+    <string name="drive_off">Automatic backup is off</string>
+    <string name="drive_enable">Enable</string>
     <string name="drive_reconnect">Reconnect Google Drive</string>
     <string name="drive_working">Connecting…</string>
     <string name="drive_error">Could not access Google Drive</string>
@@ -279,9 +279,20 @@
     <string name="drive_retry">Backup failed · Will retry</string>
     <string name="drive_last">Last saved · %1$s</string>
     <string name="drive_now">Back up now</string>
-    <string name="drive_disable">Turn off automatic backup</string>
     <string name="drive_restore">Restore from Drive</string>
     <string name="drive_empty">No backups found</string>
     <string name="drive_contents">%1$s · Events: %2$d</string>
-    <string name="drive_info">After changes, Unforget saves events, completed items, trash and retention periods to a hidden Google Drive folder when online. Five snapshots are kept per installation. Choose Restore to review existing copies before enabling backups on a new phone. Turning backups off keeps stored copies.</string>
+    <string name="drive_info">Drive keeps five snapshots per installation in a hidden folder, including completed events, trash and retention periods. Turning backup off keeps existing copies.</string>
+    <string name="backup_methods">Google Drive and Android</string>
+    <string name="drive_summary">Drive · %1$s</string>
+    <string name="backup_intro">These two backups work independently.</string>
+    <string name="drive_short">Saves events after changes. Restore any saved copy here.</string>
+    <string name="android_short">Android can restore events and settings when you reinstall the app.</string>
+    <string name="android_info">Manage Auto Backup in Android settings. Android reports backup attempts to Unforget, but does not confirm whether an upload succeeded.</string>
+    <string name="latest_copy">Latest</string>
+    <string name="copy_count">Events: %1$d</string>
+    <string name="restore_copy">Restore</string>
+    <string name="restore_question">Restore this backup?</string>
+    <string name="backup_more">Learn more</string>
+    <string name="backup_less">Show less</string>
 </resources>
