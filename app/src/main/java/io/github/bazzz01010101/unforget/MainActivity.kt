@@ -229,18 +229,18 @@ class MainActivity : LocalizedActivity() {
                 })
                 if (!reminder.timer) {
                     fill(label(signalFormatter.dateTime(reminder.eventAt), SIZE_BODY, MUTED))
-                    val alerts = signalFormatter.alertLabels(reminder)
-                    if (alerts.isNotEmpty()) {
-                        val color = if (reminder.nextAlertAt > reminder.eventAt) ALERT else ACCENT
-                        fill(AlertLine(this@MainActivity, alerts, color) { anchor ->
-                            tips.show(anchor, card, getString(R.string.alert_list), alerts.map { it.spoken })
-                        })
-                    }
                 }
                 val signal = label("", SIZE_BODY, MUTED).apply { setPadding(0, dp(2), 0, 0) }
                 signals[reminder] = signal
                 updateSignal(reminder, signal, System.currentTimeMillis())
                 fill(signal)
+                val alerts = signalFormatter.alertLabels(reminder)
+                if (alerts.isNotEmpty()) {
+                    val color = if (reminder.nextAlertAt > reminder.eventAt) ALERT else ACCENT
+                    fill(AlertLine(this@MainActivity, alerts, color) { anchor ->
+                        tips.show(anchor, card, getString(R.string.alert_list), alerts.map { it.spoken })
+                    })
+                }
             }
             card.weight(summary)
             if (reminder.timer || !reminder.recurrence.once) {
