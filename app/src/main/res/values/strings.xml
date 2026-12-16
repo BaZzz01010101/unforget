@@ -23,7 +23,12 @@
     <string name="empty_list">No reminders yet</string>
     <string name="add_hint">Tap + to add a reminder or use the microphone to dictate one.</string>
     <string name="select_item">Select %1$s</string>
-    <string name="with_countdown">%1$s (in %2$s)</string>
+    <string name="event_countdown">In %1$s</string>
+    <string name="timer_countdown">Alert in %1$s</string>
+    <string name="timer_due">Alert due</string>
+    <string name="offset_minute">m</string>
+    <string name="offset_before">Alert %1$s before the event</string>
+    <string name="offset_after">Alert %1$s after the event</string>
     <string name="alert_at">Alert · %1$s</string>
     <string name="seconds_short">%1$d s</string>
     <string name="missed">Alerts already due: %1$d. Edit these reminders individually.</string>

@@ -62,6 +62,26 @@ internal class ReminderText(private val context: android.content.Context,
         else -> duration((millis + 30_000) / 60_000)
     }
 
+    fun listCountdown(remaining: Long, timer: Boolean): String? {
+        val interval = countdown(remaining)
+        if (!timer) return interval?.let { text(R.string.event_countdown, it) }
+        if (remaining <= 0) return text(R.string.timer_due)
+        return text(R.string.timer_countdown, interval ?: duration((remaining + 30_000) / 60_000))
+    }
+
+    /** The next signal can cross the event time after a snooze. */
+    fun alertOffset(delta: Long): Pair<String, String>? {
+        if (delta == 0L) return null
+        val millis = kotlin.math.abs(delta)
+        val minutes = (millis + 30_000) / 60_000
+        val spoken = if (millis < 60_000) text(R.string.seconds_short, Formats.secondsLeft(millis))
+            else duration(minutes)
+        val compact = spoken.replace(text(R.string.minute_short), text(R.string.offset_minute))
+            .replace(Regex("""(?<=\d) """), "").replace(' ', '\u00a0')
+        val sign = if (delta < 0) "−" else "+"
+        return (sign + compact) to text(if (delta < 0) R.string.offset_before else R.string.offset_after, spoken)
+    }
+
     fun durationParts(minutes: Int): Pair<String, String> = when {
         minutes < 60 -> {
             val text = minutes.toString()

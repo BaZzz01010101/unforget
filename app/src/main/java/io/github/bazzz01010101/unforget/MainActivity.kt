@@ -24,8 +24,7 @@ import java.time.ZoneId
 
 class MainActivity : LocalizedActivity() {
     private val selected = linkedSetOf<Int>()
-    private data class Signal(val label: TextView, val time: String)
-    private val signals = mutableMapOf<Reminder, Signal>()
+    private val signals = mutableMapOf<Reminder, TextView>()
     private val signalFormatter by lazy { formats }
     private lateinit var list: LinearLayout
     private lateinit var actions: LinearLayout
@@ -209,17 +208,10 @@ class MainActivity : LocalizedActivity() {
                     maxLines = 2
                     ellipsize = TextUtils.TruncateAt.END
                 })
-                if (reminder.nextAlertAt != reminder.eventAt) {
-                    fill(label(formats.dateTime(reminder.eventAt), SIZE_BODY, if (reminder.fired) ALERT else MUTED,
-                        medium = reminder.fired))
-                }
-                val signal = label("", if (reminder.nextAlertAt == reminder.eventAt) SIZE_BODY else SIZE_SMALL,
-                    MUTED).apply { setPadding(0, dp(2), 0, 0) }
-                val time = formats.dateTime(reminder.nextAlertAt)
-                val base = if (reminder.nextAlertAt == reminder.eventAt) time else getString(R.string.alert_at, time)
-                val entry = Signal(signal, base)
-                signals[reminder] = entry
-                updateSignal(reminder, entry, System.currentTimeMillis())
+                if (!reminder.timer) fill(eventTiming(reminder))
+                val signal = label("", SIZE_BODY, MUTED).apply { setPadding(0, dp(2), 0, 0) }
+                signals[reminder] = signal
+                updateSignal(reminder, signal, System.currentTimeMillis())
                 fill(signal)
             }
             card.weight(summary)
@@ -242,10 +234,37 @@ class MainActivity : LocalizedActivity() {
         }
     }
 
-    private fun updateSignal(reminder: Reminder, entry: Signal, now: Long) {
-        val countdown = signalFormatter.countdown(reminder.nextAlertAt - now)
-        val text = if (countdown == null) entry.time else getString(R.string.with_countdown, entry.time, countdown)
-        if (entry.label.text != text) entry.label.text = text
+    private fun eventTiming(reminder: Reminder): View {
+        val date = label(signalFormatter.dateTime(reminder.eventAt), SIZE_BODY,
+            if (reminder.fired) ALERT else MUTED, medium = reminder.fired)
+        val (offset, description) = signalFormatter.alertOffset(reminder.nextAlertAt - reminder.eventAt)
+            ?: return date
+        val badge = label(offset, SIZE_BODY, ACCENT, medium = true).apply {
+            setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_alert_offset, 0, 0, 0)
+            compoundDrawablePadding = dp(3)
+            contentDescription = description
+        }
+        return object : LinearLayout(this@MainActivity) {
+            init {
+                gravity = Gravity.CENTER_VERTICAL
+                addView(date, LayoutParams(-2, -2))
+                addView(badge, LayoutParams(-2, -2))
+            }
+
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                val gap = dp(10)
+                val stack = date.naturalWidth() + gap + badge.naturalWidth() > MeasureSpec.getSize(widthMeasureSpec)
+                orientation = if (stack) VERTICAL else HORIZONTAL
+                (badge.layoutParams as LayoutParams).leftMargin = if (stack) 0 else gap
+                super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+            }
+        }
+    }
+
+    private fun updateSignal(reminder: Reminder, view: TextView, now: Long) {
+        val text = signalFormatter.listCountdown(reminder.nextAlertAt - now, reminder.timer)
+        view.visibility = if (text == null) View.GONE else View.VISIBLE
+        if (text != null && view.text != text) view.text = text
     }
 
     private fun showMovePanel(anchor: View) {
