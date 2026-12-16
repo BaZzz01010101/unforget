@@ -52,6 +52,8 @@
     <string name="monthly">Каждый месяц</string>
     <string name="yearly">Каждый год</string>
     <string name="last_day">Последний день месяца</string>
+    <string name="first_weekday">Первый будний день месяца</string>
+    <string name="second_weekday">Второй будний день месяца</string>
     <string name="last_workday">Последний рабочий день месяца</string>
     <string name="penultimate">Предпоследний день месяца</string>
     <string name="penultimate_workday">Предпоследний рабочий день месяца</string>

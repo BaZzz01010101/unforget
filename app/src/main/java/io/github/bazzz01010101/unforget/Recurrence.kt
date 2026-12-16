@@ -14,6 +14,7 @@ internal enum class Frequency { ONCE, MINUTES, HOURS, DAYS, WEEKS, MONTHS, YEARS
 /** Which day of the month a monthly repeat falls on. */
 internal enum class MonthRule(val label: Int) {
     DATE(R.string.day_of_month), WEEKDAY(R.string.monthly_weekday),
+    FIRST_WEEKDAY(R.string.first_weekday), SECOND_WEEKDAY(R.string.second_weekday),
     LAST(R.string.last_day), PENULTIMATE(R.string.penultimate),
     LAST_WORKDAY(R.string.last_workday), PENULTIMATE_WORKDAY(R.string.penultimate_workday),
     LAST_TWO(R.string.last_two), LAST_TWO_WORKDAYS(R.string.last_two_workdays)
@@ -135,6 +136,10 @@ internal data class Recurrence(
                 month.atDay(1).with(if (week < 0) TemporalAdjusters.lastInMonth(day)
                     else TemporalAdjusters.dayOfWeekInMonth(week.coerceIn(1, 4), day))
             }
+            MonthRule.FIRST_WEEKDAY, MonthRule.SECOND_WEEKDAY -> {
+                val weekdays = generateSequence(month.atDay(1)) { it.plusDays(1) }.filter { it.dayOfWeek in WORKWEEK }
+                weekdays.elementAt(if (monthRule == MonthRule.FIRST_WEEKDAY) 0 else 1)
+            }
             MonthRule.LAST -> end
             MonthRule.PENULTIMATE -> end.minusDays(1)
             MonthRule.LAST_WORKDAY -> end.previousWorkdayOrSame()
@@ -201,7 +206,7 @@ internal data class Recurrence(
             Frequency.ONCE -> listOf(1)
             Frequency.MINUTES -> (5..60 step 5) + listOf(75, 90, 105, 120, 150, 180, 240, 360, 480, 720)
             Frequency.HOURS -> (1..12).toList()
-            Frequency.DAYS -> (1..10) + listOf(14, 15, 20, 21, 28, 30, 45, 60, 90, 120, 180, 365)
+            Frequency.DAYS -> (1..30).toList() + (35..365 step 5)
             Frequency.WEEKS -> (1..8) + listOf(10, 12, 13, 16, 20, 26, 52)
             Frequency.MONTHS -> (1..12) + listOf(18, 24)
             Frequency.YEARS -> (1..10).toList()

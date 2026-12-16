@@ -9,6 +9,27 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class RecurrenceTest {
+    @Test fun firstTwoWeekdaysSkipWeekendsAndRespectTheMonthInterval() {
+        val first = Recurrence.MONTHLY.copy(monthRule = MonthRule.FIRST_WEEKDAY)
+        val second = first.copy(monthRule = MonthRule.SECOND_WEEKDAY)
+        val friday = LocalDate.of(2027, 1, 1)
+        val saturday = LocalDate.of(2027, 5, 1)
+        assertEquals(friday, first.onOrAfter(friday, friday))
+        assertEquals(friday.plusDays(3), second.onOrAfter(friday, friday))
+        assertEquals(saturday.plusDays(2), first.onOrAfter(saturday, saturday))
+        assertEquals(saturday.plusDays(3), second.onOrAfter(saturday, saturday))
+        assertEquals(LocalDate.of(2027, 7, 2), second.copy(interval = 2).onOrAfter(saturday.plusDays(4), saturday))
+        for (rule in listOf(first, second)) assertEquals(rule, Recurrence.parse(rule.encode()))
+    }
+
+    @Test fun dailySliderHasNoGapOverFiveDays() {
+        val stops = Recurrence.intervalStops(Frequency.DAYS)
+        assertEquals((1..30).toList(), stops.take(30))
+        assertTrue(270 in stops)
+        assertEquals(365, stops.last())
+        assertTrue(stops.zipWithNext().all { (a, b) -> b - a in 1..5 })
+    }
+
     @Test fun delaysPreserveDailyTimeEvenWithoutALegacyAnchor() {
         val ms = now.toInstant().toEpochMilli()
         val first = Reminder(1, "Call", ms, ms, recurrence = Recurrence.DAILY)

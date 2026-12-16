@@ -53,6 +53,8 @@
     <string name="monthly">Every month</string>
     <string name="yearly">Every year</string>
     <string name="last_day">Last day of the month</string>
+    <string name="first_weekday">First weekday of the month</string>
+    <string name="second_weekday">Second weekday of the month</string>
     <string name="last_workday">Last working day of the month</string>
     <string name="penultimate">Second-to-last day of the month</string>
     <string name="penultimate_workday">Second-to-last working day of the month</string>
