@@ -315,4 +315,7 @@
     <string name="elapsed_alert">Already handled</string>
     <string name="alert_list">Reminders</string>
     <string name="duplicate_alert">This reminder is already set</string>
+    <string name="alert_fired">Triggered</string>
+    <string name="alert_delayed">Snoozed</string>
+    <string name="original_alert">Originally %1$s</string>
 </resources>

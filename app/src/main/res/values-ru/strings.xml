@@ -314,4 +314,7 @@
     <string name="elapsed_alert">Уже учтено</string>
     <string name="alert_list">Напоминания</string>
     <string name="duplicate_alert">Такой сигнал уже есть</string>
+    <string name="alert_fired">Сработало</string>
+    <string name="alert_delayed">Отложено</string>
+    <string name="original_alert">Изначально %1$s</string>
 </resources>

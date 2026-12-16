@@ -91,10 +91,10 @@ open class AlertActivity : LocalizedActivity() {
         val fromList = intent.getBooleanExtra("fromList", false)
         val locked = !fromList && getSystemService(KeyguardManager::class.java).isKeyguardLocked
         // A ringing reminder takes the whole screen in the dark bar colour; details stay light.
-        val ringing = reminder.fired
+        val ringing = !fromList && reminder.fired
         val root = column().apply { setBackgroundColor(if (ringing) DARK else BG) }
         root.fill(toolbar(if (ringing) getString(R.string.reminder) else getString(R.string.details), iconButton(R.drawable.ic_close, getString(R.string.close)) { silence(); finish() }))
-        val details = column().apply {
+        val details = if (fromList) eventDetails(reminder) else column().apply {
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(dp(24), dp(32), dp(24), dp(32))
             if (ringing) addView(badge(), LinearLayout.LayoutParams(dp(72), dp(72)).apply { bottomMargin = dp(24) })
@@ -137,16 +137,16 @@ open class AlertActivity : LocalizedActivity() {
                 super.onMeasure(widthMeasureSpec, heightMeasureSpec)
             }
         }.apply {
-            addView(scroll(details), FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
+            addView(scroll(details), FrameLayout.LayoutParams(-1, -2, if (fromList) Gravity.TOP else Gravity.CENTER))
             if (snoozeOpen && (!locked || revealed)) {
                 addView(View(this@AlertActivity).apply {
                     setBackgroundColor(SCRIM)
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                     setOnClickListener { closeSnooze() }
                 }, FrameLayout.LayoutParams(-1, -1))
-                val mode = if (ringing) IntervalMode.SNOOZE else IntervalMode.MOVE
+                val mode = if (reminder.fired) IntervalMode.SNOOZE else IntervalMode.MOVE
                 val panel = intervalPanel(mode, customMinutes, { customMinutes = it }, { moveTomorrow() }) {
-                    if (ringing) delay(it.toLong()) else moveCurrent(it)
+                    if (reminder.fired) delay(it.toLong()) else moveCurrent(it)
                 }
                 overlay = panel
                 addView(panel, FrameLayout.LayoutParams(-1, -1, Gravity.BOTTOM or Gravity.START).apply {
