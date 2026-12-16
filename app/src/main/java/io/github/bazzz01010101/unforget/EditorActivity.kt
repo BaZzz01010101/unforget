@@ -37,6 +37,9 @@ open class EditorActivity : LocalizedActivity() {
     }
     private var localChoice: Boolean? = null
     private var timer = false
+    private var original: Reminder? = null
+    private lateinit var upcoming: TextView
+    private lateinit var upcomingHeading: TextView
     private val useLocalTime get() = !timer && (localChoice ?: !draft.recurrence.once)
     private lateinit var localBox: android.widget.CheckBox
     private var openedRevision = 0L
@@ -68,6 +71,7 @@ open class EditorActivity : LocalizedActivity() {
         }
 
         val existing = existing()
+        original = existing
         timer = existing?.timer == true
         localChoice = if (state == null) existing?.localTime else state.getString("local")?.toBoolean()
         openedRevision = state?.getLong("openedRevision") ?: existing?.revision ?: 0L
@@ -180,7 +184,7 @@ open class EditorActivity : LocalizedActivity() {
             text = getString(R.string.local_time)
             tooltipText = getString(R.string.local_time_hint)
             isChecked = useLocalTime
-            setOnClickListener { localChoice = isChecked }
+            setOnClickListener { localChoice = isChecked; updateFields() }
             visibility = if (timer) View.GONE else View.VISIBLE
         }
         body.fill(localBox)
@@ -207,6 +211,13 @@ open class EditorActivity : LocalizedActivity() {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
         body.fill(summary)
+        upcomingHeading = sectionHeader(getString(R.string.upcoming))
+        upcoming = label("", SIZE_BODY).apply {
+            setPadding(dp(4), 0, dp(4), dp(4))
+            setLineSpacing(dp(4).toFloat(), 1f)
+        }
+        body.fill(upcomingHeading)
+        body.fill(upcoming)
 
         val footer = AdaptiveRow(this, dp(12)).apply {
             setPadding(dp(16), dp(12), dp(16), dp(16))
@@ -341,6 +352,7 @@ open class EditorActivity : LocalizedActivity() {
             else -> getString(R.string.before_event, formats.duration(advance))
         })
         val now = Instant.now()
+        preview(event, now)
         val legacy = if (advance <= MAX_ADVANCE_MINUTES) null else existing()?.takeIf {
             it.advanceMinutes == advance && it.nextAlertAt == signal?.toInstant()?.toEpochMilli()
         }
@@ -397,6 +409,43 @@ open class EditorActivity : LocalizedActivity() {
             }.show()
     }
 
+    private fun seriesTiming(current: Reminder?, event: ZonedDateTime): SeriesTiming {
+        val moving = intent.getStringExtra("proposedEvent") != null &&
+            current != null && current.recurrence == draft.recurrence && current.localTime == useLocalTime
+        val anchor = if (draft.recurrence.once) null else if (moving) {
+            current.seriesAnchor ?: Instant.ofEpochMilli(current.eventAt).atZone(zone).toLocalDateTime()
+        } else {
+            val previousEvent = current?.let { Instant.ofEpochMilli(it.eventAt).atZone(zone).toLocalTime() }
+            val time = if (current?.recurrence == draft.recurrence && current.localTime == useLocalTime &&
+                previousEvent == event.toLocalTime() && (useLocalTime || current.scheduledZone == zone ||
+                    current.eventAt == event.toInstant().toEpochMilli()))
+                current.seriesAnchor?.toLocalTime() ?: event.toLocalTime() else event.toLocalTime()
+            (draft.anchorDate ?: event.toLocalDate()).atTime(time)
+        }
+        val unchangedEvent = current != null && current.eventAt == event.toInstant().toEpochMilli() &&
+            current.recurrence == draft.recurrence && current.localTime == useLocalTime
+        val seriesZone = if (unchangedEvent) current?.scheduledZone ?: zone else zone
+        return SeriesTiming(moving, anchor, unchangedEvent, seriesZone)
+    }
+
+    private data class SeriesTiming(val moving: Boolean, val anchor: java.time.LocalDateTime?,
+        val unchangedEvent: Boolean, val seriesZone: ZoneId)
+
+    private fun preview(event: ZonedDateTime?, now: Instant) {
+        val visible = event != null && !draft.recurrence.once
+        upcomingHeading.visibility = if (visible) View.VISIBLE else View.GONE
+        upcoming.visibility = upcomingHeading.visibility
+        if (!visible || event == null) return
+        val timing = seriesTiming(original, event)
+        val anchor = timing.anchor ?: return
+        val seriesZone = if (useLocalTime) zone else timing.seriesZone
+        val first = if (event.toInstant() > now) event.withZoneSameInstant(seriesZone)
+            else draft.recurrence.next(now.atZone(seriesZone), anchor)
+        val dates = generateSequence(first) { draft.recurrence.next(it, anchor) }
+            .take(3).joinToString("\n") { formats.dateTime(it.toInstant().toEpochMilli()) }
+        if (upcoming.text != dates) upcoming.text = dates
+    }
+
     private fun save() {
         updateFields()
         if (!confirm.isEnabled) return
@@ -419,24 +468,10 @@ open class EditorActivity : LocalizedActivity() {
                 }.show()
             return
         }
-        val moving = intent.getStringExtra("proposedEvent") != null &&
-            current != null && current.recurrence == draft.recurrence && current.localTime == useLocalTime
-        val anchor = if (draft.recurrence.once) null else if (moving) {
-            current.seriesAnchor ?: Instant.ofEpochMilli(current.eventAt).atZone(zone).toLocalDateTime()
-        } else {
-            val previousEvent = current?.let { Instant.ofEpochMilli(it.eventAt).atZone(zone).toLocalTime() }
-            val time = if (current?.recurrence == draft.recurrence && current.localTime == useLocalTime &&
-                previousEvent == event.toLocalTime() && (useLocalTime || current.scheduledZone == zone ||
-                    current.eventAt == event.toInstant().toEpochMilli()))
-                current.seriesAnchor?.toLocalTime() ?: event.toLocalTime() else event.toLocalTime()
-            (draft.anchorDate ?: event.toLocalDate()).atTime(time)
-        }
+        val (moving, anchor, unchangedEvent, seriesZone) = seriesTiming(current, event)
         val renamed = current != null && title != formats.title(current)
         val editedTitle = if (renamed || current == null) title else current.title
         val generated = if (renamed) null else current?.generatedTimerMinutes
-        val unchangedEvent = current != null && current.eventAt == event.toInstant().toEpochMilli() &&
-            current.recurrence == draft.recurrence && current.localTime == useLocalTime
-        val seriesZone = if (unchangedEvent) current?.scheduledZone ?: zone else zone
         val sameSchedule = current != null && unchangedEvent &&
             current.nextAlertAt == alert.toEpochMilli() && current.recurrence == draft.recurrence && current.seriesAnchor == anchor
         if (current != null && sourceList != EventList.ACTIVE) {
