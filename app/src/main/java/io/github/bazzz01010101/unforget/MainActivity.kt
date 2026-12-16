@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.text.TextUtils
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.widget.CheckBox
 import android.widget.FrameLayout
@@ -26,6 +27,7 @@ class MainActivity : LocalizedActivity() {
     private val selected = linkedSetOf<Int>()
     private val signals = mutableMapOf<Reminder, TextView>()
     private val signalFormatter by lazy { formats }
+    private lateinit var tips: EventTips
     private lateinit var list: LinearLayout
     private lateinit var actions: LinearLayout
     private val store by lazy { ReminderStore(this) }
@@ -53,6 +55,7 @@ class MainActivity : LocalizedActivity() {
         root.fill(actions)
         list = column().apply { setPadding(dp(6), dp(4), dp(6), dp(96)) }
         val content = FrameLayout(this)
+        tips = EventTips(content)
         content.addView(scroll(list), FrameLayout.LayoutParams(-1, -1))
         val microphone = ImageButton(this).apply {
             setImageResource(R.drawable.ic_voice)
@@ -89,6 +92,20 @@ class MainActivity : LocalizedActivity() {
     override fun onResume() {
         super.onResume()
         draw()
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        // Close the previous tip before this touch can generate a new click.
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) tips.pauseTimeout()
+        if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
+            tips.dismiss()
+        }
+        return super.dispatchTouchEvent(event)
+    }
+
+    override fun onPause() {
+        tips.dismiss()
+        super.onPause()
     }
 
     override fun onStop() {
@@ -142,6 +159,7 @@ class MainActivity : LocalizedActivity() {
                 draw()
             })
         }
+        tips.dismiss()
         list.removeAllViews()
         signals.clear()
         val missing = missingDelivery()
@@ -203,7 +221,7 @@ class MainActivity : LocalizedActivity() {
                 }
             }, LinearLayout.LayoutParams(dp(48), dp(48)))
             val summary = column().apply {
-                setPadding(dp(4), 0, dp(8), 0)
+                setPadding(dp(4), 0, if (!reminder.recurrence.once || reminder.timer) 0 else dp(8), 0)
                 fill(label(formats.title(reminder), SIZE_LARGE, INK).apply {
                     maxLines = 2
                     ellipsize = TextUtils.TruncateAt.END
@@ -213,8 +231,8 @@ class MainActivity : LocalizedActivity() {
                     val alerts = signalFormatter.alertLabels(reminder)
                     if (alerts.isNotEmpty()) {
                         val color = if (reminder.nextAlertAt > reminder.eventAt) ALERT else ACCENT
-                        fill(AlertLine(this@MainActivity, alerts, color).apply {
-                            setOnClickListener { card.performClick() }
+                        fill(AlertLine(this@MainActivity, alerts, color) { anchor ->
+                            tips.show(anchor, card, getString(R.string.alert_list), alerts.map { it.spoken })
                         })
                     }
                 }
@@ -226,17 +244,31 @@ class MainActivity : LocalizedActivity() {
             card.weight(summary)
             if (reminder.timer || !reminder.recurrence.once) {
                 card.addView(column().apply {
-                    fun marker(icon: Int, description: String) {
+                    if (reminder.timer) {
                         addView(ImageView(this@MainActivity).apply {
-                            setImageResource(icon)
+                            setImageResource(R.drawable.ic_timer)
                             imageTintList = ColorStateList.valueOf(ACCENT)
-                            contentDescription = description
-                            tooltipText = description
-                        }, LinearLayout.LayoutParams(dp(20), dp(20)))
+                            contentDescription = getString(R.string.widget_timer)
+                            tooltipText = contentDescription
+                        }, LinearLayout.LayoutParams(dp(36), dp(20)))
                     }
-                    setPadding(0, 0, dp(8), 0)
-                    if (reminder.timer) marker(R.drawable.ic_timer, getString(R.string.widget_timer))
-                    if (!reminder.recurrence.once) marker(R.drawable.ic_repeat, formats.recurrence(reminder.recurrence))
+                    if (!reminder.recurrence.once) {
+                        val period = formats.recurrence(reminder.recurrence)
+                        addView(ImageView(this@MainActivity).apply {
+                            setImageResource(R.drawable.ic_repeat)
+                            imageTintList = ColorStateList.valueOf(ACCENT)
+                            setPadding(dp(8), dp(8), dp(8), dp(8))
+                            contentDescription = period
+                            background = listPress()
+                            setOnClickListener { anchor ->
+                                val now = Instant.now()
+                                val zone = ZoneId.systemDefault()
+                                val dates = generateSequence(reminder) { it.nextInSeries(now, zone) }
+                                    .drop(1).take(3).map { signalFormatter.dateTime(it.eventAt) }.toList()
+                                tips.show(anchor, card, period, dates)
+                            }
+                        }, LinearLayout.LayoutParams(dp(36), dp(36)))
+                    }
                 })
             }
             list.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(4) })

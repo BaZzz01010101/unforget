@@ -27,6 +27,23 @@ class AdaptiveLayoutTest {
         layout(0, 0, measuredWidth, measuredHeight)
     }
 
+    @Test fun onlyOverflowingAlertsExposeATapTarget() = instrumentation.runOnMainSync {
+        val ctx = context(1f)
+        val alerts = List(3) { AlertLabel("12:0$it", "12:0$it") }
+        var clicks = 0
+        val row = AlertLine(ctx, alerts, ACCENT) { clicks++ }
+        row.fit(100, 32)
+        assertNull(row.tooltipText)
+        assertFalse(row.getChildAt(0).isClickable)
+        val more = row.getChildAt(1)
+        assertEquals(View.VISIBLE, more.visibility)
+        assertTrue(more.width > 0)
+        more.performClick()
+        assertEquals(1, clicks)
+        row.fit(480, 32)
+        assertEquals(View.GONE, more.visibility)
+    }
+
     @Test fun closeHandlesDrawInNarrowDialogs() = instrumentation.runOnMainSync {
         val ctx = context(2f)
         val slider = HoursSlider(ctx, DayWindow(660, 675), null)
