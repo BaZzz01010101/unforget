@@ -22,7 +22,14 @@ internal class ReminderText(private val context: android.content.Context,
     private val shortDay by lazy { datePattern("EMMMd") }
     private val shortDayWithYear by lazy { datePattern("yEMMMd") }
 
-    fun heading(today: LocalDate): String = shortDay.format(today).replaceFirstChar { it.titlecase(locale) }
+    // Strip the month abbreviation's dot, preserving the year suffix and other punctuation.
+    private val monthDot = Regex("""(?<=\p{L}{3})\.""")
+    private fun DateTimeFormatter.dateText(day: LocalDate): String {
+        val value = format(day)
+        return if (locale.language == "ru") value.replace(monthDot, "") else value
+    }
+
+    fun heading(today: LocalDate): String = shortDay.dateText(today).replaceFirstChar { it.titlecase(locale) }
 
     fun section(day: LocalDate, today: LocalDate): String = when {
         day < today -> text(R.string.earlier)
@@ -48,7 +55,7 @@ internal class ReminderText(private val context: android.content.Context,
         return when (date) {
             today -> text(R.string.today).lowercase(locale)
             today.plusDays(1) -> text(R.string.tomorrow).lowercase(locale)
-            else -> (if (date.year == today.year) sameYear else otherYear).format(date)
+            else -> (if (date.year == today.year) sameYear else otherYear).dateText(date)
         }
     }
 
@@ -95,19 +102,20 @@ internal class ReminderText(private val context: android.content.Context,
         if (times.singleOrNull() == reminder.eventAt) return emptyList()
         val zone = ZoneId.systemDefault()
         val previousDay = Instant.ofEpochMilli(reminder.eventAt).atZone(zone).toLocalDate().minusDays(1)
-        return times.map { time ->
+        return times.mapIndexed { index, time ->
             val delta = time - reminder.eventAt
             if (delta < -3 * 3_600_000L) {
                 val at = Instant.ofEpochMilli(time).atZone(zone)
                 val day = at.toLocalDate()
                 val hour = clock.format(at)
                 val label = if (day == previousDay) text(R.string.eve_at, hour)
-                    else text(R.string.date_at_time, alertDate.format(day), hour)
-                AlertLabel(label, label, "${alertDate.format(day)} $hour")
+                    else text(R.string.date_at_time, alertDate.dateText(day), hour)
+                val sameDay = index > 0 && Instant.ofEpochMilli(times[index - 1]).atZone(zone).toLocalDate() == day
+                if (sameDay) AlertLabel(hour, label) else AlertLabel(label, label, "${alertDate.dateText(day)} $hour")
             } else {
                 val offset = alertOffset(delta)
                 if (offset != null) AlertLabel(offset.first, offset.second)
-                else AlertLabel(text(R.string.at_event), text(R.string.at_event))
+                else AlertLabel(clock.format(Instant.ofEpochMilli(time).atZone(zone)), text(R.string.at_event))
             }
         }
     }

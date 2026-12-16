@@ -31,12 +31,23 @@ class LocalizedTextTest {
         val r = Reminder(1, "Call", at, at - 2880 * 60000L, alerts = rules)
         val labels = formats.alertLabels(r).map { it.text }
         assertTrue(labels.first().contains("30") && labels.first().contains("20:00") && !labels.first().contains("2027"))
-        assertEquals(listOf("Накануне в 21:00", "−3ч", "−15м", "В момент события"), labels.drop(1))
+        assertEquals(listOf("Накануне в 21:00", "−3ч", "−15м", "20:00"), labels.drop(1))
         val next = r.acknowledge()!!
         assertEquals(labels.drop(1), formats.alertLabels(next).map { it.text })
         val moved = next.snoozeUntil(at - 180 * 60000L)
         assertEquals(labels.drop(2), formats.alertLabels(moved).map { it.text })
         assertTrue(formats.alertLabels(r.copy(alerts = emptyList(), nextAlertAt = at - 180 * 60000L - 1)).single().text.contains("16:59"))
+    }
+
+    @Test fun compactDatesKeepTheDayAndOmitRepeatedMonths() {
+        val day = LocalDate.of(2026, 12, 23)
+        val at = day.atTime(18, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val r = Reminder(1, "Call", at, at - 360 * 60000L, alerts = listOf(AlertRule(360), AlertRule(240), AlertRule()))
+        val labels = formats.alertLabels(r)
+        assertFalse(formats.heading(day).contains("дек."))
+        assertFalse(labels.first().text.contains("дек."))
+        assertEquals(listOf("14:00", "18:00"), labels.drop(1).map { it.text })
+        assertEquals("В момент события", labels.last().spoken)
     }
 
     @Test fun listTimesUseEventUntilItStartsAndSignalForTimers() {

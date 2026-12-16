@@ -213,7 +213,9 @@ class MainActivity : LocalizedActivity() {
                     val alerts = signalFormatter.alertLabels(reminder)
                     if (alerts.isNotEmpty()) {
                         val color = if (reminder.nextAlertAt > reminder.eventAt) ALERT else ACCENT
-                        fill(AlertLine(this@MainActivity, alerts, color))
+                        fill(AlertLine(this@MainActivity, alerts, color).apply {
+                            setOnClickListener { card.performClick() }
+                        })
                     }
                 }
                 val signal = label("", SIZE_BODY, MUTED).apply { setPadding(0, dp(2), 0, 0) }
