@@ -208,7 +208,14 @@ class MainActivity : LocalizedActivity() {
                     maxLines = 2
                     ellipsize = TextUtils.TruncateAt.END
                 })
-                if (!reminder.timer) fill(eventTiming(reminder))
+                if (!reminder.timer) {
+                    fill(label(signalFormatter.dateTime(reminder.eventAt), SIZE_BODY, MUTED))
+                    val alerts = signalFormatter.alertLabels(reminder)
+                    if (alerts.isNotEmpty()) {
+                        val color = if (reminder.nextAlertAt > reminder.eventAt) ALERT else ACCENT
+                        fill(AlertLine(this@MainActivity, alerts, color))
+                    }
+                }
                 val signal = label("", SIZE_BODY, MUTED).apply { setPadding(0, dp(2), 0, 0) }
                 signals[reminder] = signal
                 updateSignal(reminder, signal, System.currentTimeMillis())
@@ -231,34 +238,6 @@ class MainActivity : LocalizedActivity() {
                 })
             }
             list.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(4) })
-        }
-    }
-
-    private fun eventTiming(reminder: Reminder): View {
-        val date = label(signalFormatter.dateTime(reminder.eventAt), SIZE_BODY, MUTED)
-        val (offset, description) = signalFormatter.alertOffset(reminder.nextAlertAt - reminder.eventAt)
-            ?: return date
-        val color = if (reminder.nextAlertAt > reminder.eventAt) ALERT else ACCENT
-        val badge = label(offset, SIZE_BODY, color, medium = true).apply {
-            setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_alert_offset, 0, 0, 0)
-            compoundDrawableTintList = ColorStateList.valueOf(color)
-            compoundDrawablePadding = dp(3)
-            contentDescription = description
-        }
-        return object : LinearLayout(this@MainActivity) {
-            init {
-                gravity = Gravity.CENTER_VERTICAL
-                addView(date, LayoutParams(-2, -2))
-                addView(badge, LayoutParams(-2, -2))
-            }
-
-            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-                val gap = dp(10)
-                val stack = date.naturalWidth() + gap + badge.naturalWidth() > MeasureSpec.getSize(widthMeasureSpec)
-                orientation = if (stack) VERTICAL else HORIZONTAL
-                (badge.layoutParams as LayoutParams).leftMargin = if (stack) 0 else gap
-                super.onMeasure(widthMeasureSpec, heightMeasureSpec)
-            }
         }
     }
 

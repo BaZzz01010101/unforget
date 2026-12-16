@@ -5,6 +5,17 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class FormatsTest {
+    @Test fun alertRowsOnlyDropWholeEntries() {
+        val labels = listOf("aaaa", "bb", "ccc").map { AlertLabel(it, it) }
+        fun fit(width: Int) = fitAlerts(labels) { it.length <= width }
+        assertEquals("aaaa, bb, ccc", fit(13))
+        assertEquals("aaaa, bb, …", fit(12))
+        assertEquals("aaaa, …", fit(10))
+        assertEquals("aaaa, …", fit(7))
+        assertEquals("…", fit(6))
+        assertEquals("short, …", fitAlerts(listOf(AlertLabel("very long", "", "short"), labels[1])) { it.length <= 8 })
+    }
+
 
     @Test
     fun titlesStartWithACapitalLetter() {

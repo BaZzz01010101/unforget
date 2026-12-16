@@ -16,6 +16,7 @@ internal class ReminderText(private val context: android.content.Context,
 
     private val locale = context.resources.configuration.locales[0]
     val clock = DateTimeFormatter.ofPattern(if (use24) "HH:mm" else "h:mm a", locale)
+    private val alertDate by lazy { datePattern("MMMd") }
     private val longDay by lazy { datePattern("EMMMMd") }
     private val longDayWithYear by lazy { datePattern("yEMMMMd") }
     private val shortDay by lazy { datePattern("EMMMd") }
@@ -86,6 +87,29 @@ internal class ReminderText(private val context: android.content.Context,
         if (untilSignal <= 0) return if (timer) text(R.string.timer_due) else null
         val interval = countdown(untilSignal) ?: duration((untilSignal + 30_000) / 60_000)
         return text(R.string.signal_countdown, interval)
+    }
+
+    fun alertLabels(reminder: Reminder): List<AlertLabel> {
+        if (reminder.timer) return emptyList()
+        val times = (listOf(reminder.nextAlertAt) + reminder.deadlines().drop(reminder.alertIndex + 1)).distinct().sorted()
+        if (times.singleOrNull() == reminder.eventAt) return emptyList()
+        val zone = ZoneId.systemDefault()
+        val previousDay = Instant.ofEpochMilli(reminder.eventAt).atZone(zone).toLocalDate().minusDays(1)
+        return times.map { time ->
+            val delta = time - reminder.eventAt
+            if (delta < -3 * 3_600_000L) {
+                val at = Instant.ofEpochMilli(time).atZone(zone)
+                val day = at.toLocalDate()
+                val hour = clock.format(at)
+                val label = if (day == previousDay) text(R.string.eve_at, hour)
+                    else text(R.string.date_at_time, alertDate.format(day), hour)
+                AlertLabel(label, label, "${alertDate.format(day)} $hour")
+            } else {
+                val offset = alertOffset(delta)
+                if (offset != null) AlertLabel(offset.first, offset.second)
+                else AlertLabel(text(R.string.at_event), text(R.string.at_event))
+            }
+        }
     }
 
     /** The next signal can cross the event time after a snooze. */

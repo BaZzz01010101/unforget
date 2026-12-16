@@ -24,6 +24,21 @@ class LocalizedTextTest {
         assertNull(formats.nextPlanned(r))
     }
 
+    @Test fun alertListUsesCalendarDatesAndKeepsOnlyPendingSignals() {
+        val zone = java.time.ZoneId.systemDefault()
+        val at = LocalDate.of(2028, 1, 1).atTime(20, 0).atZone(zone).toInstant().toEpochMilli()
+        val rules = listOf(AlertRule(2880), AlertRule(1380), AlertRule(180), AlertRule(15), AlertRule())
+        val r = Reminder(1, "Call", at, at - 2880 * 60000L, alerts = rules)
+        val labels = formats.alertLabels(r).map { it.text }
+        assertTrue(labels.first().contains("30") && labels.first().contains("20:00") && !labels.first().contains("2027"))
+        assertEquals(listOf("Накануне в 21:00", "−3ч", "−15м", "В момент события"), labels.drop(1))
+        val next = r.acknowledge()!!
+        assertEquals(labels.drop(1), formats.alertLabels(next).map { it.text })
+        val moved = next.snoozeUntil(at - 180 * 60000L)
+        assertEquals(labels.drop(2), formats.alertLabels(moved).map { it.text })
+        assertTrue(formats.alertLabels(r.copy(alerts = emptyList(), nextAlertAt = at - 180 * 60000L - 1)).single().text.contains("16:59"))
+    }
+
     @Test fun listTimesUseEventUntilItStartsAndSignalForTimers() {
         assertNull(formats.alertOffset(0))
         assertEquals("−1ч\u00a030м", formats.alertOffset(-90 * 60_000L)?.first)
