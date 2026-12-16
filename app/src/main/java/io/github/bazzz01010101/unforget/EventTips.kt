@@ -6,7 +6,7 @@ import android.view.ViewTreeObserver
 import android.widget.FrameLayout
 
 /** A single in-window tip, anchored to the list even while it scrolls or reflows. */
-internal class EventTips(private val host: FrameLayout) {
+internal class EventTips(private val host: FrameLayout, private val microphone: View) {
     private var panel: View? = null
     private var close: Runnable? = null
 
@@ -41,8 +41,11 @@ internal class EventTips(private val host: FrameLayout) {
         }
         if (!locate()) return@with
         val margin = dp(8)
-        val above = bounds.top > host.height - bounds.bottom
-        val space = if (above) bounds.top else host.height - bounds.bottom
+        // Leave the floating voice button exposed even with large text.
+        val below = microphone.top - bounds.bottom
+        val above = bounds.top > below
+        val space = if (above) minOf(bounds.top, microphone.top) else below
+        val lift = if (above) bounds.top - space else 0
         val width = minOf(dp(304), host.width - 2 * margin)
         if (width <= 0 || space <= 2 * margin) return@with
         val body = column().apply {
@@ -66,7 +69,7 @@ internal class EventTips(private val host: FrameLayout) {
         val follow = ViewTreeObserver.OnPreDrawListener {
             if (locate() && host.width >= width + 2 * margin) {
                 val x = (center - width / 2).coerceIn(margin, host.width - width - margin)
-                val y = if (above) bounds.top - margin - panel.height else bounds.bottom + margin
+                val y = if (above) bounds.top - lift - margin - panel.height else bounds.bottom + margin
                 panel.translationX = x.toFloat()
                 panel.translationY = y.toFloat()
             } else {

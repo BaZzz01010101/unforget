@@ -18,7 +18,6 @@ import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupWindow
-import android.widget.ScrollView
 import android.widget.TextView
 import java.time.Instant
 import java.time.LocalDate
@@ -57,16 +56,7 @@ class MainActivity : LocalizedActivity() {
         root.fill(actions)
         list = column().apply { setPadding(dp(6), dp(4), dp(6), dp(96)) }
         val content = FrameLayout(this)
-        tips = EventTips(content)
-        val events = object : ScrollView(this) {
-            override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
-                // Let the scroll view own this entire gesture instead of a card or checkbox.
-                val scrolling = super.onInterceptTouchEvent(event)
-                return scrolling || (event.actionMasked == MotionEvent.ACTION_DOWN && dismissingTip)
-            }
-        }
-        events.addView(list)
-        content.addView(events, FrameLayout.LayoutParams(-1, -1))
+        content.addView(scroll(list), FrameLayout.LayoutParams(-1, -1))
         val microphone = ImageButton(this).apply {
             setImageResource(R.drawable.ic_voice)
             imageTintList = ColorStateList.valueOf(WHITE)
@@ -77,6 +67,7 @@ class MainActivity : LocalizedActivity() {
             elevation = dp(6).toFloat()
             setOnClickListener { startActivity(EditorActivity.intent(this@MainActivity, voice = true)) }
         }
+        tips = EventTips(content, microphone)
         content.addView(microphone, FrameLayout.LayoutParams(dp(56), dp(56), Gravity.BOTTOM or Gravity.END).apply {
             rightMargin = dp(16)
             bottomMargin = dp(16)
@@ -218,6 +209,8 @@ class MainActivity : LocalizedActivity() {
                 minimumHeight = dp(72)
                 setPadding(dp(4), dp(8), dp(4), dp(8))
                 background = ripple(surface(if (chosen) PALE else SURFACE, 8, edge), null)
+                // Child controls handle taps first. Only the card itself skips the dismissal tap.
+                setOnTouchListener { _, _ -> dismissingTip }
                 setOnClickListener { startActivity(AlertActivity.intent(this@MainActivity, reminder.id, fromList = true)) }
             }
             card.addView(CheckBox(this).apply {
