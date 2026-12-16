@@ -17,6 +17,7 @@ class DriveFilesTest {
         for (i in 1..6) files.put(JSONObject().put("id", "id$i")
             .put("createdTime", "2026-03-0${i}T09:00:00Z").put("sha256Checksum", "older")
             .put("appProperties", JSONObject().put("source", if (i == 1) "other" else "local")))
+        files.getJSONObject(5).getJSONObject("appProperties").put("count", "12")
         var verified = false
         val drive = DriveFiles { method, path, type, body ->
             when (method) {
@@ -29,6 +30,7 @@ class DriveFilesTest {
                     val content = body!!.decodeToString()
                     assertTrue(content.contains("appDataFolder"))
                     assertTrue(content.contains(snapshot.encode()))
+                    assertTrue(content.contains("\"count\":\"1\""))
                     JSONObject().put("sha256Checksum", if (verified) checksum else "invalid").toString().toByteArray()
                 }
                 else -> {
@@ -38,6 +40,9 @@ class DriveFilesTest {
                 }
             }
         }
+        val copies = drive.list()
+        assertEquals(12, copies.first().count)
+        assertNull(copies.last().count)
         assertTrue(runCatching { drive.save(snapshot, "local") }.isFailure)
         assertTrue(deleted.isEmpty())
         verified = true

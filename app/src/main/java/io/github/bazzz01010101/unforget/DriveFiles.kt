@@ -9,7 +9,7 @@ import java.time.Instant
 import java.util.UUID
 import org.json.JSONObject
 
-internal data class DriveCopy(val id: String, val created: Long, val source: String, val checksum: String)
+internal data class DriveCopy(val id: String, val created: Long, val source: String, val checksum: String, val count: Int? = null)
 
 internal class DriveHttpError(val status: Int) : IOException("Drive HTTP $status")
 
@@ -76,7 +76,7 @@ internal class DriveFiles(private val transport: DriveTransport) {
                 val id = item.getString("id")
                 if (!id.matches(Regex("[A-Za-z0-9_-]+")) || !properties.has("source")) continue
                 copies += DriveCopy(id, Instant.parse(item.getString("createdTime")).toEpochMilli(),
-                    properties.getString("source"), item.getString("sha256Checksum"))
+                    properties.getString("source"), item.getString("sha256Checksum"), properties.optInt("count", -1).takeIf { it >= 0 })
             }
             page = result.optString("nextPageToken").takeIf { it.isNotBlank() }?.let {
                 "&pageToken=" + java.net.URLEncoder.encode(it, "UTF-8")
@@ -101,7 +101,7 @@ internal class DriveFiles(private val transport: DriveTransport) {
         if (previous.firstOrNull()?.checksum == digest) return
         val boundary = UUID.randomUUID().toString()
         val meta = JSONObject().put("name", FILE_NAME).put("parents", org.json.JSONArray().put("appDataFolder"))
-            .put("appProperties", JSONObject().put("source", source))
+            .put("appProperties", JSONObject().put("source", source).put("count", backup.events.size.toString()))
         val body = "--$boundary\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n$meta\r\n" +
             "--$boundary\r\nContent-Type: application/json\r\n\r\n$json\r\n--$boundary--\r\n"
         val response = transport.request("POST", "/upload$API/files?uploadType=multipart&fields=id,sha256Checksum",
