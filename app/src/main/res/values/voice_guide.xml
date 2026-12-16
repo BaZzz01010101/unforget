@@ -15,6 +15,7 @@
         <item>Renew insurance in two months at 10</item>
     </string-array>
     <string-array name="phrases_advance">
+        <item>Meeting tomorrow at 8 PM, remind me an hour before and the day before at 9 PM</item>
         <item>Meeting on Tuesday at 1 PM, remind me half an hour before</item>
     </string-array>
     <string-array name="phrases_repeat">

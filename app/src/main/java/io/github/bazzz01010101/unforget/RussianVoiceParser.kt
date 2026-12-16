@@ -75,7 +75,29 @@ internal object RussianVoiceParser : VoiceParser {
     private data class ClockHit(val range: IntRange, val hour: Int, val minute: Int, val period: String, val fixed: Boolean = false)
 
     /** [waking] are the hours a repeat within a day runs in when the phrase names none. */
+    private val alertVerb = Regex("""(?<![\p{L}])$advanceVerb\s+""", RegexOption.IGNORE_CASE)
+    private val alertSeparator = Regex("""\s*,\s*(?:и\s+)?|\s+и\s+(?=за\s|накануне|с вечера|утром|в день|в момент)""", RegexOption.IGNORE_CASE)
+    private val leadPart = Regex("""за\s+($amount)""")
+    private val dayClock = Regex("""(накануне|с вечера|за (?:один |1 )?день|утром|в день события)\s+(в .+)""")
+
+    private fun alertPart(text: String): AlertRule? {
+        if (text == "в момент события") return AlertRule()
+        leadPart.matchEntire(text)?.let { return interval(it.groupValues[1]).alertRule() }
+        val (day, token) = dayClock.matchEntire(text)?.destructured ?: return null
+        val hit = findClock(token) ?: return null
+        if (hit.range != token.indices) return null
+        val period = hit.period.ifEmpty { if (day == "с вечера") "вечером" else "" }
+        val days = if (day == "утром" || day == "в день события") 0 else 1
+        return AlertRule(clock = LocalTime.of(hourOf(hit.hour, period), hit.minute), days = days)
+    }
+
     override fun parse(input: String, now: ZonedDateTime, defaultTime: LocalTime?, waking: DayWindow): Draft {
+        val list = parseAlertList(input, alertVerb, alertSeparator, ::alertPart)
+        if (list != null) return parseSingle(list.first, now, defaultTime, waking).withAlerts(list.second, now.zone)
+        return parseSingle(input, now, defaultTime, waking)
+    }
+
+    private fun parseSingle(input: String, now: ZonedDateTime, defaultTime: LocalTime?, waking: DayWindow): Draft {
         var title = input.trim()
         fun remove(range: IntRange) {
             title = title.replaceRange(range, " ")

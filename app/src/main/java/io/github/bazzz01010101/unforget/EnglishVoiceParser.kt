@@ -114,7 +114,29 @@ internal object EnglishVoiceParser : VoiceParser {
         }
     }
 
+    private val alertVerb = Regex("""\b(?:remind me|notify me|alert me)\s+""", RegexOption.IGNORE_CASE)
+    private val alertSeparator = Regex("""\s*,\s*(?:and\s+)?|\s+and\s+(?!a half)""", RegexOption.IGNORE_CASE)
+    private val dayClock = Regex("""(?:the )?(day before|evening before|morning of|same day) at (${EnglishWords.clock})""")
+
+    private fun alertPart(text: String): AlertRule? {
+        if (text == "at the event") return AlertRule()
+        val previous = dayClock.matchEntire(text)
+        if (previous != null) {
+            val (day, token) = previous.destructured
+            val clock = EnglishWords.time(token, if (day == "evening before") "evening" else "") ?: return null
+            return AlertRule(clock = clock.value, days = if (day.endsWith("before")) 1 else 0)
+        }
+        val span = warning.matchEntire(text)?.groupValues?.get(1) ?: return null
+        return interval(span)?.alertRule()
+    }
+
     override fun parse(input: String, now: ZonedDateTime, defaultTime: LocalTime?, waking: DayWindow): Draft {
+        val list = parseAlertList(input, alertVerb, alertSeparator, ::alertPart)
+        if (list != null) return parseSingle(list.first, now, defaultTime, waking).withAlerts(list.second, now.zone)
+        return parseSingle(input, now, defaultTime, waking)
+    }
+
+    private fun parseSingle(input: String, now: ZonedDateTime, defaultTime: LocalTime?, waking: DayWindow): Draft {
         val phrase = EnglishPhrase(input)
         val today = now.toLocalDate()
         if (ambiguousDate.containsMatchIn(input)) return Draft(input)

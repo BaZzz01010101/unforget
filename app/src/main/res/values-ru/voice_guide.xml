@@ -15,6 +15,7 @@
         <item>Через два месяца в 10 продлить полис</item>
     </string-array>
     <string-array name="phrases_advance">
+        <item>Встреча завтра в 20:00, предупреди за час и накануне в 21:00</item>
         <item>Во вторник в 13:00 встреча, предупреди за полчаса</item>
     </string-array>
     <string-array name="phrases_repeat">
