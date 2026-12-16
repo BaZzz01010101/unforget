@@ -235,12 +235,13 @@ class MainActivity : LocalizedActivity() {
     }
 
     private fun eventTiming(reminder: Reminder): View {
-        val date = label(signalFormatter.dateTime(reminder.eventAt), SIZE_BODY,
-            if (reminder.fired) ALERT else MUTED, medium = reminder.fired)
+        val date = label(signalFormatter.dateTime(reminder.eventAt), SIZE_BODY, MUTED)
         val (offset, description) = signalFormatter.alertOffset(reminder.nextAlertAt - reminder.eventAt)
             ?: return date
-        val badge = label(offset, SIZE_BODY, ACCENT, medium = true).apply {
+        val color = if (reminder.nextAlertAt > reminder.eventAt) ALERT else ACCENT
+        val badge = label(offset, SIZE_BODY, color, medium = true).apply {
             setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_alert_offset, 0, 0, 0)
+            compoundDrawableTintList = ColorStateList.valueOf(color)
             compoundDrawablePadding = dp(3)
             contentDescription = description
         }

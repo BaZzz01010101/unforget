@@ -29,6 +29,14 @@ class LocalizedTextTest {
         assertEquals("Сигнал через 1 д", formats.listCountdown(-1, 86_400_000, true))
     }
 
+    @Test fun unansweredAlertsAccumulateFromEventTime() {
+        val event = Reminder(1, "Call", 0L, 0L)
+        val first = event.fireIfDue(0, 5)!!
+        val second = first.fireIfDue(300_000, 5)!!
+        assertEquals("+5м", formats.alertOffset(first.nextAlertAt - first.eventAt)?.first)
+        assertEquals("+10м", formats.alertOffset(second.nextAlertAt - second.eventAt)?.first)
+    }
+
     @Test fun overnightLabels() {
         val lateNights = Recurrence(Frequency.HOURS, 1, Recurrence.WORKWEEK,
             from = LocalTime.of(21, 0), until = LocalTime.of(1, 0))
