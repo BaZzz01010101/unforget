@@ -3,15 +3,27 @@ package io.github.bazzz01010101.unforget
 import android.graphics.Rect
 import android.view.View
 import android.view.ViewTreeObserver
-import android.view.accessibility.AccessibilityManager
 import android.widget.FrameLayout
 
 /** A single in-window tip, anchored to the list even while it scrolls or reflows. */
 internal class EventTips(private val host: FrameLayout) {
+    private var panel: View? = null
     private var close: Runnable? = null
 
     fun dismiss() { close?.run() }
-    fun pauseTimeout() { close?.let { host.removeCallbacks(it) } }
+
+    /** Window coordinates match the initial pointer delivered to the activity. */
+    fun dismissOutside(x: Float, y: Float): Boolean {
+        val tip = panel ?: return false
+        val location = IntArray(2)
+        tip.getLocationInWindow(location)
+        if (x >= location[0] && x < location[0] + tip.width &&
+            y >= location[1] && y < location[1] + tip.height) return false
+
+        // Keep following the card until the fade finishes, even during a drag.
+        if (tip.alpha == 1f) tip.animate().alpha(0f).setDuration(160).withEndAction(close).start()
+        return true
+    }
 
     fun show(anchor: View, card: View, heading: String, entries: List<String>): Unit = with(host.context) {
         dismiss()
@@ -63,15 +75,13 @@ internal class EventTips(private val host: FrameLayout) {
             true
         }
         host.viewTreeObserver.addOnPreDrawListener(follow)
-        val timeout = getSystemService(AccessibilityManager::class.java)
-            .getRecommendedTimeoutMillis(6000, AccessibilityManager.FLAG_CONTENT_TEXT)
-        val cleanup = Runnable {
+        this@EventTips.panel = panel
+        close = Runnable {
+            panel.animate().cancel()
             host.viewTreeObserver.removeOnPreDrawListener(follow)
             host.removeView(panel)
-            close?.let { host.removeCallbacks(it) }
+            this@EventTips.panel = null
             close = null
         }
-        close = cleanup
-        host.postDelayed(cleanup, timeout.toLong())
     }
 }

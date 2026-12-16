@@ -18,6 +18,7 @@ import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupWindow
+import android.widget.ScrollView
 import android.widget.TextView
 import java.time.Instant
 import java.time.LocalDate
@@ -28,6 +29,7 @@ class MainActivity : LocalizedActivity() {
     private val signals = mutableMapOf<Reminder, TextView>()
     private val signalFormatter by lazy { formats }
     private lateinit var tips: EventTips
+    private var dismissingTip = false
     private lateinit var list: LinearLayout
     private lateinit var actions: LinearLayout
     private val store by lazy { ReminderStore(this) }
@@ -56,7 +58,15 @@ class MainActivity : LocalizedActivity() {
         list = column().apply { setPadding(dp(6), dp(4), dp(6), dp(96)) }
         val content = FrameLayout(this)
         tips = EventTips(content)
-        content.addView(scroll(list), FrameLayout.LayoutParams(-1, -1))
+        val events = object : ScrollView(this) {
+            override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
+                // Let the scroll view own this entire gesture instead of a card or checkbox.
+                val scrolling = super.onInterceptTouchEvent(event)
+                return scrolling || (event.actionMasked == MotionEvent.ACTION_DOWN && dismissingTip)
+            }
+        }
+        events.addView(list)
+        content.addView(events, FrameLayout.LayoutParams(-1, -1))
         val microphone = ImageButton(this).apply {
             setImageResource(R.drawable.ic_voice)
             imageTintList = ColorStateList.valueOf(WHITE)
@@ -95,10 +105,8 @@ class MainActivity : LocalizedActivity() {
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        // Close the previous tip before this touch can generate a new click.
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) tips.pauseTimeout()
-        if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
-            tips.dismiss()
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            dismissingTip = tips.dismissOutside(event.x, event.y)
         }
         return super.dispatchTouchEvent(event)
     }
