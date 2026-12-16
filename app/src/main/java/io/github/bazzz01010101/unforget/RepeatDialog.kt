@@ -8,6 +8,8 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.SeekBar
+import android.widget.TextView
+import android.util.TypedValue
 import java.time.DayOfWeek
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -183,38 +185,17 @@ internal fun Activity.editRecurrence(initial: Recurrence, start: LocalDateTime, 
             }
         }
     }
-    val chipRow = object : android.widget.GridLayout(this) {
-        init {
-            for (chip in chips) addView(chip)
+    val chipRow = dayRow(chips)
+    val dayShortcuts = dayRow(listOf(
+        R.string.workweek to Recurrence.WORKWEEK,
+        R.string.weekend to Recurrence.WEEKEND,
+        R.string.all_days to ALL_DAYS
+    ).map { (caption, set) ->
+        button(getString(caption), ButtonStyle.TEXT) {
+            days = set
+            refresh()
         }
-
-        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-            val width = View.MeasureSpec.getSize(widthMeasureSpec)
-            val minimum = maxOf(dp(48), chips.maxOf { it.naturalWidth() } + dp(8))
-            val columns = if (width >= 7 * minimum) 7 else (width / minimum).coerceIn(1, 4)
-            if (columnCount != columns) {
-                for (chip in chips) chip.layoutParams = LayoutParams()
-                columnCount = columns
-                for ((i, chip) in chips.withIndex()) {
-                    chip.minHeight = dp(48)
-                    chip.layoutParams = LayoutParams(spec(i / columns), spec(i % columns, 1f)).apply {
-                        this.width = 0
-                        setMargins(dp(2), dp(2), dp(2), dp(2))
-                        setGravity(Gravity.FILL_HORIZONTAL)
-                    }
-                }
-            }
-            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
-        }
-    }
-    val dayShortcuts = AdaptiveRow(this).apply {
-        for ((caption, set) in listOf(getString(R.string.workweek) to Recurrence.WORKWEEK, getString(R.string.weekend) to Recurrence.WEEKEND, getString(R.string.all_days) to ALL_DAYS)) {
-            addView(button(caption, ButtonStyle.TEXT) {
-                days = set
-                refresh()
-            })
-        }
-    }
+    })
     val daysBlock = column().apply {
         setPadding(0, dp(12), 0, 0)
         fill(chipRow)
@@ -296,7 +277,8 @@ internal fun Activity.editRecurrence(initial: Recurrence, start: LocalDateTime, 
             val on = DayOfWeek.of(index + 1) in days
             chip.isSelected = on
             chip.setTextColor(if (on) WHITE else INK)
-            chip.background = ripple(if (on) surface(ACCENT, 12) else surface(SURFACE, 12, FIELD_EDGE), null)
+            val shape = if (on) surface(ACCENT, 10) else surface(SURFACE, 10, FIELD_EDGE)
+            chip.background = InsetDrawable(ripple(shape, null), dp(2), dp(6), dp(2), dp(6))
         }
 
         monthField.view.visibility = if (frequency == Frequency.MONTHS) View.VISIBLE else View.GONE
@@ -328,4 +310,27 @@ internal fun Activity.editRecurrence(initial: Recurrence, start: LocalDateTime, 
         confirm.available(issue == null)
     }
     refresh()
+}
+
+// Keep the full cell tappable. Fit the longest label once for the whole row.
+private fun Activity.dayRow(cells: List<TextView>) = object : LinearLayout(this) {
+    private val preferred = cells.first().textSize
+    private val widest = cells.maxOf { it.paint.measureText(it.text.toString()) }
+
+    init {
+        isBaselineAligned = false
+        cells.forEach {
+            it.setPadding(0, 0, 0, 0)
+            it.maxLines = 1
+            it.includeFontPadding = false
+            addView(it, LayoutParams(0, dp(48), 1f))
+        }
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val cell = MeasureSpec.getSize(widthMeasureSpec) / cells.size
+        val scale = minOf(1f, (cell - dp(8)).coerceAtLeast(1) / widest, dp(25) / preferred)
+        for (label in cells) label.setTextSize(TypedValue.COMPLEX_UNIT_PX, preferred * scale)
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
 }
