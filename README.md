@@ -40,8 +40,8 @@ To get updates automatically, install [Obtainium](https://github.com/ImranR98/Ob
 Raise `versionCode` and `versionName` in `app/build.gradle.kts`, commit, then push a tag with the same version:
 
 ```sh
-git tag v0.1.30
-git push origin main v0.1.30
+git tag v0.1.31
+git push origin main v0.1.31
 ```
 
 The [Release workflow](.github/workflows/release.yml) checks that the tag matches `versionName`, runs the tests and lint, builds the release APK, signs it and publishes it on the Releases page. The signing key and its password are secrets of the `release` environment, which gives them only to runs for `v*` tags.
@@ -57,6 +57,10 @@ Install JDK 17, Android SDK Platform 36, and Android Build Tools 36.0.0. Set `AN
 The test APK is written to `app/build/outputs/apk/debug/Unforget-<version>-debug.apk`, for example `Unforget-0.1.7-debug.apk`. Debug builds use a development signature.
 
 ## Reminder alerts
+
+Choose **Add reminder** to schedule more alerts for the same event. Try “Meeting tomorrow at 8 PM, remind me an hour before and the day before at 9 PM”. Check the dates in the editor before saving. For repeating events, the previous evening stays at the chosen local time even across daylight saving changes.
+
+Use **Got it** to silence an intermediate alert and keep the next scheduled one. An unanswered intermediate alert sounds up to three times. Snoozing cannot push it past the next planned alert. The final alert repeats until you act. **Done** completes the occurrence, and the flag in the main list lets you complete it early.
 
 Unforget plays the alert sound and vibration itself, using the melody, sound and vibration set in **Settings → Alert**. Android notification settings control only how the alert is shown, so muting the Reminders notification category doesn't silence a reminder. Setting a sound for that category in Android plays it in addition to the Unforget melody.
 
