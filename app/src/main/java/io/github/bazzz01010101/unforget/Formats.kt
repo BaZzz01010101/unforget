@@ -62,11 +62,13 @@ internal class ReminderText(private val context: android.content.Context,
         else -> duration((millis + 30_000) / 60_000)
     }
 
-    fun listCountdown(remaining: Long, timer: Boolean): String? {
-        val interval = countdown(remaining)
-        if (!timer) return interval?.let { text(R.string.event_countdown, it) }
-        if (remaining <= 0) return text(R.string.timer_due)
-        return text(R.string.timer_countdown, interval ?: duration((remaining + 30_000) / 60_000))
+    fun listCountdown(untilEvent: Long, untilSignal: Long, timer: Boolean): String? {
+        if (!timer && untilEvent > 0) {
+            return countdown(untilEvent)?.let { text(R.string.event_countdown, it) }
+        }
+        if (untilSignal <= 0) return if (timer) text(R.string.timer_due) else null
+        val interval = countdown(untilSignal) ?: duration((untilSignal + 30_000) / 60_000)
+        return text(R.string.signal_countdown, interval)
     }
 
     /** The next signal can cross the event time after a snooze. */

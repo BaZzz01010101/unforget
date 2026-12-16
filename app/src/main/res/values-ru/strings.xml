@@ -23,7 +23,7 @@
     <string name="add_hint">Нажми +, чтобы добавить напоминание, или продиктуй его кнопкой с микрофоном.</string>
     <string name="select_item">Выбрать: %1$s</string>
     <string name="event_countdown">Через %1$s</string>
-    <string name="timer_countdown">Сигнал через %1$s</string>
+    <string name="signal_countdown">Сигнал через %1$s</string>
     <string name="timer_due">Время вышло</string>
     <string name="offset_minute">м</string>
     <string name="offset_before">Сигнал за %1$s до события</string>

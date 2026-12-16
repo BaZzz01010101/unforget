@@ -24,7 +24,7 @@
     <string name="add_hint">Tap + to add a reminder or use the microphone to dictate one.</string>
     <string name="select_item">Select %1$s</string>
     <string name="event_countdown">In %1$s</string>
-    <string name="timer_countdown">Alert in %1$s</string>
+    <string name="signal_countdown">Alert in %1$s</string>
     <string name="timer_due">Alert due</string>
     <string name="offset_minute">m</string>
     <string name="offset_before">Alert %1$s before the event</string>

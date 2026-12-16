@@ -14,16 +14,19 @@ class LocalizedTextTest {
     private val Recurrence.label get() = formats.recurrence(this)
     private fun at(minutes: Double) = formats.countdown((minutes * 60_000).toLong())
 
-    @Test fun listTimesFollowTheNextSignal() {
+    @Test fun listTimesUseEventUntilItStartsAndSignalForTimers() {
         assertNull(formats.alertOffset(0))
         assertEquals("−1ч\u00a030м", formats.alertOffset(-90 * 60_000L)?.first)
         assertEquals("+20м", formats.alertOffset(20 * 60_000L)?.first)
         assertEquals("−15с", formats.alertOffset(-15_000)?.first)
-        assertEquals("Сигнал через 3 мин", formats.listCountdown(180_000, true))
-        assertEquals("Через 1 мин", formats.listCountdown(89_999, false))
-        assertEquals("Через 59 с", formats.listCountdown(59_999, false))
-        assertNull(formats.listCountdown(86_400_000, false))
-        assertEquals("Сигнал через 1 д", formats.listCountdown(86_400_000, true))
+        assertEquals("Сигнал через 3 мин", formats.listCountdown(600_000, 180_000, true))
+        assertEquals("Через 1 мин", formats.listCountdown(89_999, 30_000, false))
+        assertEquals("Через 59 с", formats.listCountdown(59_999, 900_000, false))
+        assertEquals("Сигнал через 3 мин", formats.listCountdown(0, 180_000, false))
+        assertEquals("Сигнал через 59 с", formats.listCountdown(-1, 59_999, false))
+        assertNull(formats.listCountdown(-1, 0, false))
+        assertNull(formats.listCountdown(86_400_000, 60_000, false))
+        assertEquals("Сигнал через 1 д", formats.listCountdown(-1, 86_400_000, true))
     }
 
     @Test fun overnightLabels() {

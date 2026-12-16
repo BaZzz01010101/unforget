@@ -262,7 +262,7 @@ class MainActivity : LocalizedActivity() {
     }
 
     private fun updateSignal(reminder: Reminder, view: TextView, now: Long) {
-        val text = signalFormatter.listCountdown(reminder.nextAlertAt - now, reminder.timer)
+        val text = signalFormatter.listCountdown(reminder.eventAt - now, reminder.nextAlertAt - now, reminder.timer)
         view.visibility = if (text == null) View.GONE else View.VISIBLE
         if (text != null && view.text != text) view.text = text
     }
