@@ -137,7 +137,8 @@ open class AlertActivity : LocalizedActivity() {
                 super.onMeasure(widthMeasureSpec, heightMeasureSpec)
             }
         }.apply {
-            addView(scroll(details), FrameLayout.LayoutParams(-1, -2, if (fromList) Gravity.TOP else Gravity.CENTER))
+            val viewport = scroll(details).apply { isFillViewport = fromList }
+            addView(viewport, FrameLayout.LayoutParams(-1, if (fromList) -1 else -2, Gravity.CENTER))
             if (snoozeOpen && (!locked || revealed)) {
                 addView(View(this@AlertActivity).apply {
                     setBackgroundColor(SCRIM)

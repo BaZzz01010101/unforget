@@ -42,6 +42,11 @@ internal class ReminderText(private val context: android.content.Context,
         else -> day.year.toString()
     }
 
+    fun eventDay(date: LocalDate) = day(date, longDay, longDayWithYear).replaceFirstChar { it.titlecase(locale) }
+
+    fun beforeEvent(minutes: Long) = text(R.string.before_event, duration(minutes))
+    fun atEvent() = text(R.string.at_event)
+
     fun dateTime(millis: Long): String {
         val time = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault())
         return text(R.string.date_at_time, day(time.toLocalDate(), longDay, longDayWithYear), clock.format(time))

@@ -2,87 +2,91 @@ package io.github.bazzz01010101.unforget
 
 import android.content.Context
 import android.content.res.ColorStateList
-import android.widget.ImageView
+import android.view.Gravity
 import android.widget.LinearLayout
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
+import java.time.ZonedDateTime
 
-/** Show the original plan alongside the progress of this occurrence, without treating retries as alerts. */
 internal fun Context.eventDetails(event: Reminder) = column().apply {
     val formatter = formats
     val zone = ZoneId.systemDefault()
-    val base = Instant.ofEpochMilli(event.eventAt).atZone(event.scheduledZone ?: zone)
-    setPadding(dp(20), dp(28), dp(20), dp(24))
-    fill(label(formatter.title(event), SIZE_HEADLINE, INK, medium = true))
-    gap(8)
-    fill(label(formatter.dateTime(event.eventAt), SIZE_TITLE, INK))
-    if (!event.recurrence.once) {
-        gap(10)
-        fill(label(formatter.recurrence(event.recurrence), SIZE_BODY, ACCENT, medium = true).apply {
-            setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_repeat, 0, 0, 0)
-            compoundDrawableTintList = ColorStateList.valueOf(ACCENT)
-            compoundDrawablePadding = dp(8)
+    val at = Instant.ofEpochMilli(event.eventAt).atZone(zone)
+    setPadding(dp(24), 0, dp(24), dp(20))
+
+    // Take the spare height, but keep the full content scrollable on short screens.
+    addView(column().apply {
+        gravity = Gravity.CENTER
+        setPadding(0, dp(32), 0, dp(32))
+        fill(label(formatter.title(event), SIZE_HEADLINE, INK, medium = true).apply {
+            gravity = Gravity.CENTER
+            isAccessibilityHeading = true
+        })
+        gap(14)
+        fill(label(formatter.eventDay(at.toLocalDate()), SIZE_TITLE, INK).apply { gravity = Gravity.CENTER })
+        gap(4)
+        fill(label(formatter.clock.format(at), 34f, ACCENT, medium = true).apply { gravity = Gravity.CENTER })
+        if (!event.recurrence.once) {
+            gap(12)
+            addView(label(formatter.recurrence(event.recurrence), SIZE_BODY, MUTED).apply {
+                gravity = Gravity.CENTER
+                setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_repeat, 0, 0, 0)
+                compoundDrawableTintList = ColorStateList.valueOf(MUTED)
+                compoundDrawablePadding = dp(6)
+            }, LinearLayout.LayoutParams(-2, -2))
+        }
+    }, LinearLayout.LayoutParams(-1, -2, 1f))
+
+    addDivider()
+    gap(14)
+    fill(label(getString(R.string.alert_list), SIZE_BODY, MUTED, medium = true).apply {
+        setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_alert_offset, 0, 0, 0)
+        compoundDrawableTintList = ColorStateList.valueOf(MUTED)
+        compoundDrawablePadding = dp(8)
+        isAccessibilityHeading = true
+    })
+
+    val base = at.withZoneSameInstant(event.scheduledZone ?: zone)
+    val rules = event.alerts.ifEmpty { listOf(AlertRule(event.advanceMinutes)) }
+    val plan = rules.map { it.at(base).toInstant().toEpochMilli() }.distinct().sorted()
+    val rows = plan.mapIndexed { index, scheduled ->
+        val current = index == event.alertIndex
+        val ringing = current && event.fired
+        val actual = when {
+            ringing -> event.triggeredAt.takeIf { it > 0 } ?: scheduled
+            current -> event.nextAlertAt
+            else -> scheduled
+        }
+        val moved = actual / 60000 != scheduled / 60000
+        val signal = Instant.ofEpochMilli(actual).atZone(zone)
+        val status = when {
+            index < event.alertIndex -> getString(R.string.elapsed_alert)
+            ringing -> getString(R.string.alert_fired)
+            moved -> getString(R.string.alert_delayed)
+            else -> null
+        }
+        val caption = formatter.signalDay(signal, at, moved)
+        val original = if (moved) getString(R.string.original_alert, formatter.dateTime(scheduled)) else null
+        Triple(label(formatter.clock.format(signal), SIZE_BODY, MUTED), listOfNotNull(status, caption).joinToString(" · "), original)
+    }
+    val width = rows.maxOf { it.first.naturalWidth() } + dp(16)
+    for ((time, caption, original) in rows) {
+        gap(8)
+        fill(row().apply {
+            gravity = Gravity.TOP
+            addView(time, LinearLayout.LayoutParams(width, -2))
+            weight(column().apply {
+                fill(label(caption, SIZE_BODY, MUTED))
+                if (original != null) fill(label(original, SIZE_BODY, MUTED))
+            })
         })
     }
-    gap(24)
+}
 
-    val rules = event.alerts.ifEmpty { listOf(AlertRule(event.advanceMinutes)) }
-    val plan = rules.groupBy { it.at(base).toInstant().toEpochMilli() }.toSortedMap()
-    fill(settingsCard(R.string.alert_list) {
-        plan.entries.forEachIndexed { index, (scheduled, group) ->
-            val past = index < event.alertIndex
-            val current = index == event.alertIndex
-            val ringing = current && event.fired
-            val actual = when {
-                ringing -> event.triggeredAt.takeIf { it > 0 } ?: scheduled
-                current -> event.nextAlertAt
-                else -> scheduled
-            }
-            val moved = actual / 60000 != scheduled / 60000
-            val color = when {
-                ringing -> ALERT
-                past -> MUTED
-                current -> ACCENT
-                else -> INK
-            }
-            val caption = group.joinToString(" · ") { rule ->
-                when {
-                    rule.clock != null -> getString(if (rule.days == 1) R.string.eve_at else R.string.same_day_at,
-                        rule.clock.format(formatter.clock))
-                    rule.minutes == 0L -> getString(R.string.at_event)
-                    else -> getString(R.string.before_event, formatter.duration(rule.minutes))
-                }
-            }
-            val status = when {
-                past -> getString(R.string.elapsed_alert)
-                ringing -> getString(R.string.alert_fired)
-                moved -> getString(R.string.alert_delayed)
-                else -> null
-            }
-            if (index > 0) addDivider(dp(52))
-            fill(row().apply {
-                setPadding(dp(16), dp(12), dp(16), dp(12))
-                addView(ImageView(context).apply {
-                    setImageResource(when {
-                        past -> R.drawable.ic_check
-                        moved -> R.drawable.ic_snooze
-                        else -> R.drawable.ic_alert_offset
-                    })
-                    scaleType = ImageView.ScaleType.FIT_CENTER
-                    imageTintList = ColorStateList.valueOf(color)
-                }, LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginEnd = dp(16) })
-                weight(column().apply {
-                    fill(label(formatter.dateTime(actual), SIZE_LARGE, color, medium = current))
-                    gap(3)
-                    if (moved) {
-                        fill(label(status.orEmpty(), SIZE_BODY, MUTED))
-                        val original = getString(R.string.original_alert, formatter.dateTime(scheduled))
-                        fill(label("$original · $caption", SIZE_BODY, MUTED))
-                    } else {
-                        fill(label(listOfNotNull(status, caption).joinToString(" · "), SIZE_BODY, MUTED))
-                    }
-                })
-            })
-        }
-    })
+private fun ReminderText.signalDay(signal: ZonedDateTime, event: ZonedDateTime, moved: Boolean): String? {
+    if (signal.toLocalDate() != event.toLocalDate()) return date(signal.toLocalDate())
+    if (moved) return null
+    val minutes = Duration.between(signal, event).toMinutes()
+    return if (minutes > 0) beforeEvent(minutes) else atEvent()
 }
