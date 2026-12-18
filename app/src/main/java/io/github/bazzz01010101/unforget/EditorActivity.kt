@@ -100,7 +100,7 @@ open class EditorActivity : LocalizedActivity() {
             Draft()
         }
         repeatStart = state?.getString("repeatStart")?.let(LocalDate::parse)
-        draft = draft.copy(alerts = state?.getStringArrayList("alerts")?.map(AlertRule::decode)
+        draft = draft.copy(alerts = state?.getStringArrayList("alerts")?.map(::restoreDraftAlert)
             ?: existing?.alerts.orEmpty())
         if (state != null) {
             signalPoint = EditorPoint(state.getString("signalDate")?.let(LocalDate::parse),
@@ -183,8 +183,7 @@ open class EditorActivity : LocalizedActivity() {
                             anchorDate = if (rule.intraday) first.toLocalDate() else base)
                     }
                     localBox.isChecked = useLocalTime
-                    applyAdvance()
-                    updateFields()
+                    eventEdited()
                 }
             }
         }
@@ -340,13 +339,13 @@ open class EditorActivity : LocalizedActivity() {
 
     /** Moving the event moves the reminder with it, as far ahead as it was; a half-set reminder only gets its gaps filled. */
     private fun eventEdited() {
-        if (signalPoint == EditorPoint() || signalPoint.at(zone) != null) applyAdvance()
-        else signalPoint = signalPoint.fillFrom(eventPoint)
+        signalPoint = signalPoint.afterEventEdit(eventPoint, draft.advanceMinutes, zone)
         updateFields()
     }
 
     private fun signalEdited() {
         val filled = eventPoint.fillFrom(signalPoint)
+        eventOffset = filled.offset
         draft = draft.copy(date = filled.date, time = filled.time)
         updateFields()
     }
@@ -366,6 +365,8 @@ open class EditorActivity : LocalizedActivity() {
         val advance = if (event != null && signal != null) Duration.between(signal, event).toMinutes()
             else draft.advanceMinutes
         draft = draft.copy(advanceMinutes = advance)
+        addAlert.available(draft.alerts.isNotEmpty() || (event != null && signal != null &&
+            !signal.isAfter(event) && advance in 0L..MAX_ADVANCE_MINUTES.toLong()))
         if (draft.alerts.isEmpty()) advanceField.show(when {
             signal != null && event != null && signal > event -> "—"
             advance == 0L -> getString(R.string.at_event)
@@ -393,6 +394,12 @@ open class EditorActivity : LocalizedActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        // Handler delays use uptime, which stops in deep sleep. Recheck wall-clock deadlines.
+        if (::summary.isInitialized) updateFields()
+    }
+
     override fun onDestroy() {
         if (::summary.isInitialized) summary.removeCallbacks(refresh)
         super.onDestroy()
@@ -412,7 +419,6 @@ open class EditorActivity : LocalizedActivity() {
         val rules = draft.alerts
         singleAlert.visibility = if (rules.isEmpty()) View.VISIBLE else View.GONE
         addAlert.visibility = if (timer || event == null) View.GONE else View.VISIBLE
-        addAlert.available(rules.isNotEmpty() || draft.advanceMinutes in 0..MAX_ADVANCE_MINUTES.toLong())
         alertRows.removeAllViews()
         planIndex = 0
         if (rules.isEmpty() || event == null) return null

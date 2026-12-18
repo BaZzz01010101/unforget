@@ -25,6 +25,37 @@ class EditorPointTest {
         assertEquals(picked, picked.fillFrom(picked.copy(time = LocalTime.NOON)))
     }
 
+    @Test fun copyingACompletePointPreservesTheOverlapOffset() {
+        val second = LocalDate.of(2027, 10, 31).atTime(2, 30).atZone(zone).withLaterOffsetAtOverlap()
+        assertEquals(second, EditorPoint().fillFrom(EditorPoint(second)).at(zone))
+        assertEquals(second, EditorPoint(second).fillFrom(picked).at(zone))
+    }
+
+    @Test fun movingTheEventCanFixAnInvalidSignalButPreservesValidLeads() {
+        val signal = picked.copy(time = LocalTime.of(19, 0))
+        val moved = picked.copy(time = LocalTime.of(20, 0))
+        assertEquals(signal, signal.afterEventEdit(moved, -30, zone))
+        assertEquals(signal, signal.afterEventEdit(moved, MAX_ADVANCE_MINUTES + 1L, zone))
+        val rescheduled = signal.afterEventEdit(moved, 30, zone)
+        assertEquals(LocalTime.of(19, 30), rescheduled.time)
+    }
+
+    @Test fun rotatingTheEditorKeepsInvalidDraftIntervalsCorrectable() {
+        val excessive = AlertRule(MAX_ADVANCE_MINUTES + 1L)
+        val clock = AlertRule(clock = LocalTime.NOON, days = 1)
+        assertEquals(excessive, restoreDraftAlert(excessive.encode()))
+        assertEquals(clock, restoreDraftAlert(clock.encode()))
+        assertTrue(runCatching { AlertRule.decode(excessive.encode()) }.isFailure)
+    }
+
+    @Test fun openingAnAllDayRepeatDoesNotRestrictItToWakingHours() {
+        for (unit in listOf(Frequency.MINUTES, Frequency.HOURS)) {
+            val rule = Recurrence(unit)
+            assertEquals(DayWindow(0, 1440), rule.editorHours(DayWindow.WAKING))
+        }
+        assertEquals(DayWindow.WAKING, Recurrence.ONCE.editorHours(DayWindow.WAKING))
+    }
+
     @Test fun conflictsCanBeCorrectedAndEqualTimesAreValid() {
         val event = requireNotNull(picked.at(zone))
         val now = event.minusHours(1).toInstant()

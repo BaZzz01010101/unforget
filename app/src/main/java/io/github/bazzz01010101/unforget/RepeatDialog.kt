@@ -40,6 +40,10 @@ private val PRESETS = listOf(
 
 private val ALL_DAYS = DayOfWeek.entries.toSet()
 
+// Null bounds on a saved intraday rule mean a full day. Waking hours are a default for new rules only.
+internal fun Recurrence.editorHours(waking: DayWindow): DayWindow =
+    if (intraday) DayWindow.of(from, until) else waking
+
 /**
  * The repeat settings: how often, every how many, on which days of the week, which day of the month and,
  * for repeats within a day, the hours. [start] is the event the series starts from: its weekday, day of
@@ -62,21 +66,21 @@ internal fun Activity.editRecurrence(initial: Recurrence, start: LocalDateTime, 
     fun defaultDays(target: Frequency) =
         if (target == Frequency.MINUTES || target == Frequency.HOURS) ALL_DAYS else setOf(startDay.dayOfWeek)
 
-    fun load(rule: Recurrence) {
+    fun load(rule: Recurrence, window: DayWindow) {
         frequency = rule.frequency
         interval = rule.interval
         days = rule.weekdays.ifEmpty { defaultDays(rule.frequency) }
         monthRule = rule.monthRule
         week = rule.week
         nthDay = rule.weekdays.firstOrNull()?.takeIf { rule.monthRule == MonthRule.WEEKDAY } ?: startDay.dayOfWeek
-        hours = if (rule.intraday && (rule.from != null || rule.until != null)) DayWindow.of(rule.from, rule.until)
-            else waking
+        hours = window
     }
 
     fun build(): Recurrence = when (frequency) {
         Frequency.ONCE -> Recurrence.ONCE
         Frequency.MINUTES, Frequency.HOURS ->
-            Recurrence(frequency, interval, days.takeUnless { it == ALL_DAYS }.orEmpty(), from = hours.from, until = hours.until)
+            Recurrence(frequency, interval, days.takeUnless { it == ALL_DAYS }.orEmpty(),
+                from = hours.from.takeUnless { initial.from == null && hours.start == 0 }, until = hours.until)
         Frequency.DAYS, Frequency.YEARS -> Recurrence(frequency, interval)
         Frequency.WEEKS -> when {
             interval == 1 && days == ALL_DAYS -> Recurrence.DAILY
@@ -96,7 +100,7 @@ internal fun Activity.editRecurrence(initial: Recurrence, start: LocalDateTime, 
             getString(message, range.first, range.last)
         }
 
-    load(initial)
+    load(initial, initial.editorHours(waking))
     var refresh: () -> Unit = {}
 
     val content = column().apply { setPadding(dp(16), dp(20), dp(16), dp(4)) }
@@ -125,7 +129,7 @@ internal fun Activity.editRecurrence(initial: Recurrence, start: LocalDateTime, 
         addView(iconButton(R.drawable.ic_presets, getString(R.string.presets), ACCENT, onDark = false) {
             AlertDialog.Builder(this@editRecurrence).setTitle(getString(R.string.presets))
                 .setItems(PRESETS.map { getString(it.first) }.toTypedArray()) { _, index ->
-                    load(PRESETS[index].second)
+                    load(PRESETS[index].second, waking)
                     refresh()
                 }.show()
         })
