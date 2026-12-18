@@ -40,8 +40,8 @@ To get updates automatically, install [Obtainium](https://github.com/ImranR98/Ob
 Raise `versionCode` and `versionName` in `app/build.gradle.kts`, commit, then push a tag with the same version:
 
 ```sh
-git tag v0.1.40
-git push origin main v0.1.40
+git tag v0.1.41
+git push origin main v0.1.41
 ```
 
 The [Release workflow](.github/workflows/release.yml) checks that the tag matches `versionName`, runs the tests and lint, builds the release APK, signs it and publishes it on the Releases page. The signing key and its password are secrets of the `release` environment, which gives them only to runs for `v*` tags.
@@ -70,7 +70,11 @@ After a missed alert, open **Settings → Diagnostics → Share delivery log**. 
 
 Entries use UTC and elapsed milliseconds since boot. Match the ID and revision across scheduling, receiver, service and playback stages. A playback sample reports Android's player state only. It cannot establish what was audible. Writes run in the background. Process termination, storage failures or a full queue can leave gaps. The journal keeps at most 5,000 entries and removes entries older than 30 days on write or export.
 
+To investigate a late signal, compare `DUE lateMs` with the interval between `SERVICE_REQUEST` and `SERVICE_ENTER`. A large `lateMs` means the receiver was already late. `HANDOFF_TIMEOUT` means the service had not finished starting when the ten-second CPU wake lock expired. After `SERVICE_DENIED` or `FOREGROUND_FAILED`, look for `NOTIFY_RETURNED` and the playback entries to see how far the fallback got.
+
 ## Android permissions
+
+Unforget briefly keeps the CPU awake while transferring an alarm to the ringing service (at most ten seconds). After restarting a phone, unlock it once to restore scheduled alerts.
 
 On Android 13 and newer, enable notifications. In **Settings**, **Reminder delivery** opens Android notification settings. The main list warns when notifications are off or when the Reminders category can't pop up on screen. Android 12 and newer have a separate exact-alarm setting. Without exact alarms, alerts can arrive late, and the sound plays only while Android keeps Unforget running. Android 14 and newer also have a full-screen alert setting. When full-screen access is unavailable, Android can show the alert as a notification. Voice entry uses the device's speech recognition provider.
 
