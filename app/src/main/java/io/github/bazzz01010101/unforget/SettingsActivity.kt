@@ -114,6 +114,12 @@ class SettingsActivity : LocalizedActivity() {
             fill(settingsCard(R.string.backup) {
                 fill(driveBackup.view)
             })
+            gap(12)
+            fill(settingsCard(R.string.diagnostics) {
+                fill(line(getString(R.string.share_log), getString(R.string.log_summary)) {
+                    DeliveryLog.share(this@SettingsActivity)
+                }.view)
+            })
         }
         page(column().apply {
             setBackgroundColor(BG)

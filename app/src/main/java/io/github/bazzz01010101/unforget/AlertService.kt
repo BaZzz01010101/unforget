@@ -37,6 +37,7 @@ internal object Ringer {
     private var focus: AudioFocusRequest? = null
     private var onDone: (() -> Unit)? = null
     private var deadline = 0L
+    private var reportPlayback: ((Boolean) -> Unit)? = null
 
     /** The reminder that is ringing now, or 0. */
     var ringing = 0
@@ -46,7 +47,10 @@ internal object Ringer {
     private val watch = object : Runnable {
         override fun run() {
             val now = SystemClock.elapsedRealtime()
-            val active = ringtone?.isPlaying == true || now < vibrationEnd
+            val playing = ringtone?.isPlaying == true
+            reportPlayback?.invoke(playing)
+            reportPlayback = null
+            val active = playing || now < vibrationEnd
             if (active && now < deadline) handler.postDelayed(this, 500) else stop()
         }
     }
@@ -56,8 +60,19 @@ internal object Ringer {
         release()
         val preferences = Preferences(context)
         val now = SystemClock.elapsedRealtime()
-        if (preferences.vibration) vibrate(context)
-        if (preferences.sound) play(context, preferences.ringtone?.let(Uri::parse))
+        try {
+            if (preferences.vibration) {
+                vibrate(context)
+                DeliveryLog.record(context, "VIBRATION requested=${vibrator != null}", id)
+            }
+            if (preferences.sound) play(context, preferences.ringtone?.let(Uri::parse), id)
+        } catch (e: RuntimeException) {
+            DeliveryLog.record(context, "RINGER_FAILED", id, error = e)
+            throw e
+        }
+        if (ringtone != null) reportPlayback = { playing ->
+            DeliveryLog.record(context, "PLAYBACK_SAMPLE playing=$playing", id)
+        }
         if (ringtone == null && vibrator == null) return false
         ringing = id
         this.onDone = onDone
@@ -78,6 +93,7 @@ internal object Ringer {
 
     private fun release() {
         handler.removeCallbacks(watch)
+        reportPlayback = null
         ringtone?.stop()
         vibrator?.cancel()
         focus?.let { audio?.abandonAudioFocusRequest(it) }
@@ -88,24 +104,34 @@ internal object Ringer {
         ringing = 0
     }
 
-    private fun play(context: Context, chosen: Uri?) {
+    private fun play(context: Context, chosen: Uri?, id: Int) {
         val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
         // A melody picked on another device, or since deleted, falls back to the system alarm sound.
         val sound = listOfNotNull(chosen, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
             RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)).firstNotNullOfOrNull {
-            runCatching { RingtoneManager.getRingtone(context, it) }.getOrNull()
-        } ?: return
+            runCatching { RingtoneManager.getRingtone(context, it) }
+                .onFailure { error -> DeliveryLog.record(context, "RINGTONE_LOAD_FAILED", id, error = error) }.getOrNull()
+        } ?: run {
+            DeliveryLog.record(context, "NO_RINGTONE", id)
+            return
+        }
         sound.audioAttributes = attributes
         sound.isLooping = false
         val manager = context.getSystemService(AudioManager::class.java)
         val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
             .setAudioAttributes(attributes).build()
-        manager.requestAudioFocus(request)
-        if (runCatching { sound.play() }.isFailure) {
+        val result = manager.requestAudioFocus(request)
+        val volume = runCatching { manager.getStreamVolume(AudioManager.STREAM_ALARM) }.getOrNull()
+        DeliveryLog.record(context, "AUDIO_FOCUS result=$result alarmVolume=$volume", id)
+        DeliveryLog.record(context, "PLAY_REQUEST", id)
+        val failure = runCatching { sound.play() }.exceptionOrNull()
+        if (failure != null) {
+            DeliveryLog.record(context, "PLAY_FAILED", id, error = failure)
             manager.abandonAudioFocusRequest(request)
             return
         }
+        DeliveryLog.record(context, "PLAY_RETURNED", id)
         ringtone = sound
         audio = manager
         focus = request
@@ -134,9 +160,12 @@ class AlertService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val requested = intent?.getIntExtra(EXTRA_ID, 0) ?: 0
+        DeliveryLog.record(this, "SERVICE_ENTER", requested, intent?.getLongExtra(EXTRA_REVISION, 0) ?: 0)
         val store = ReminderStore(this)
-        val reminder = store.find(intent?.getIntExtra(EXTRA_ID, 0) ?: 0)?.takeIf { it.fired }
+        val reminder = store.find(requested)?.takeIf { it.fired }
         if (reminder == null) {
+            DeliveryLog.record(this, "SERVICE_STALE", requested)
             // Answered between the alarm and this start. The service still has to enter the foreground once,
             // so it keeps the reminder that is still ringing, if any, or shows a placeholder for a moment.
             val ringing = store.find(Ringer.ringing)?.takeIf { Ringer.ringing != 0 }
@@ -151,7 +180,15 @@ class AlertService : Service() {
         }
         // A newer reminder takes over the service; the previous one keeps its notification.
         stopForeground(STOP_FOREGROUND_DETACH)
-        enterForeground(reminder.id, ReminderAlarms(this).notice(reminder))
+        try {
+            val notice = ReminderAlarms(this).notice(reminder)
+            enterForeground(reminder.id, notice)
+            DeliveryLog.record(this, "FOREGROUND_RETURNED fullScreen=${notice.fullScreenIntent != null}",
+                reminder.id, reminder.revision)
+        } catch (e: RuntimeException) {
+            DeliveryLog.record(this, "FOREGROUND_FAILED", reminder.id, reminder.revision, e)
+            throw e
+        }
         if (!Ringer.start(this, reminder.id) { finishSignal(afterSignal(reminder.id)) }) {
             finishSignal(afterSignal(reminder.id))
         }
@@ -180,6 +217,7 @@ class AlertService : Service() {
     }
 
     override fun onDestroy() {
+        DeliveryLog.record(this, "SERVICE_DESTROY", Ringer.ringing)
         Ringer.stop()
         super.onDestroy()
     }

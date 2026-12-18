@@ -40,6 +40,7 @@ open class AlertActivity : LocalizedActivity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        if (this is RingingActivity) DeliveryLog.record(this, "ALERT_CREATED", intent.getIntExtra(EXTRA_ID, 0))
         revealed = state?.getBoolean("revealed") ?: false
         snoozeOpen = state?.getBoolean("snoozeOpen") ?: false
         customMinutes = state?.getInt("customMinutes", 5) ?: 5
@@ -52,6 +53,7 @@ open class AlertActivity : LocalizedActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (this is RingingActivity) DeliveryLog.record(this, "ALERT_NEW_INTENT", intent.getIntExtra(EXTRA_ID, 0))
         setIntent(intent)
         revealed = false
         snoozeOpen = false
@@ -66,10 +68,12 @@ open class AlertActivity : LocalizedActivity() {
     override fun onStop() {
         store.stopObserving(changes)
         super.onStop()
+        if (this is RingingActivity) DeliveryLog.record(this, "ALERT_STOPPED", intent.getIntExtra(EXTRA_ID, 0))
     }
 
     override fun onResume() {
         super.onResume()
+        if (this is RingingActivity) DeliveryLog.record(this, "ALERT_RESUMED", intent.getIntExtra(EXTRA_ID, 0))
         draw()
     }
 

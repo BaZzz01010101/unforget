@@ -4,6 +4,7 @@ plugins {
 }
 
 android {
+    buildFeatures { buildConfig = true }
     namespace = "io.github.bazzz01010101.unforget"
     compileSdk = 36
     bundle.language.enableSplit = false
@@ -36,6 +37,7 @@ kotlin {
 }
 
 dependencies {
+    implementation("androidx.core:core:1.15.0")
     implementation("com.google.android.gms:play-services-auth:21.4.0")
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test:runner:1.6.2")

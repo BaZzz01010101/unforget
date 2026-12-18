@@ -318,4 +318,8 @@
     <string name="alert_fired">Triggered</string>
     <string name="alert_delayed">Snoozed</string>
     <string name="original_alert">Originally %1$s</string>
+    <string name="diagnostics">Diagnostics</string>
+    <string name="share_log">Share delivery log</string>
+    <string name="log_summary">Up to 30 days on this device. No event titles.</string>
+    <string name="log_share_failed">Could not share the log</string>
 </resources>

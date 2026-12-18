@@ -64,6 +64,12 @@ Use **Got it** to silence an intermediate alert and keep the next scheduled one.
 
 Unforget plays the alert sound and vibration itself, using the melody, sound and vibration set in **Settings → Alert**. Android notification settings control only how the alert is shown, so muting the Reminders notification category doesn't silence a reminder. Setting a sound for that category in Android plays it in addition to the Unforget melody.
 
+## Delivery diagnostics
+
+After a missed alert, open **Settings → Diagnostics → Share delivery log**. Choose a trusted app to receive a read-only UTF-8 text snapshot. The log includes local event IDs, times, system state and delivery stages. It excludes titles, speech, account details and sound paths. Neither automatic backup includes it. Cached snapshots older than a day are cleaned up on subsequent logging or export.
+
+Entries use UTC and elapsed milliseconds since boot. Match the ID and revision across scheduling, receiver, service and playback stages. A playback sample reports Android's player state only. It cannot establish what was audible. Writes run in the background. Process termination, storage failures or a full queue can leave gaps. The journal keeps at most 5,000 entries and removes entries older than 30 days on write or export.
+
 ## Android permissions
 
 On Android 13 and newer, enable notifications. In **Settings**, **Reminder delivery** opens Android notification settings. The main list warns when notifications are off or when the Reminders category can't pop up on screen. Android 12 and newer have a separate exact-alarm setting. Without exact alarms, alerts can arrive late, and the sound plays only while Android keeps Unforget running. Android 14 and newer also have a full-screen alert setting. When full-screen access is unavailable, Android can show the alert as a notification. Voice entry uses the device's speech recognition provider.

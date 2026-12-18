@@ -59,9 +59,17 @@ internal class ReminderStore(private val context: Context) {
         return r
     }
 
-    fun markDue(now: Long, repeatMinutes: Int): List<Reminder> {
+    fun markDue(now: Long, repeatMinutes: Int, receivedAt: Long): List<Reminder> {
         val due = mutableListOf<Reminder>()
-        val after = records().map { r -> r.fireIfDue(now, repeatMinutes)?.also { due.add(it) } ?: r }
+        val after = records().map { r ->
+            r.fireIfDue(now, repeatMinutes)?.also { fired ->
+                due.add(fired)
+                val retry = r.fired && fired.alertIndex == r.alertIndex
+                val nextRetry = fired.nextAlertAt != fired.deadlines().getOrNull(fired.alertIndex + 1)
+                DeliveryLog.record(context, "DUE scheduledMs=${r.nextAlertAt} lateMs=${receivedAt - r.nextAlertAt} " +
+                    "retry=$retry slot=${fired.alertIndex} nextMs=${fired.nextAlertAt} nextRetry=$nextRetry", r.id, fired.revision)
+            } ?: r
+        }
         if (due.isNotEmpty()) persist(after, delivery = true)
         return due
     }
@@ -110,6 +118,7 @@ internal class ReminderStore(private val context: Context) {
         if (!saved && delivery) {
             // SharedPreferences already applied the new state in memory. Keep the
             // signal and its retry alive. A cold start will recheck the disk copy.
+            DeliveryLog.record(context, "STATE_WRITE_FAILED")
             android.util.Log.e("Unforget", "Reminder state is only in memory. Retrying on next delivery.")
         } else check(saved)
         context.refreshWidgets(agendaOnly = true)

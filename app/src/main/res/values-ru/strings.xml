@@ -317,4 +317,8 @@
     <string name="alert_fired">Сработало</string>
     <string name="alert_delayed">Отложено</string>
     <string name="original_alert">Изначально %1$s</string>
+    <string name="diagnostics">Диагностика</string>
+    <string name="share_log">Поделиться журналом</string>
+    <string name="log_summary">До 30 дней на устройстве. Без названий событий.</string>
+    <string name="log_share_failed">Не удалось поделиться журналом</string>
 </resources>

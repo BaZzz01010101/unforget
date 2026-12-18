@@ -46,19 +46,23 @@ internal class ReminderAlarms(base: Context) {
                         .setAction("scheduled:${reminder.id}")
                     val show = PendingIntent.getActivity(context, reminder.id, details, FLAGS)
                     alarms.setAlarmClock(AlarmManager.AlarmClockInfo(time, show), operation)
+                    DeliveryLog.record(context, "SCHEDULED exact=true at=${Instant.ofEpochMilli(time)}", reminder.id, reminder.revision)
                     // Android cancels exact alarms and kills the app on revocation. This
                     // independent inexact wakeup survives and is replaced on normal delivery.
                     if (Build.VERSION.SDK_INT >= 31) {
                         alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time + 30_000, recovery)
+                        DeliveryLog.record(context, "RECOVERY_SCHEDULED exact=false atMs=${time + 30_000}", reminder.id, reminder.revision)
                     }
                     return
                 } catch (_: SecurityException) {
-                    // Access changed during registration.
+                    DeliveryLog.record(context, "EXACT_ACCESS_CHANGED", reminder.id)
                 }
             }
             alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, operation)
+            DeliveryLog.record(context, "SCHEDULED exact=false at=${Instant.ofEpochMilli(time)}", reminder.id, reminder.revision)
             alarms.cancel(recovery)
         } catch (e: IllegalStateException) {
+            DeliveryLog.record(context, "SCHEDULE_FAILED", reminder.id, reminder.revision, e)
             android.util.Log.e("Unforget", "Cannot register next reminder", e)
             context.message(context.getString(R.string.schedule_failed))
         }
@@ -139,11 +143,20 @@ internal class ReminderAlarms(base: Context) {
         notifications.cancel(reminder.id)
     }
 
-    fun fire() {
+    fun fire(receivedAt: Long, recovery: Boolean) {
+        DeliveryLog.wake(context, recovery, receivedAt)
         val now = System.currentTimeMillis()
-        val due = store.markDue(now, preferences.repeatMinutes)
+        val due = store.markDue(now, preferences.repeatMinutes, receivedAt)
+        if (due.isEmpty()) DeliveryLog.record(context, "NOTHING_DUE")
         scheduleNext()
-        due.forEach(::signal)
+        due.forEach { reminder ->
+            try {
+                signal(reminder)
+            } catch (e: RuntimeException) {
+                DeliveryLog.record(context, "SIGNAL_FAILED", reminder.id, reminder.revision, e)
+                throw e
+            }
+        }
     }
 
     /**
@@ -157,14 +170,26 @@ internal class ReminderAlarms(base: Context) {
         notifications.cancel(reminder.id)
         val rings = preferences.sound || preferences.vibration
         // Without exact-alarm access the alarm can't start a foreground service, and Android 14 refuses the type.
-        val service = rings && hasExactAccess() && try {
-            context.startForegroundService(AlertService.intent(context, reminder.id))
+        val exact = hasExactAccess()
+        val status = runCatching {
+            "enabled=${notifications.areNotificationsEnabled()} importance=${notifications.getNotificationChannel(CHANNEL_ID)?.importance}"
+        }.getOrDefault("status=unknown")
+        DeliveryLog.record(context, "SIGNAL exact=$exact sound=${preferences.sound} vibration=${preferences.vibration} $status",
+            reminder.id, reminder.revision)
+        val service = rings && exact && try {
+            DeliveryLog.record(context, "SERVICE_REQUEST", reminder.id, reminder.revision)
+            val started = context.startForegroundService(AlertService.intent(context, reminder.id)
+                .putExtra(EXTRA_REVISION, reminder.revision))
+            DeliveryLog.record(context, "SERVICE_RETURNED resolved=${started != null}", reminder.id, reminder.revision)
             true
-        } catch (_: IllegalStateException) {
+        } catch (e: IllegalStateException) {
+            DeliveryLog.record(context, "SERVICE_DENIED", reminder.id, reminder.revision, e)
             false // ForegroundServiceStartNotAllowedException: ring from this process while it lives.
         }
         if (!service) {
-            notifications.notify(reminder.id, notice(reminder))
+            val notification = notice(reminder)
+            notifications.notify(reminder.id, notification)
+            DeliveryLog.record(context, "NOTIFY_RETURNED fullScreen=${notification.fullScreenIntent != null}", reminder.id, reminder.revision)
             if (rings) Ringer.start(context, reminder.id)
         }
         // A blocked notification can't show the alert, but an open app may show it directly.
@@ -310,13 +335,24 @@ internal class ReminderAlarms(base: Context) {
 
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        val receivedAt = System.currentTimeMillis()
+        if (intent.action == ReminderAlarms.ACTION_FIRE || intent.action == ReminderAlarms.ACTION_RECOVER) {
+            try {
+                ReminderAlarms(context).fire(receivedAt, intent.action == ReminderAlarms.ACTION_RECOVER)
+            } finally {
+                goAsync()?.let(DeliveryLog::finishAfterWrites)
+            }
+            return
+        }
         val alarms = ReminderAlarms(context)
         val id = intent.getIntExtra(EXTRA_ID, 0)
         val revision = intent.getLongExtra(EXTRA_REVISION, 0)
         when (intent.action) {
             ReminderAlarms.ACTION_PURGE -> alarms.refreshArchiveExpiry()
-            ReminderAlarms.ACTION_FIRE, ReminderAlarms.ACTION_RECOVER -> alarms.fire()
-            ReminderAlarms.ACTION_SILENCE -> Ringer.stop(id) // The notification was swiped away.
+            ReminderAlarms.ACTION_SILENCE -> {
+                DeliveryLog.record(context, "DISMISSED", id, revision)
+                Ringer.stop(id)
+            }
             ReminderAlarms.ACTION_FINISH, ReminderAlarms.ACTION_FIRST, ReminderAlarms.ACTION_SECOND -> {
                 val reminder = ReminderStore(context).find(id) ?: return
                 if (reminder.revision != revision || !reminder.fired) return
