@@ -70,9 +70,12 @@ class MainActivity : LocalizedActivity() {
             setOnClickListener { startActivity(EditorActivity.intent(this@MainActivity, voice = true)) }
         }
         tips = EventTips(content, microphone)
-        content.addView(microphone, FrameLayout.LayoutParams(dp(56), dp(56), Gravity.BOTTOM or Gravity.END).apply {
-            rightMargin = dp(16)
-            bottomMargin = dp(16)
+        // Keep the overflow control beside a recurring event reachable on narrow screens.
+        val compact = resources.configuration.screenWidthDp < 360
+        val size = dp(if (compact) 48 else 56)
+        content.addView(microphone, FrameLayout.LayoutParams(size, size, Gravity.BOTTOM or Gravity.END).apply {
+            marginEnd = dp(if (compact) 8 else 16)
+            bottomMargin = dp(if (compact) 12 else 16)
         })
         root.addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
         page(root)
