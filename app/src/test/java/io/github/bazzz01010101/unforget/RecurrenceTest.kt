@@ -145,6 +145,22 @@ class RecurrenceTest {
         assertEquals(LocalDate.parse("2027-01-29"), lastFriday.onOrAfter(LocalDate.parse("2026-12-26"), wednesday))
     }
 
+    @Test fun springGapDoesNotShiftIntradaySlotsPastTheNextValidTime() {
+        val sunday = LocalDate.of(2026, 3, 29)
+        val rule = Recurrence(Frequency.MINUTES, 45, from = LocalTime.of(1, 0), until = LocalTime.of(4, 0))
+        val before = sunday.atTime(1, 45).atZone(zone)
+        val next = sunday.atTime(3, 15).atZone(zone)
+        assertEquals(next, rule.next(before, sunday.atTime(1, 0)))
+        assertEquals(next, rule.firstAt(sunday.atTime(2, 30), before))
+    }
+
+    @Test fun springGapCanSkipAnEntireWeeklyWindow() {
+        val previous = LocalDate.of(2026, 3, 22).atTime(2, 0).atZone(zone)
+        val rule = Recurrence(Frequency.HOURS, 1, setOf(DayOfWeek.SUNDAY),
+            from = LocalTime.of(2, 0), until = LocalTime.of(2, 15))
+        assertEquals(previous.plusWeeks(2), rule.next(previous, previous.toLocalDateTime()))
+    }
+
     @Test fun repeatsWithinADayStayInsideTheirWindowAndDays() {
         val nineToSix = Recurrence(Frequency.HOURS, 2, Recurrence.WORKWEEK, from = LocalTime.of(9, 0), until = LocalTime.of(18, 0))
         val anchor = LocalDate.parse("2026-12-16").atTime(9, 0)

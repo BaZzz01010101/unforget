@@ -9,6 +9,7 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 
 internal const val MAX_ADVANCE_MINUTES = 7 * 24 * 60
+private const val ADVANCE_ALERT_ATTEMPTS = 3
 
 internal enum class EventList(val label: Int) {
     ACTIVE(R.string.active), COMPLETED(R.string.completed), TRASH(R.string.trash)
@@ -50,7 +51,7 @@ internal data class Reminder(
         val following = times.getOrNull(index + 1)
         val count = if (following == null) 0 else if (index == alertIndex) attempts + 1 else 1
         val retry = now + repeatMinutes * 60_000L
-        val deadline = if (following == null) retry else if (count >= 3) following else minOf(retry, following)
+        val deadline = if (following == null) retry else if (count >= ADVANCE_ALERT_ATTEMPTS) following else minOf(retry, following)
         val trigger = if (index != alertIndex) times[index] else triggeredAt.takeIf { fired && it > 0 } ?: nextAlertAt
         return copy(fired = true, triggeredAt = trigger, alertIndex = index, attempts = count,
             nextAlertAt = deadline, revision = revision + 1)
@@ -78,13 +79,14 @@ internal data class Reminder(
         revision = revision + 1
     )
 
-    fun withEvent(event: ZonedDateTime) = copy(
+    fun withEvent(event: ZonedDateTime, earliest: Long = Long.MIN_VALUE) = copy(
+        scheduledZone = if (localTime) event.zone else scheduledZone ?: event.zone,
         eventAt = event.toInstant().toEpochMilli(),
         nextAlertAt = event.toInstant().minus(Duration.ofMinutes(advanceMinutes)).toEpochMilli(),
         fired = false,
         triggeredAt = 0,
         revision = revision + 1
-    ).startAlerts(event)
+    ).startAlerts(earliest)
 
     /** Keep wall time across travel, but leave snoozes and unanswered retries on their own deadlines. */
     fun inZone(zone: ZoneId): Reminder {
@@ -95,8 +97,14 @@ internal data class Reminder(
             val changed = copy(eventAt = shifted, scheduledZone = zone)
             val times = changed.deadlines()
             val index = alertIndex.coerceAtMost(times.lastIndex)
-            val pending = if (!fired && nextAlertAt == deadlines().getOrNull(alertIndex)) times[index] else nextAlertAt
-            return changed.copy(alertIndex = index, nextAlertAt = minOf(pending, times.getOrNull(index + 1) ?: Long.MAX_VALUE),
+            val following = times.getOrNull(index + 1)
+            val pending = when {
+                // After the final retry the deadline is the next planned alert, not an elapsed delay.
+                fired && attempts >= ADVANCE_ALERT_ATTEMPTS && following != null -> following
+                !fired && nextAlertAt == deadlines().getOrNull(alertIndex) -> times[index]
+                else -> nextAlertAt
+            }
+            return changed.copy(alertIndex = index, nextAlertAt = minOf(pending, following ?: Long.MAX_VALUE),
                 revision = if (fired) revision else revision + 1)
         }
         val regular = !fired && nextAlertAt == eventAt - advanceMinutes * 60_000
@@ -112,7 +120,7 @@ internal data class Reminder(
         val anchor = seriesAnchor ?: current.toLocalDateTime()
         val threshold = maxOf(current.toInstant(), now)
         val event = recurrence.next(threshold.atZone(seriesZone), anchor)
-        val next = withEvent(event).startAlerts(event, now.toEpochMilli())
+        val next = withEvent(event, now.toEpochMilli())
         return next.copy(seriesAnchor = anchor, nextAlertAt = maxOf(next.nextAlertAt, now.toEpochMilli()))
     }
 
@@ -128,10 +136,9 @@ internal data class Reminder(
     }
 
     private fun moveOccurrence(event: ZonedDateTime): Reminder {
-        val moved = withEvent(event).startAlerts(event, System.currentTimeMillis())
+        val moved = withEvent(event, System.currentTimeMillis())
         if (recurrence.once || seriesAnchor != null) return moved
-        val zone = if (localTime) event.zone else scheduledZone ?: event.zone
-        return moved.copy(seriesAnchor = Instant.ofEpochMilli(eventAt).atZone(zone).toLocalDateTime())
+        return moved.copy(seriesAnchor = Instant.ofEpochMilli(eventAt).atZone(moved.scheduledZone ?: event.zone).toLocalDateTime())
     }
 
     /** If this delay overlaps another occurrence, keep both deadlines independently. */

@@ -28,6 +28,28 @@ class AlertPlanTest {
         }
     }
 
+    @Test fun movingAFixedZoneEventKeepsItsWallClockAlertsInTheOriginalZone() {
+        val ny = ZoneId.of("America/New_York")
+        val future = event.withYear(2040)
+        val fixed = reminder.copy(eventAt = future.toInstant().toEpochMilli(),
+            nextAlertAt = rules.deadlines(future).first(), scheduledZone = future.zone)
+        val shifted = fixed.movedBy(60, ny)
+        assertEquals(eve.at(future.plusHours(1)).toInstant().toEpochMilli(), shifted.nextAlertAt)
+        val tomorrow = fixed.moveToDay(future.toLocalDate().plusDays(1), ny)
+        assertEquals(eve.at(future.plusDays(1)).toInstant().toEpochMilli(), tomorrow.nextAlertAt)
+        for (moved in listOf(shifted, tomorrow)) assertEquals(moved.deadlines().first(), moved.nextAlertAt)
+    }
+
+    @Test fun travelAfterTheLastRetryDoesNotCreateAnotherRetry() {
+        val ny = ZoneId.of("America/New_York")
+        var pending = reminder.copy(localTime = true, scheduledZone = event.zone)
+        repeat(3) { pending = pending.fireIfDue(pending.nextAlertAt, 5)!! }
+        assertEquals(pending.followingAlert, pending.nextAlertAt)
+        val moved = pending.inZone(ny)
+        assertEquals(moved.followingAlert, moved.nextAlertAt)
+        assertNull(moved.fireIfDue(pending.nextAlertAt, 5))
+    }
+
     @Test fun wallClockAndSeriesReset() {
         val sunday = event.withMonth(3).withDayOfMonth(29)
         assertEquals(22, Duration.between(eve.at(sunday), sunday).toHours())

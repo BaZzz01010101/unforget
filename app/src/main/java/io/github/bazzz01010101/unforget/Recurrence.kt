@@ -90,7 +90,9 @@ internal data class Recurrence(
             val day = onOrAfter(start.toLocalDate(), start.toLocalDate())
             return day.atTime(start.toLocalTime()).atZone(now.zone)
         }
-        val opening = start.atZone(now.zone).minusSeconds(1)
+        // In a spring gap start at the first valid clock reading, not an hour past the requested start.
+        val gapEnd = now.zone.rules.getTransition(start)?.takeIf { it.isGap }?.dateTimeAfter
+        val opening = (gapEnd ?: start).atZone(now.zone).minusSeconds(1)
         return next(if (opening.isAfter(now)) opening else now, start)
     }
 
@@ -115,16 +117,17 @@ internal data class Recurrence(
         val first = (hours.start + Math.floorMod(phase - hours.start, step)).takeIf { it <= close } ?: hours.start
         // The window of the day before may still be open after midnight.
         var day = after.toLocalDate().minusDays(1)
-        repeat(9) {
+        // A spring gap can swallow a whole weekly window. Keep looking on allowed days.
+        while (true) {
             if (runsOn(day)) {
                 for (minute in first..close step step) {
-                    val candidate = day.atStartOfDay().plusMinutes(minute.toLong()).atZone(after.zone)
-                    if (candidate.isAfter(after)) return candidate
+                    val slot = day.atStartOfDay().plusMinutes(minute.toLong())
+                    val candidate = slot.atZone(after.zone)
+                    if (candidate.isAfter(after) && candidate.toLocalDateTime() == slot) return candidate
                 }
             }
             day = day.plusDays(1)
         }
-        return after.plusMinutes(stepMinutes)
     }
 
     private fun monthly(month: YearMonth, anchor: LocalDate, start: LocalDate): LocalDate {

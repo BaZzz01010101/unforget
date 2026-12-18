@@ -35,9 +35,9 @@ internal fun Reminder.acknowledge(): Reminder? {
         fired = false, triggeredAt = 0, revision = revision + 1)
 }
 
-internal fun Reminder.startAlerts(event: ZonedDateTime, earliest: Long = Long.MIN_VALUE): Reminder {
+internal fun Reminder.startAlerts(earliest: Long): Reminder {
     if (alerts.isEmpty()) return this
-    val times = alerts.deadlines(event)
+    val times = deadlines()
     val index = times.indexOfFirst { it >= earliest }.takeIf { it >= 0 } ?: times.lastIndex
     return copy(alertIndex = index, attempts = 0, nextAlertAt = times[index])
 }
