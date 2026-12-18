@@ -36,12 +36,55 @@ class AlertRoutingTest {
         }.requestAlertService(reminder)
 
         assertFalse(request { null })
+        assertFalse(AlertHandoff.finish(context, reminder.id, reminder.revision))
         assertFalse(request { throw SecurityException() })
+        assertFalse(AlertHandoff.finish(context, reminder.id, reminder.revision))
         assertFalse(request { throw IllegalStateException() })
         assertTrue(request {
             assertEquals(reminder.id, it.getIntExtra(EXTRA_ID, 0))
             assertEquals(reminder.revision, it.getLongExtra(EXTRA_REVISION, 0L))
             it.component
         })
+        assertTrue(AlertHandoff.finish(context, reminder.id, reminder.revision))
+    }
+
+    @Test fun overlappingHandoffsReleaseOnlyTheirOwnWakeLocks() {
+        AlertHandoff.begin(context, 41, 5)
+        AlertHandoff.begin(context, 41, 6)
+        assertTrue(AlertHandoff.finish(context, 41, 5))
+        assertFalse(AlertHandoff.finish(context, 41, 5))
+        assertTrue(AlertHandoff.finish(context, 41, 6))
+    }
+
+    @Test fun failedVibrationStillAttemptsAudio() = InstrumentationRegistry.getInstrumentation().runOnMainSync {
+        var triedAudio = false
+        val prefs = Preferences(context)
+        val sound = prefs.sound
+        val vibration = prefs.vibration
+        val failing = object : ContextWrapper(context) {
+            override fun getSystemService(name: String): Any? {
+                if (name == AUDIO_SERVICE) triedAudio = true
+                throw SecurityException()
+            }
+        }
+        try {
+            prefs.sound = true
+            prefs.vibration = true
+            assertFalse(Ringer.start(failing, 72))
+            assertTrue(triedAudio)
+            assertEquals(0, Ringer.ringing)
+        } finally {
+            prefs.sound = sound
+            prefs.vibration = vibration
+        }
+    }
+
+    @Test fun aDelayedCommandCannotControlTheNextRetry() {
+        val first = Reminder(42, "Test", 1000, 1000).fireIfDue(1000, 5)!!
+        val retry = first.fireIfDue(first.nextAlertAt, 5)!!
+        assertSame(first, first.currentSignal(first.revision))
+        assertNull(retry.currentSignal(first.revision))
+        assertNull(first.copy(fired = false).currentSignal(first.revision))
+        assertSame(retry, retry.currentSignal(retry.revision))
     }
 }

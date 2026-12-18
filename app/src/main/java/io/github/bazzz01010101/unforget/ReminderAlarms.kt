@@ -50,8 +50,10 @@ internal class ReminderAlarms(base: Context) {
                     // Android cancels exact alarms and kills the app on revocation. This
                     // independent inexact wakeup survives and is replaced on normal delivery.
                     if (Build.VERSION.SDK_INT >= 31) {
-                        alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time + 30_000, recovery)
-                        DeliveryLog.record(context, "RECOVERY_SCHEDULED exact=false atMs=${time + 30_000}", reminder.id, reminder.revision)
+                        context.tryAlert("RECOVERY_FAILED", reminder.id, reminder.revision) {
+                            alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time + 30_000, recovery)
+                            DeliveryLog.record(context, "RECOVERY_SCHEDULED exact=false atMs=${time + 30_000}", reminder.id, reminder.revision)
+                        }
                     }
                     return
                 } catch (_: SecurityException) {
@@ -61,7 +63,7 @@ internal class ReminderAlarms(base: Context) {
             alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, operation)
             DeliveryLog.record(context, "SCHEDULED exact=false at=${Instant.ofEpochMilli(time)}", reminder.id, reminder.revision)
             alarms.cancel(recovery)
-        } catch (e: IllegalStateException) {
+        } catch (e: RuntimeException) {
             DeliveryLog.record(context, "SCHEDULE_FAILED", reminder.id, reminder.revision, e)
             android.util.Log.e("Unforget", "Cannot register next reminder", e)
             context.message(context.getString(R.string.schedule_failed))
@@ -134,8 +136,10 @@ internal class ReminderAlarms(base: Context) {
         val expiry = store.purgeAndNextExpiry()
         val operation = PendingIntent.getBroadcast(context, 0,
             Intent(context, ReminderReceiver::class.java).setAction(ACTION_PURGE), FLAGS)
-        if (expiry == null) alarms.cancel(operation)
-        else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, expiry, operation)
+        context.tryAlert("PURGE_SCHEDULE_FAILED", 0) {
+            if (expiry == null) alarms.cancel(operation)
+            else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, expiry, operation)
+        }
     }
 
     private fun cancel(reminder: Reminder) {
@@ -148,14 +152,9 @@ internal class ReminderAlarms(base: Context) {
         val now = System.currentTimeMillis()
         val due = store.markDue(now, preferences.repeatMinutes, receivedAt)
         if (due.isEmpty()) DeliveryLog.record(context, "NOTHING_DUE")
-        scheduleNext()
+        context.tryAlert("RESCHEDULE_FAILED", 0) { scheduleNext() }
         due.forEach { reminder ->
-            try {
-                signal(reminder)
-            } catch (e: RuntimeException) {
-                DeliveryLog.record(context, "SIGNAL_FAILED", reminder.id, reminder.revision, e)
-                throw e
-            }
+            context.tryAlert("SIGNAL_FAILED", reminder.id, reminder.revision) { signal(reminder) }
         }
     }
 
@@ -164,38 +163,41 @@ internal class ReminderAlarms(base: Context) {
      * service while exact alarms are allowed, so they don't depend on the notification channel's settings.
      */
     private fun signal(reminder: Reminder) {
-        ensureChannel()
         // Start a fresh notification for each real alarm. Foreground service updates to the
         // same notification must not generate a second heads-up when the sound stops.
-        notifications.cancel(reminder.id)
+        context.tryAlert("CANCEL_FAILED", reminder.id, reminder.revision) { notifications.cancel(reminder.id) }
         val rings = preferences.sound || preferences.vibration
         // Without exact-alarm access the alarm can't start a foreground service, and Android 14 refuses the type.
-        val exact = hasExactAccess()
+        val exact = context.tryAlert("ACCESS_CHECK_FAILED", reminder.id, reminder.revision) { hasExactAccess() } == true
         val status = runCatching {
             "enabled=${notifications.areNotificationsEnabled()} importance=${notifications.getNotificationChannel(CHANNEL_ID)?.importance}"
         }.getOrDefault("status=unknown")
         DeliveryLog.record(context, "SIGNAL exact=$exact sound=${preferences.sound} vibration=${preferences.vibration} $status",
             reminder.id, reminder.revision)
         val service = rings && exact && context.requestAlertService(reminder)
-        if (!service) {
-            val notification = notice(reminder)
-            notifications.notify(reminder.id, notification)
-            DeliveryLog.record(context, "NOTIFY_RETURNED fullScreen=${notification.fullScreenIntent != null}", reminder.id, reminder.revision)
-            if (rings) Ringer.start(context, reminder.id)
-        }
+        if (!service) deliverDirect(reminder, rings)
         // A blocked notification can't show the alert, but an open app may show it directly.
         if (!canShowNotifications() && appInForeground()) {
             context.startActivity(AlertActivity.intent(context, reminder.id))
         }
     }
 
+    fun deliverDirect(reminder: Reminder, rings: Boolean) {
+        context.tryAlert("NOTIFY_FAILED", reminder.id, reminder.revision) {
+            val notification = notice(reminder)
+            notifications.notify(reminder.id, notification)
+            DeliveryLog.record(context, "NOTIFY_RETURNED fullScreen=${notification.fullScreenIntent != null}", reminder.id, reminder.revision)
+        }
+        if (rings) Ringer.start(context.applicationContext, reminder.id)
+    }
+
     fun restore(restored: Boolean = false) {
-        ensureChannel()
-        removeLegacyAlarms()
+        context.tryAlert("CHANNEL_FAILED", 0) { ensureChannel() }
+        context.tryAlert("OLD_ALARM_CLEANUP_FAILED", 0) { removeLegacyAlarms() }
         store.syncClocks(restored)
+        scheduleNext()
         context.refreshWidgets(agendaOnly = true)
         DriveBackup(context).schedule()
-        scheduleNext()
         refreshArchiveExpiry()
     }
 
@@ -234,8 +236,10 @@ internal class ReminderAlarms(base: Context) {
             existing.description = description
             notifications.createNotificationChannel(existing)
         }
-        notifications.notificationChannels.filter { it.id.startsWith("alerts-") }
-            .forEach { notifications.deleteNotificationChannel(it.id) }
+        context.tryAlert("CHANNEL_CLEANUP_FAILED", 0) {
+            notifications.notificationChannels.filter { it.id.startsWith("alerts-") }
+                .forEach { notifications.deleteNotificationChannel(it.id) }
+        }
     }
 
     fun refreshLanguage() {
@@ -327,16 +331,19 @@ internal class ReminderAlarms(base: Context) {
 // A rejected or unresolved start must leave the in-process signal path available.
 internal fun Context.requestAlertService(reminder: Reminder): Boolean {
     DeliveryLog.record(this, "SERVICE_REQUEST", reminder.id, reminder.revision)
-    val started = try {
-        startForegroundService(AlertService.intent(this, reminder.id).putExtra(EXTRA_REVISION, reminder.revision))
-    } catch (e: RuntimeException) {
-        if (e !is IllegalStateException && e !is SecurityException) throw e
-        DeliveryLog.record(this, "SERVICE_DENIED", reminder.id, reminder.revision, e)
-        return false
+    val id = reminder.id
+    val revision = reminder.revision
+    tryAlert("WAKE_ACQUIRE_FAILED", id, revision) { AlertHandoff.begin(this, id, revision) }
+    val started = tryAlert("SERVICE_DENIED", id, revision) {
+        startForegroundService(AlertService.intent(this, id).putExtra(EXTRA_REVISION, revision))
     }
-    DeliveryLog.record(this, "SERVICE_RETURNED resolved=${started != null}", reminder.id, reminder.revision)
+    if (started == null) AlertHandoff.finish(this, id, revision)
+    DeliveryLog.record(this, "SERVICE_RETURNED resolved=${started != null}", id, revision)
     return started != null
 }
+
+// An old notification or a queued start must never control a later attempt for the same event.
+internal fun Reminder?.currentSignal(revision: Long) = this?.takeIf { it.fired && it.revision == revision }
 
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -354,14 +361,13 @@ class ReminderReceiver : BroadcastReceiver() {
         val revision = intent.getLongExtra(EXTRA_REVISION, 0)
         when (intent.action) {
             ReminderAlarms.ACTION_PURGE -> alarms.refreshArchiveExpiry()
-            ReminderAlarms.ACTION_SILENCE -> {
-                DeliveryLog.record(context, "DISMISSED", id, revision)
-                Ringer.stop(id)
-            }
-            ReminderAlarms.ACTION_FINISH, ReminderAlarms.ACTION_FIRST, ReminderAlarms.ACTION_SECOND -> {
-                val reminder = ReminderStore(context).find(id) ?: return
-                if (reminder.revision != revision || !reminder.fired) return
-                if (intent.action == ReminderAlarms.ACTION_FINISH) {
+            ReminderAlarms.ACTION_SILENCE, ReminderAlarms.ACTION_FINISH,
+            ReminderAlarms.ACTION_FIRST, ReminderAlarms.ACTION_SECOND -> {
+                val reminder = ReminderStore(context).find(id).currentSignal(revision) ?: return
+                if (intent.action == ReminderAlarms.ACTION_SILENCE) {
+                    DeliveryLog.record(context, "DISMISSED", id, revision)
+                    Ringer.stop(id)
+                } else if (intent.action == ReminderAlarms.ACTION_FINISH) {
                     alarms.answer(reminder)
                 } else {
                     val minutes = intent.getIntExtra("minutes", 0)
