@@ -15,7 +15,7 @@ class DriveFilesTest {
         val deleted = mutableListOf<String>()
         val files = JSONArray()
         for (i in 1..6) files.put(JSONObject().put("id", "id$i")
-            .put("createdTime", "2026-03-0${i}T09:00:00Z").put("sha256Checksum", "older")
+            .put("createdTime", "2026-03-0${i}T09:00:00Z").put("sha256Checksum", "a".repeat(64))
             .put("appProperties", JSONObject().put("source", if (i == 1) "other" else "local")))
         files.getJSONObject(5).getJSONObject("appProperties").put("count", "12")
         var verified = false
@@ -48,6 +48,28 @@ class DriveFilesTest {
         verified = true
         drive.save(snapshot, "local")
         assertEquals(listOf("/drive/v3/files/id2"), deleted)
+    }
+
+    @Test fun retryFinishesInterruptedCleanupWithoutReuploadOrCountingInvalidCopies() {
+        val files = JSONArray()
+        for (i in 1..6) files.put(JSONObject().put("id", "id$i")
+            .put("createdTime", "2026-03-0${i}T09:00:00Z")
+            .put("sha256Checksum", if (i == 6) checksum else "a".repeat(64))
+            .put("appProperties", JSONObject().put("source", "local")))
+        files.put(files.getJSONObject(5))
+        files.put(JSONObject(files.getJSONObject(5).toString()).put("id", "badDate").put("createdTime", "invalid"))
+        files.put(JSONObject(files.getJSONObject(5).toString()).put("id", "noHash").put("sha256Checksum", JSONObject.NULL))
+        val deleted = mutableListOf<String>()
+        val drive = DriveFiles { method, path, _, _ ->
+            when (method) {
+                "GET" -> JSONObject().put("files", files).toString().toByteArray()
+                "DELETE" -> { deleted.add(path); byteArrayOf() }
+                else -> error("Unexpected $method")
+            }
+        }
+        assertEquals(6, drive.list().size)
+        drive.save(snapshot, "local")
+        assertEquals(listOf("/drive/v3/files/id1"), deleted)
     }
 
     @Test fun restoreRejectsCorruptContent() {

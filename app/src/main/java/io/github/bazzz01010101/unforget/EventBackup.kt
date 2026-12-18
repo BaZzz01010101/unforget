@@ -26,6 +26,15 @@ internal data class EventBackup(val events: List<Reminder>, val completedDays: I
                 }
                 require(row.get("title") is String && row.get("timer") is Boolean && row.get("fired") is Boolean)
                 require(row.get("list") is String && row.get("recurrence") is String)
+                // Legacy records omit these fields. A malformed schedule must not silently
+                // turn into a single alert or reset a reminder's progress on restore.
+                if (row.has("alerts")) {
+                    val alerts = row.getJSONArray("alerts")
+                    for (n in 0 until alerts.length()) require(alerts.get(n) is String)
+                }
+                if (row.has("alertIndex")) require(row.get("alertIndex") is Int)
+                if (row.has("attempts")) require(row.get("attempts") is Int)
+                if (row.has("localTime")) require(row.get("localTime") is Boolean)
                 EventList.valueOf(row.getString("list"))
                 requireNotNull(Recurrence.parse(row.getString("recurrence")))
                 require(row.getLong("id") in 1..Int.MAX_VALUE.toLong())

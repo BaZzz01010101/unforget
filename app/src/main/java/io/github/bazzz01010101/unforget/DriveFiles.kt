@@ -6,6 +6,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 import java.time.Instant
+import java.time.format.DateTimeParseException
 import java.util.UUID
 import org.json.JSONObject
 
@@ -63,6 +64,24 @@ internal class DriveFiles(private val transport: DriveTransport) {
     fun owner(): String = JSONObject(get("/about?fields=user(permissionId)").decodeToString())
         .getJSONObject("user").getString("permissionId").also { require(it.isNotBlank()) }
 
+    // An incomplete entry must not hide valid backups or count towards the retention limit.
+    private fun copy(item: JSONObject): DriveCopy? {
+        val source = item.optJSONObject("appProperties") ?: return null
+        val installation = source.opt("source") as? String ?: return null
+        val id = item.opt("id") as? String ?: return null
+        val checksum = item.opt("sha256Checksum") as? String ?: return null
+        if (installation.isBlank() || !id.matches(Regex("[A-Za-z0-9_-]+")) ||
+            !checksum.matches(Regex("[0-9a-fA-F]{64}"))) return null
+        val created = try {
+            Instant.parse(item.optString("createdTime")).toEpochMilli()
+        } catch (_: DateTimeParseException) {
+            return null
+        } catch (_: ArithmeticException) {
+            return null
+        }
+        return DriveCopy(id, created, installation, checksum.lowercase(), source.optInt("count", -1).takeIf { it >= 0 })
+    }
+
     fun list(): List<DriveCopy> {
         val copies = mutableListOf<DriveCopy>()
         var page = ""
@@ -71,18 +90,14 @@ internal class DriveFiles(private val transport: DriveTransport) {
                 "&fields=nextPageToken,files(id,createdTime,appProperties,sha256Checksum)&pageSize=100$page").decodeToString())
             val files = result.getJSONArray("files")
             for (i in 0 until files.length()) {
-                val item = files.getJSONObject(i)
-                val properties = item.optJSONObject("appProperties") ?: continue
-                val id = item.getString("id")
-                if (!id.matches(Regex("[A-Za-z0-9_-]+")) || !properties.has("source")) continue
-                copies += DriveCopy(id, Instant.parse(item.getString("createdTime")).toEpochMilli(),
-                    properties.getString("source"), item.getString("sha256Checksum"), properties.optInt("count", -1).takeIf { it >= 0 })
+                val item = files.optJSONObject(i) ?: continue
+                copy(item)?.let { copies += it }
             }
             page = result.optString("nextPageToken").takeIf { it.isNotBlank() }?.let {
                 "&pageToken=" + java.net.URLEncoder.encode(it, "UTF-8")
             }.orEmpty()
         } while (page.isNotEmpty())
-        return copies.sortedByDescending { it.created }
+        return copies.distinctBy { it.id }.sortedByDescending { it.created }
     }
 
     fun restore(copy: DriveCopy): EventBackup {
@@ -98,7 +113,11 @@ internal class DriveFiles(private val transport: DriveTransport) {
         EventBackup.decode(json)
         val previous = list().filter { it.source == source }
         val digest = hash(bytes)
-        if (previous.firstOrNull()?.checksum == digest) return
+        // A previous attempt may have uploaded successfully but stopped during cleanup.
+        if (previous.firstOrNull()?.checksum == digest) {
+            prune(previous.drop(5))
+            return
+        }
         val boundary = UUID.randomUUID().toString()
         val meta = JSONObject().put("name", FILE_NAME).put("parents", org.json.JSONArray().put("appDataFolder"))
             .put("appProperties", JSONObject().put("source", source).put("count", backup.events.size.toString()))
@@ -107,8 +126,11 @@ internal class DriveFiles(private val transport: DriveTransport) {
         val response = transport.request("POST", "/upload$API/files?uploadType=multipart&fields=id,sha256Checksum",
             "multipart/related; boundary=$boundary", body.toByteArray())
         check(JSONObject(response.decodeToString()).getString("sha256Checksum") == digest)
-        // Keep five verified snapshots per installation. Never prune another phone's copies.
-        for (old in previous.drop(4)) {
+        prune(previous.drop(4))
+    }
+
+    private fun prune(expired: List<DriveCopy>) {
+        for (old in expired) {
             transport.request("DELETE", "$API/files/${old.id}", null, null)
         }
     }
