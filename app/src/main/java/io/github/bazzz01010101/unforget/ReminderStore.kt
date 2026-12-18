@@ -121,7 +121,7 @@ internal class ReminderStore(private val context: Context) {
             DeliveryLog.record(context, "STATE_WRITE_FAILED")
             android.util.Log.e("Unforget", "Reminder state is only in memory. Retrying on next delivery.")
         } else check(saved)
-        context.refreshWidgets(agendaOnly = true)
+        context.refreshWidgets(agendaOnly = true, records = records)
         if (saved) DriveBackup(context).changed()
     }
 

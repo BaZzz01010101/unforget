@@ -18,21 +18,56 @@ import java.time.ZoneId
 class VoiceWidget : ReminderWidget()
 class AgendaWidget : ReminderWidget()
 
+// Called on the alarm delivery path. Keep only the three visible rows, preserving
+// the store order for simultaneous reminders, even when given a full snapshot.
+internal fun List<Reminder>.widgetAgenda(): List<Reminder> {
+    val rows = ArrayList<Reminder>(3)
+    for (event in this) {
+        if (event.list != EventList.ACTIVE) continue
+        if (rows.size == 3 && event.nextAlertAt >= rows.last().nextAlertAt) continue
+        if (rows.size == 3) rows.removeAt(2)
+        var index = rows.size
+        while (index > 0 && rows[index - 1].nextAlertAt > event.nextAlertAt) index--
+        rows.add(index, event)
+    }
+    return rows
+}
+
+private inline fun safelyUpdateWidget(update: () -> Unit) {
+    try {
+        update()
+    } catch (e: Exception) {
+        android.util.Log.w("Unforget", "Widget update failed", e)
+    }
+}
+
 open class ReminderWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        for (id in ids) manager.updateAppWidget(id, views(context, manager.getAppWidgetOptions(id)))
+        safelyUpdateWidget { update(context, manager, ids, null) }
+    }
+
+    internal fun update(context: Context, manager: AppWidgetManager, ids: IntArray, records: List<Reminder>?) {
+        if (ids.isEmpty()) return
+        val events = upcoming(context, records)
+        for (id in ids) safelyUpdateWidget {
+            manager.updateAppWidget(id, views(context, manager.getAppWidgetOptions(id), events))
+        }
     }
 
     override fun onAppWidgetOptionsChanged(
         context: Context, manager: AppWidgetManager, appWidgetId: Int, newOptions: Bundle
     ) {
-        manager.updateAppWidget(appWidgetId, views(context, newOptions))
+        safelyUpdateWidget { manager.updateAppWidget(appWidgetId, views(context, newOptions)) }
     }
 
+    private fun upcoming(context: Context, records: List<Reminder>?) =
+        if (this is AgendaWidget) (records ?: ReminderStore(context).all()).widgetAgenda() else emptyList()
+
+    private fun views(context: Context, options: Bundle) = views(context, options, upcoming(context, null))
+
     @Suppress("DEPRECATION")
-    private fun views(context: Context, options: Bundle): RemoteViews {
+    private fun views(context: Context, options: Bundle, upcoming: List<Reminder>): RemoteViews {
         if (this is VoiceWidget) return controls(context, R.layout.voice_widget)
-        val upcoming = if (this is AgendaWidget) ReminderStore(context).all().sortedBy { it.nextAlertAt }.take(3) else emptyList()
         fun render(width: Int, height: Int): RemoteViews {
             if (this !is AgendaWidget) return controls(context, layout(width, height))
             return agenda(context.localized(), height, upcoming)
@@ -62,6 +97,7 @@ open class ReminderWidget : AppWidgetProvider() {
         val clocks = intArrayOf(R.id.left_0, R.id.left_1, R.id.left_2)
         val count = ((height - 56) / maxOf(27f, 20 * context.resources.configuration.fontScale)).toInt().coerceIn(1, 3)
         val now = System.currentTimeMillis()
+        val elapsed = SystemClock.elapsedRealtime()
         val formats = context.formats
         widget.setTextViewText(R.id.agenda_empty, context.getString(R.string.empty_list))
         widget.setViewVisibility(R.id.agenda_empty, if (events.isEmpty()) View.VISIBLE else View.GONE)
@@ -73,7 +109,7 @@ open class ReminderWidget : AppWidgetProvider() {
             val running = remaining in 1 until 86_400_000L
             widget.setViewVisibility(clocks[i], if (running) View.VISIBLE else View.GONE)
             widget.setChronometerCountDown(clocks[i], true)
-            widget.setChronometer(clocks[i], SystemClock.elapsedRealtime() + remaining, null, running)
+            widget.setChronometer(clocks[i], elapsed + remaining, null, running)
             if (event == null) continue
             val time = Instant.ofEpochMilli(event.nextAlertAt).atZone(ZoneId.systemDefault())
             val whenText = if (running) formats.clock.format(time) else formats.dateTime(event.nextAlertAt)
@@ -118,16 +154,14 @@ open class ReminderWidget : AppWidgetProvider() {
     }
 }
 
-internal fun Context.refreshWidgets(agendaOnly: Boolean = false) {
+internal fun Context.refreshWidgets(agendaOnly: Boolean = false, records: List<Reminder>? = null) {
     // A launcher failure must never interfere with scheduling an alarm.
-    runCatching {
+    val providers = if (agendaOnly) listOf(AgendaWidget()) else listOf(AgendaWidget(), ReminderWidget(), VoiceWidget())
+    for (provider in providers) safelyUpdateWidget {
         val manager = AppWidgetManager.getInstance(this)
-        val providers = if (agendaOnly) listOf(AgendaWidget()) else listOf(AgendaWidget(), ReminderWidget(), VoiceWidget())
-        for (provider in providers) {
-            val ids = manager.getAppWidgetIds(ComponentName(this, provider.javaClass))
-            if (ids.isNotEmpty()) provider.onUpdate(this, manager, ids)
-        }
-    }.onFailure { android.util.Log.w("Unforget", "Widget update failed", it) }
+        val ids = manager.getAppWidgetIds(ComponentName(this, provider.javaClass))
+        provider.update(this, manager, ids, records)
+    }
 }
 
 internal fun Context.refreshLanguage() {
