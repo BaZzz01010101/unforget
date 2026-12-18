@@ -176,16 +176,7 @@ internal class ReminderAlarms(base: Context) {
         }.getOrDefault("status=unknown")
         DeliveryLog.record(context, "SIGNAL exact=$exact sound=${preferences.sound} vibration=${preferences.vibration} $status",
             reminder.id, reminder.revision)
-        val service = rings && exact && try {
-            DeliveryLog.record(context, "SERVICE_REQUEST", reminder.id, reminder.revision)
-            val started = context.startForegroundService(AlertService.intent(context, reminder.id)
-                .putExtra(EXTRA_REVISION, reminder.revision))
-            DeliveryLog.record(context, "SERVICE_RETURNED resolved=${started != null}", reminder.id, reminder.revision)
-            true
-        } catch (e: IllegalStateException) {
-            DeliveryLog.record(context, "SERVICE_DENIED", reminder.id, reminder.revision, e)
-            false // ForegroundServiceStartNotAllowedException: ring from this process while it lives.
-        }
+        val service = rings && exact && context.requestAlertService(reminder)
         if (!service) {
             val notification = notice(reminder)
             notifications.notify(reminder.id, notification)
@@ -331,6 +322,20 @@ internal class ReminderAlarms(base: Context) {
         const val ACTION_SECOND = "io.github.bazzz01010101.unforget.SNOOZE_SECOND"
         private const val FLAGS = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     }
+}
+
+// A rejected or unresolved start must leave the in-process signal path available.
+internal fun Context.requestAlertService(reminder: Reminder): Boolean {
+    DeliveryLog.record(this, "SERVICE_REQUEST", reminder.id, reminder.revision)
+    val started = try {
+        startForegroundService(AlertService.intent(this, reminder.id).putExtra(EXTRA_REVISION, reminder.revision))
+    } catch (e: RuntimeException) {
+        if (e !is IllegalStateException && e !is SecurityException) throw e
+        DeliveryLog.record(this, "SERVICE_DENIED", reminder.id, reminder.revision, e)
+        return false
+    }
+    DeliveryLog.record(this, "SERVICE_RETURNED resolved=${started != null}", reminder.id, reminder.revision)
+    return started != null
 }
 
 class ReminderReceiver : BroadcastReceiver() {
