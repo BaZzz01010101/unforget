@@ -16,6 +16,7 @@ internal class ReminderText(private val context: android.content.Context,
 
     private val locale = context.resources.configuration.locales[0]
     val clock = DateTimeFormatter.ofPattern(if (use24) "HH:mm" else "h:mm a", locale)
+    private val historyDay by lazy { datePattern("yMMMd") }
     private val alertDate by lazy { datePattern("MMMd") }
     private val longDay by lazy { datePattern("EMMMMd") }
     private val longDayWithYear by lazy { datePattern("yEMMMMd") }
@@ -28,6 +29,9 @@ internal class ReminderText(private val context: android.content.Context,
         val value = format(day)
         return if (locale.language == "ru") value.replace(monthDot, "") else value
     }
+
+    fun historyTime(at: java.time.ZonedDateTime) =
+        historyDay.dateText(at.toLocalDate()) + ", " + clock.format(at).replace(' ', '\u00a0')
 
     fun heading(today: LocalDate): String = shortDay.dateText(today).replaceFirstChar { it.titlecase(locale) }
 

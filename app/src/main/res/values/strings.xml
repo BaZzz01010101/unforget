@@ -80,6 +80,9 @@
     <string name="cancel">Cancel</string>
     <string name="done">Done</string>
     <string name="edit_number">%1$s. Enter a number</string>
+    <string name="upcoming_events">Upcoming events</string>
+    <string name="event_created">Created</string>
+    <string name="event_edited">Edited</string>
     <string name="upcoming">Upcoming</string>
     <string name="date_at_time">%1$s at %2$s</string>
     <string name="back">Back</string>

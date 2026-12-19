@@ -79,6 +79,9 @@
     <string name="cancel">Отмена</string>
     <string name="done">Готово</string>
     <string name="edit_number">%1$s. Ввести число</string>
+    <string name="upcoming_events">Ближайшие события</string>
+    <string name="event_created">Создано</string>
+    <string name="event_edited">Изменено</string>
     <string name="upcoming">Ближайшие</string>
     <string name="date_at_time">%1$s в %2$s</string>
     <string name="back">Назад</string>
