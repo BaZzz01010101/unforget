@@ -92,13 +92,17 @@ internal object RussianVoiceParser : VoiceParser {
     }
 
     override fun parse(input: String, now: ZonedDateTime, defaultTime: LocalTime?, waking: DayWindow): Draft {
-        val list = parseAlertList(input, alertVerb, alertSeparator, ::alertPart)
-        if (list != null) return parseSingle(list.first, now, defaultTime, waking).withAlerts(list.second, now.zone)
-        return parseSingle(input, now, defaultTime, waking)
-    }
-
-    private fun parseSingle(input: String, now: ZonedDateTime, defaultTime: LocalTime?, waking: DayWindow): Draft {
         var title = input.trim()
+        val spoken = RussianRepeatSpeech.find(title, now.toLocalDate(), waking)
+        // Mask the repeat first. Its window can overlap a cue, and either may follow the alerts.
+        if (spoken != null) {
+            val masked = title.toCharArray()
+            for (range in spoken.ranges) masked.fill(' ', range.first, range.last + 1)
+            title = masked.concatToString()
+        }
+        val list = parseAlertList(title, alertVerb, alertSeparator, ::alertPart)
+        if (list != null) title = list.first
+
         fun remove(range: IntRange) {
             title = title.replaceRange(range, " ")
         }
@@ -112,13 +116,6 @@ internal object RussianVoiceParser : VoiceParser {
         }
         fun passed(date: LocalDate, time: LocalTime) = !date.atTime(time).atZone(now.zone).isAfter(now)
 
-        val spoken = RussianRepeatSpeech.find(title, today, waking)
-        // A window can span a repeat cue already masked by RussianRepeatSpeech.
-        spoken?.let {
-            val masked = title.toCharArray()
-            for (range in it.ranges) masked.fill(' ', range.first, range.last + 1)
-            title = masked.concatToString()
-        }
         spoken?.let { hear(it.period) }
         val repeat = spoken?.takeUnless { it.rule.once }
         val namedMonthDay = spoken?.dayOfMonth.takeIf { repeat == null }
@@ -126,9 +123,11 @@ internal object RussianVoiceParser : VoiceParser {
         val warning = advanceMatch?.let { interval(it.groupValues[1].ifEmpty { it.groupValues[2] }) }
         if (advanceMatch != null) remove(advanceMatch.range)
 
-        fun result(date: LocalDate?, time: LocalTime?) = resolveDraft(
-            clean(title), date, time, now, repeat, warning, period in setOf("утра", "утром", "ночи", "ночью")
-        )
+        fun result(date: LocalDate?, time: LocalTime?): Draft {
+            val draft = resolveDraft(clean(title), date, time, now, repeat, warning,
+                period in setOf("утра", "утром", "ночи", "ночью"))
+            return if (list == null) draft else draft.withAlerts(list.second, now.zone)
+        }
 
         val relativeTime = match(relative)?.let { phrase ->
             val offset = interval(phrase.groupValues[1])

@@ -51,7 +51,7 @@ internal fun SpokenInterval.alertRule(): AlertRule? {
 internal fun parseAlertList(input: String, verb: Regex, separator: Regex,
                             parsePart: (String) -> AlertRule?): Pair<String, List<AlertRule>>? {
     for (match in verb.findAll(input)) {
-        val suffix = input.substring(match.range.last + 1).trim().trimEnd('.', '!', '?')
+        val suffix = input.substring(match.range.last + 1).trim().trimEnd(' ', '.', '!', '?', ',', ';')
         val parts = separator.split(suffix)
         val alerts = parts.mapNotNull { parsePart(it.lowercase().trim()) }
         if (alerts.size != parts.size || alerts.size == 1 && alerts.single().clock == null) continue
@@ -61,7 +61,7 @@ internal fun parseAlertList(input: String, verb: Regex, separator: Regex,
 }
 
 internal fun Draft.withAlerts(rules: List<AlertRule>, zone: ZoneId): Draft {
-    val event = date?.atTime(time ?: LocalTime.NOON)?.atZone(zone)
+    val event = if (date != null && time != null) date.atTime(time).atZone(zone) else null
     val lead = if (event == null) 0 else (event.toInstant().toEpochMilli() - rules.deadlines(event).first()) / 60_000
     return copy(alerts = rules, advanceMinutes = lead)
 }

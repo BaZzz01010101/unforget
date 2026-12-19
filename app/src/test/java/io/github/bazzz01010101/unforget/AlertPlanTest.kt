@@ -60,6 +60,44 @@ class AlertPlanTest {
         assertEquals(times, (rules + AlertRule(1380)).deadlines(event))
     }
 
+    @Test fun repeatAfterAlertsDoesNotSupplyTheEventTime() {
+        val words = "Тридцатого марта визит к стоматологу. Предупредить за час и накануне в 21. Повторять каждые семь месяцев"
+        val march = LocalDate.of(2027, 3, 30)
+        for (default in listOf(null, LocalTime.of(14, 30))) {
+            val d = RussianVoiceParser.parse(words, event, default)
+            assertEquals(default, d.time)
+            assertEquals(if (default == null) 0L else 1050L, d.advanceMinutes)
+            assertEquals("визит к стоматологу", d.title)
+            assertEquals(march, d.date)
+            assertEquals(march, d.anchorDate)
+            assertEquals(Recurrence(Frequency.MONTHS, 7), d.recurrence)
+            assertEquals(listOf(AlertRule(60), eve), d.alerts)
+        }
+    }
+
+    @Test fun repeatAndAlertListCanBeDictatedInEitherOrder() {
+        val title = "30 марта в 14:30 визит к стоматологу"
+        val plan = "предупредить за час и накануне в 21:00"
+        val repeat = "повторять каждые 7 месяцев"
+        val expected = RussianVoiceParser.parse("$title, $repeat, $plan", event, null)
+        assertEquals(LocalTime.of(14, 30), expected.time)
+        assertEquals(listOf(AlertRule(60), eve), expected.alerts)
+        for (separator in listOf(" ", ", ", ". ")) {
+            assertEquals(expected, RussianVoiceParser.parse("$title, $plan$separator$repeat.", event, null))
+        }
+    }
+
+    @Test fun trailingEnglishRepeatAlsoKeepsTheDayBeforeAlertSeparate() {
+        val d = EnglishVoiceParser.parse(
+            "Dentist March 30. Remind me an hour before and the day before at 9 PM. Repeat every seven months.",
+            event, null)
+        assertEquals("Dentist", d.title)
+        assertEquals(LocalDate.of(2027, 3, 30), d.date)
+        assertNull(d.time)
+        assertEquals(Recurrence(Frequency.MONTHS, 7), d.recurrence)
+        assertEquals(listOf(AlertRule(60), eve), d.alerts)
+    }
+
     @Test fun dictatedListsKeepTheEventTime() {
         for (suffix in listOf("накануне в 21 час", "с вечера в 21", "за день в 21:00", "накануне в девять вечера")) {
             val d = RussianVoiceParser.parse("18 декабря в 20 часов встреча с клиентом. Предупредить за полтора часа и $suffix", event.minusDays(2), null)

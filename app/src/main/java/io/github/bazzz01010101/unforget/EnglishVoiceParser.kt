@@ -131,20 +131,16 @@ internal object EnglishVoiceParser : VoiceParser {
     }
 
     override fun parse(input: String, now: ZonedDateTime, defaultTime: LocalTime?, waking: DayWindow): Draft {
-        val list = parseAlertList(input, alertVerb, alertSeparator, ::alertPart)
-        if (list != null) return parseSingle(list.first, now, defaultTime, waking).withAlerts(list.second, now.zone)
-        return parseSingle(input, now, defaultTime, waking)
-    }
-
-    private fun parseSingle(input: String, now: ZonedDateTime, defaultTime: LocalTime?, waking: DayWindow): Draft {
-        val phrase = EnglishPhrase(input)
         val today = now.toLocalDate()
         if (ambiguousDate.containsMatchIn(input)) return Draft(input)
-        val lead = phrase.take(warning)?.let { interval(it.groupValues[1]) ?: return Draft(input) }
-        val beforeRepeat = phrase.text
-        val repeat = EnglishRepeatSpeech.find(phrase, today, waking)
+        val schedule = EnglishPhrase(input)
+        val beforeRepeat = schedule.text
+        val repeat = EnglishRepeatSpeech.find(schedule, today, waking)
         // Do not turn an unsupported recurring request into a one-off alert.
-        if (repeat == null && phrase.text != beforeRepeat) return Draft(input)
+        if (repeat == null && schedule.text != beforeRepeat) return Draft(input)
+        val list = parseAlertList(schedule.text, alertVerb, alertSeparator, ::alertPart)
+        val phrase = if (list == null) schedule else EnglishPhrase(list.first)
+        val lead = phrase.take(warning)?.let { interval(it.groupValues[1]) ?: return Draft(input) }
         val relative = phrase.take(offset)?.let {
             interval(it.groupValues[1].ifEmpty { it.groupValues[2] })?.shift(now, 1) ?: return Draft(input)
         }
@@ -190,6 +186,7 @@ internal object EnglishVoiceParser : VoiceParser {
         }
         if (namedWeekday && target == today && time != null && !today.atTime(time).atZone(now.zone).isAfter(now))
             target = today.plusWeeks(1)
-        return resolveDraft(phrase.title(), target, time, now, repeat, lead, hit?.morning == true || period == "morning")
+        val draft = resolveDraft(phrase.title(), target, time, now, repeat, lead, hit?.morning == true || period == "morning")
+        return if (list == null) draft else draft.withAlerts(list.second, now.zone)
     }
 }
