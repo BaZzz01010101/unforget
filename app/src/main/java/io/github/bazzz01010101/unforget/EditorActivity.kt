@@ -415,13 +415,27 @@ open class EditorActivity : LocalizedActivity() {
             initial.hour, initial.minute, android.text.format.DateFormat.is24HourFormat(this)).show()
     }
 
+    private fun alertCaption(rule: AlertRule): String = when {
+        rule.clock != null -> getString(if (rule.days == 1) R.string.eve_at else R.string.same_day_at,
+            rule.clock.format(formats.clock))
+        rule.minutes == 0L -> formats.atEvent()
+        else -> formats.beforeEvent(rule.minutes)
+    }
+
     private fun updatePlan(event: ZonedDateTime?): String? {
         val rules = draft.alerts
         singleAlert.visibility = if (rules.isEmpty()) View.VISIBLE else View.GONE
         addAlert.visibility = if (timer || event == null) View.GONE else View.VISIBLE
         alertRows.removeAllViews()
         planIndex = 0
-        if (rules.isEmpty() || event == null) return null
+        if (rules.isEmpty()) return null
+        if (event == null) {
+            // Dictation can specify alert rules before the event time is known.
+            for (rule in rules) alertRows.fill(label(alertCaption(rule), SIZE_BODY, INK).apply {
+                setPadding(dp(4), dp(4), dp(4), dp(4))
+            })
+            return null
+        }
         val current = original?.takeIf { it.eventAt == event.toInstant().toEpochMilli() && sourceList == EventList.ACTIVE }
         val base = if (current?.localTime == false && !useLocalTime) event.withZoneSameInstant(current.scheduledZone ?: zone) else event
         val times = rules.deadlines(base)
@@ -443,12 +457,7 @@ open class EditorActivity : LocalizedActivity() {
                 else -> null
             }
             if (error != null && problem == null) problem = getString(error)
-            val caption = when {
-                handled -> getString(R.string.elapsed_alert)
-                rule.clock != null -> getString(if (rule.days == 1) R.string.eve_at else R.string.same_day_at, rule.clock.format(formats.clock))
-                rule.minutes == 0L -> getString(R.string.at_event)
-                else -> getString(R.string.before_event, formats.duration(rule.minutes))
-            }
+            val caption = if (handled) getString(R.string.elapsed_alert) else alertCaption(rule)
             alertRows.fill(row().apply {
                 val field = field(caption) { editPlannedAlert(rule) }
                 val instant = if (unchanged && !current.fired && index == planIndex) pending else at.toInstant().toEpochMilli()
