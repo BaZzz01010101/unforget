@@ -26,6 +26,10 @@ internal data class EventBackup(val events: List<Reminder>, val completedDays: I
                 }
                 require(row.get("title") is String && row.get("timer") is Boolean && row.get("fired") is Boolean)
                 require(row.get("list") is String && row.get("recurrence") is String)
+                for (field in listOf("createdAt", "editedAt")) {
+                    val value = row.opt(field) ?: continue
+                    require((value is Int || value is Long) && row.getLong(field) in 0..timestamps.last)
+                }
                 // Legacy records omit these fields. A malformed schedule must not silently
                 // turn into a single alert or reset a reminder's progress on restore.
                 if (row.has("alerts")) {
@@ -63,7 +67,7 @@ internal data class EventBackup(val events: List<Reminder>, val completedDays: I
                 !timer && r.optBoolean("localTime", !rule.once),
                 r.optString("scheduledZone").takeIf(String::isNotEmpty)?.let(java.time.ZoneId::of),
                 r.optInt("generatedTimerMinutes").takeIf { timer && it in 1..720 }, alerts,
-                r.optInt("alertIndex"), r.optInt("attempts")).also {
+                r.optInt("alertIndex"), r.optInt("attempts"), r.optLong("createdAt"), r.optLong("editedAt")).also {
                 require(it.alertIndex in 0..maxOf(0, alerts.lastIndex) && it.attempts in 0..3)
             }
         }
@@ -71,6 +75,7 @@ internal data class EventBackup(val events: List<Reminder>, val completedDays: I
         fun writeRecords(events: List<Reminder>) = JSONArray().apply {
             for (r in events) put(JSONObject().put("id", r.id).put("title", r.title).put("eventAt", r.eventAt)
                 .put("nextAlertAt", r.nextAlertAt).put("advanceMinutes", r.advanceMinutes).put("timer", r.timer)
+                .put("createdAt", r.createdAt.takeIf { it > 0 }).put("editedAt", r.editedAt.takeIf { it > 0 })
                 .put("generatedTimerMinutes", r.generatedTimerMinutes)
                 .put("alerts", JSONArray(r.alerts.map { it.encode() }))
                 .put("alertIndex", r.alertIndex).put("attempts", r.attempts)

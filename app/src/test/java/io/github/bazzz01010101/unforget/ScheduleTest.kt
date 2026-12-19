@@ -8,6 +8,28 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ScheduleTest {
+    @Test fun deliveryAndRecurrencePreserveManualEventHistory() {
+        val event = Reminder(1, "Call", 60_000, 60_000, recurrence = Recurrence.DAILY,
+            createdAt = 10_000, editedAt = 20_000)
+        val fired = event.fireIfDue(event.eventAt, 5)!!
+        val retried = fired.fireIfDue(fired.nextAlertAt, 5)!!
+        val now = Instant.ofEpochMilli(retried.nextAlertAt)
+        for (r in listOf(fired, retried, retried.snooze(now, 10), retried.nextInSeries(now, ZoneId.of("UTC"))!!,
+            retried.archived(EventList.COMPLETED, now.toEpochMilli()))) {
+            assertEquals(event.createdAt, r.createdAt)
+            assertEquals(event.editedAt, r.editedAt)
+        }
+    }
+
+    @Test fun futureMovesAreEditsButSnoozingUntilTomorrowIsNot() {
+        val zone = ZoneId.of("UTC")
+        val event = Reminder(1, "Call", 60_000, 60_000, createdAt = 10_000)
+        val moved = event.movedBy(60, zone)
+        assertEquals(event.createdAt, moved.createdAt)
+        org.junit.Assert.assertTrue(moved.editedAt > event.createdAt)
+        assertEquals(0L, event.moveToDay(LocalDate.of(2031, 3, 5), zone).editedAt)
+    }
+
     @Test fun sliderCanReopenWindowsThatCrossFourWithoutClippingThem() {
         for (start in 0 until 1440 step 5) for (width in listOf(1, 5, 360, 1439, 1440)) {
             val window = DayWindow(start, start + width)

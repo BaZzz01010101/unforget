@@ -34,7 +34,10 @@ internal data class Reminder(
     val generatedTimerMinutes: Int? = null,
     val alerts: List<AlertRule> = emptyList(),
     val alertIndex: Int = 0,
-    val attempts: Int = 0
+    val attempts: Int = 0,
+    // Zero means unknown (legacy records) or never edited. Delivery and recurrence keep both times.
+    val createdAt: Long = 0,
+    val editedAt: Long = 0
 ) {
     /** Wall-clock correction within one boot. A fired notification must keep its action revision. */
     fun adjustTimer(delta: Long): Reminder {
@@ -124,10 +127,11 @@ internal data class Reminder(
         return next.copy(seriesAnchor = anchor, nextAlertAt = maxOf(next.nextAlertAt, now.toEpochMilli()))
     }
 
+    /** Only the explicit Move action changes the edit date. Snoozing until tomorrow uses moveToDay. */
     fun movedBy(minutes: Int, zone: ZoneId): Reminder {
         val event = Instant.ofEpochMilli(eventAt).atZone(zone)
         val moved = event.plusDays((minutes / 1440).toLong()).plusMinutes((minutes % 1440).toLong())
-        return moveOccurrence(moved)
+        return moveOccurrence(moved).copy(editedAt = System.currentTimeMillis())
     }
 
     fun moveToDay(date: LocalDate, zone: ZoneId): Reminder {

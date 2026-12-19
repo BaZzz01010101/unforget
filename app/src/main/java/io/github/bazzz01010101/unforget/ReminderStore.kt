@@ -54,7 +54,8 @@ internal class ReminderStore(private val context: Context) {
                localTime: Boolean = !timer && !recurrence.once, alerts: List<AlertRule> = emptyList()): Reminder {
         val id = Math.incrementExact(data.getInt("lastId", 0))
         val r = Reminder(id, title, eventAt, alertAt, advance, timer, recurrence = recurrence, seriesAnchor = seriesAnchor,
-            localTime = localTime, scheduledZone = java.time.ZoneId.systemDefault(), generatedTimerMinutes = generatedTimerMinutes, alerts = alerts)
+            localTime = localTime, scheduledZone = java.time.ZoneId.systemDefault(), generatedTimerMinutes = generatedTimerMinutes,
+            alerts = alerts, createdAt = System.currentTimeMillis())
         persist(records() + r, data.edit().putInt("lastId", id))
         return r
     }
@@ -97,7 +98,9 @@ internal class ReminderStore(private val context: Context) {
     }
 
     fun rename(id: Int, title: String) = persist(records().map {
-        if (it.id == id && it.list == EventList.ACTIVE) it.copy(title = title, generatedTimerMinutes = null) else it
+        if (it.id == id && it.list == EventList.ACTIVE) {
+            it.copy(title = title, generatedTimerMinutes = null, editedAt = System.currentTimeMillis())
+        } else it
     })
 
     fun snapshot() = EventBackup(records().filterNot(::expired), retention(EventList.COMPLETED), retention(EventList.TRASH))

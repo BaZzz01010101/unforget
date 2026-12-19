@@ -582,10 +582,13 @@ open class EditorActivity : LocalizedActivity() {
         val renamed = current != null && title != formats.title(current)
         val editedTitle = if (renamed || current == null) title else current.title
         val generated = if (renamed) null else current?.generatedTimerMinutes
+        // Older series derive their anchor from the first event. Saving an untouched form isn't an edit.
+        val sameAnchor = current?.seriesAnchor == anchor || (current?.seriesAnchor == null && anchor == event.toLocalDateTime())
         val sameSchedule = current != null && unchangedEvent && current.alerts == draft.alerts &&
-            current.nextAlertAt == alert.toEpochMilli() && current.recurrence == draft.recurrence && current.seriesAnchor == anchor
+            current.nextAlertAt == alert.toEpochMilli() && sameAnchor
         if (current != null && sourceList != EventList.ACTIVE) {
             val edited = current.copy(title = editedTitle, generatedTimerMinutes = generated, eventAt = event.toInstant().toEpochMilli(),
+                editedAt = if (renamed || !sameSchedule) System.currentTimeMillis() else current.editedAt,
                 nextAlertAt = alert.toEpochMilli(), advanceMinutes = draft.advanceMinutes,
                 alerts = draft.alerts, alertIndex = planIndex, attempts = 0,
                 recurrence = draft.recurrence, seriesAnchor = anchor, localTime = useLocalTime, scheduledZone = seriesZone)
@@ -601,7 +604,8 @@ open class EditorActivity : LocalizedActivity() {
                 val updated = current.copy(title = editedTitle, generatedTimerMinutes = generated, advanceMinutes = draft.advanceMinutes,
                     recurrence = draft.recurrence, seriesAnchor = anchor, localTime = useLocalTime,
                     scheduledZone = seriesZone).withEvent(event)
-                val saved = updated.copy(nextAlertAt = alert.toEpochMilli(), alerts = draft.alerts, alertIndex = planIndex, attempts = 0)
+                val saved = updated.copy(nextAlertAt = alert.toEpochMilli(), alerts = draft.alerts, alertIndex = planIndex,
+                    attempts = 0, editedAt = System.currentTimeMillis())
                 if (!(if (moving) alarms.postpone(saved) else alarms.update(saved))) return
             }
         } else if (reminderId == 0) {

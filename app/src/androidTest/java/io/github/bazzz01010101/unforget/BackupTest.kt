@@ -12,7 +12,8 @@ class BackupTest {
         val reminder = Reminder(1, "Call", 1800000000000, 0, alerts = listOf(AlertRule(90), AlertRule(30)))
         val backup = EventBackup(listOf(reminder), 30, 30)
         for ((key, value) in listOf("alerts" to "invalid", "alerts" to JSONArray().put(30),
-            "alertIndex" to "invalid", "attempts" to 0.5, "localTime" to "invalid")) {
+            "alertIndex" to "invalid", "attempts" to 0.5, "localTime" to "invalid",
+            "createdAt" to "1000", "editedAt" to -1, "createdAt" to 253402300800000L)) {
             val json = JSONObject(backup.encode())
             json.getJSONArray("events").getJSONObject(0).put(key, value)
             assertTrue(key, runCatching { EventBackup.decode(json.toString()) }.isFailure)
@@ -34,7 +35,20 @@ class BackupTest {
         val assets = InstrumentationRegistry.getInstrumentation().context.assets
         val backup = EventBackup.decode(assets.open("legacy.json").bufferedReader().use { it.readText() })
         assertEquals("Чай • Tea", backup.events[1].title)
+        assertTrue(backup.events.all { it.createdAt == 0L && it.editedAt == 0L })
         assertEquals(backup, EventBackup.decode(backup.encode()))
+    }
+
+    @Test fun eventHistoryRoundTripsWithEitherTimestampUnknown() {
+        val reminder = Reminder(1, "Call", 1800000000000, 1800000000000, createdAt = 1700000000000, editedAt = 1710000000000)
+        val timer = reminder.copy(id = 2, timer = true, editedAt = 0)
+        val editedLegacy = reminder.copy(id = 3, createdAt = 0)
+        val backup = EventBackup(listOf(reminder, timer, editedLegacy), 30, 30)
+        val json = backup.encode()
+        val rows = JSONObject(json).getJSONArray("events")
+        assertTrue(!rows.getJSONObject(1).has("editedAt"))
+        assertTrue(!rows.getJSONObject(2).has("createdAt"))
+        assertEquals(backup, EventBackup.decode(json))
     }
 
     @Test fun onlyGeneratedTimerNamesFollowTheInterface() {
