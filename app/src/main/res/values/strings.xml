@@ -90,6 +90,10 @@
     <string name="completed_empty">No completed events</string>
     <string name="restore_item">Restore %1$s</string>
     <string name="restored">Event restored</string>
+    <string name="title_required">Enter an event name</string>
+    <string name="event_date_required">Set the event date</string>
+    <string name="signal_date_required">Set the alert date</string>
+    <string name="time_gap">This time does not exist. Choose another.</string>
     <string name="event_required">Set the event time</string>
     <string name="signal_required">Set the alert time</string>
     <string name="after_event">Alert is after the event</string>

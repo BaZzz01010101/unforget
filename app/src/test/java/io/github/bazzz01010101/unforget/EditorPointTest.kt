@@ -56,6 +56,16 @@ class EditorPointTest {
         assertEquals(DayWindow.WAKING, Recurrence.ONCE.editorHours(DayWindow.WAKING))
     }
 
+    @Test fun missingFieldsHaveSpecificWarnings() {
+        assertEquals(R.string.event_date_required, picked.copy(date = null).missingHint(true))
+        assertEquals(R.string.signal_date_required, picked.copy(date = null).missingHint(false))
+        assertEquals(R.string.event_required, picked.copy(time = null).missingHint(true))
+        assertEquals(R.string.signal_required, picked.copy(time = null).missingHint(false))
+        val gap = EditorPoint(LocalDate.of(2027, 3, 28), LocalTime.of(2, 30))
+        assertNull(gap.at(zone))
+        assertEquals(R.string.time_gap, gap.missingHint(true))
+    }
+
     @Test fun conflictsCanBeCorrectedAndEqualTimesAreValid() {
         val event = requireNotNull(picked.at(zone))
         val now = event.minusHours(1).toInstant()

@@ -89,6 +89,10 @@
     <string name="completed_empty">Нет завершённых событий</string>
     <string name="restore_item">Восстановить: %1$s</string>
     <string name="restored">Событие восстановлено</string>
+    <string name="title_required">Укажи название события</string>
+    <string name="event_date_required">Укажи дату события</string>
+    <string name="signal_date_required">Укажи дату сигнала</string>
+    <string name="time_gap">Такого времени нет. Выбери другое.</string>
     <string name="event_required">Укажи время события</string>
     <string name="signal_required">Укажи время сигнала</string>
     <string name="after_event">Сигнал позже события</string>

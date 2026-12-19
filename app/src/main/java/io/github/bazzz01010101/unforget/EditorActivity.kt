@@ -222,11 +222,7 @@ open class EditorActivity : LocalizedActivity() {
         body.fill(alertRows)
         addAlert = button(getString(R.string.add_alert), ButtonStyle.TEXT) { editPlannedAlert(null) }
         body.fill(addAlert)
-        summary = label("", SIZE_SMALL, MUTED).apply {
-            setPadding(dp(4), dp(8), dp(4), 0)
-            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-        }
-        body.fill(summary)
+        summary = validationWarning().apply { setPadding(dp(16), dp(8), dp(16), 0) }
         upcomingHeading = sectionHeader(getString(R.string.upcoming))
         upcoming = label("", SIZE_BODY).apply {
             setPadding(dp(4), 0, dp(4), dp(4))
@@ -235,11 +231,15 @@ open class EditorActivity : LocalizedActivity() {
         body.fill(upcomingHeading)
         body.fill(upcoming)
 
-        val footer = AdaptiveRow(this, dp(12)).apply {
+        val actions = AdaptiveRow(this, dp(12)).apply {
             setPadding(dp(16), dp(12), dp(16), dp(16))
             weight(button(getString(R.string.cancel), ButtonStyle.OUTLINED) { finish() })
             confirm = button(getString(R.string.save), ButtonStyle.FILLED) { save() }
             weight(confirm)
+        }
+        val footer = column().apply {
+            fill(summary)
+            fill(actions)
         }
         titleField.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -382,12 +382,19 @@ open class EditorActivity : LocalizedActivity() {
             signal != null && !signal.toInstant().isAfter(now) -> getString(R.string.alert_passed)
             else -> null
         }
-        val problem = expiredHint ?: planProblem ?: timingHint(event, signal, now)?.let { getString(it) } ?: if (advance > MAX_ADVANCE_MINUTES && legacy == null)
-            getString(R.string.max_advance) else null
-        summary.text = problem.orEmpty()
-        summary.setTextColor(if (event == null || signal == null) MUTED else ALERT)
+        val timing = when {
+            event == null -> eventPoint.missingHint(isEvent = true)
+            signal == null -> signalPoint.missingHint(isEvent = false)
+            else -> timingHint(event, signal, now)
+        }
+        val problem = expiredHint ?: planProblem ?: timing?.let { getString(it) } ?: when {
+            advance > MAX_ADVANCE_MINUTES && legacy == null -> getString(R.string.max_advance)
+            titleField.text.isBlank() -> getString(R.string.title_required)
+            else -> null
+        }
+        if (summary.text != problem.orEmpty()) summary.text = problem.orEmpty()
         summary.visibility = if (problem == null) View.GONE else View.VISIBLE
-        confirm.available(problem == null && titleField.text.isNotBlank())
+        confirm.available(problem == null)
         summary.removeCallbacks(refresh)
         if (problem == null && signal != null) {
             summary.postDelayed(refresh, Duration.between(now, signal).toMillis().coerceAtLeast(1L))

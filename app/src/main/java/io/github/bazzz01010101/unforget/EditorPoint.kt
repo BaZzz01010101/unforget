@@ -18,6 +18,13 @@ internal data class EditorPoint(
         return if (filled.date == other.date && filled.time == other.time) other else filled
     }
 
+    // A fully specified local time can still fall into a daylight saving gap.
+    fun missingHint(isEvent: Boolean): Int = when {
+        date == null -> if (isEvent) R.string.event_date_required else R.string.signal_date_required
+        time == null -> if (isEvent) R.string.event_required else R.string.signal_required
+        else -> R.string.time_gap
+    }
+
     fun at(zone: ZoneId): ZonedDateTime? {
         if (date == null || time == null) return null
         val local = date.atTime(time)

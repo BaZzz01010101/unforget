@@ -246,14 +246,16 @@ internal fun Activity.editRecurrence(initial: Recurrence, start: LocalDateTime, 
 
     // The fields above already say what the rule is; the next times show it in dates.
     val upcoming = column().apply { setPadding(0, dp(16), 0, 0) }
-    val warning = label("", SIZE_SMALL, ALERT).apply {
-        setPadding(0, dp(8), 0, 0)
-        accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+    val warning = validationWarning().apply {
+        setPadding(dp(16), dp(8), dp(16), 0)
     }
     content.fill(upcoming)
-    content.fill(warning)
+    val form = column().apply {
+        addView(scroll(content), LinearLayout.LayoutParams(-1, -2, 1f))
+        fill(warning)
+    }
 
-    val dialog = AlertDialog.Builder(this).setView(scroll(content))
+    val dialog = AlertDialog.Builder(this).setView(form)
         .setNegativeButton(getString(R.string.cancel), null)
         .setPositiveButton(getString(R.string.done)) { _, _ -> done(build()) }
         .show()

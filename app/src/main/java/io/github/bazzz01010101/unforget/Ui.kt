@@ -89,6 +89,14 @@ internal fun Context.label(value: CharSequence, size: Float, color: Int = INK, m
         if (medium) typeface = MEDIUM
     }
 
+internal fun Context.validationWarning() = label("", SIZE_BODY, ALERT, medium = true).apply {
+    setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_validation, 0, 0, 0)
+    compoundDrawableTintList = ColorStateList.valueOf(ALERT)
+    compoundDrawablePadding = dp(8)
+    accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+    visibility = View.GONE
+}
+
 /** Dims a control that cannot be used right now. */
 internal fun <T : View> T.available(value: Boolean): T {
     isEnabled = value
