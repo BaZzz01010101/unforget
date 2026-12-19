@@ -267,10 +267,8 @@ class MainActivity : LocalizedActivity() {
                             contentDescription = period
                             background = listPress()
                             setOnClickListener { anchor ->
-                                val now = Instant.now()
-                                val zone = ZoneId.systemDefault()
-                                val dates = generateSequence(reminder) { it.nextInSeries(now, zone) }
-                                    .drop(1).take(3).map { signalFormatter.dateTime(it.eventAt) }.toList()
+                                val dates = reminder.upcomingEvents(Instant.now(), ZoneId.systemDefault())
+                                    .map(signalFormatter::dateTime)
                                 tips.toggle(anchor, card, period, dates)
                             }
                         }, LinearLayout.LayoutParams(dp(36), dp(36)))

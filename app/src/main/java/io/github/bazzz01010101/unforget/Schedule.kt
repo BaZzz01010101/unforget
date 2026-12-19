@@ -152,6 +152,13 @@ internal data class Reminder(
     }
 }
 
+/** The next three occurrences after the one on the card, in chronological order. */
+internal fun Reminder.upcomingEvents(now: Instant, zone: ZoneId): List<Long> {
+    if (timer || recurrence.once) return emptyList()
+    return generateSequence(this) { it.nextInSeries(now, zone) }
+        .drop(1).take(3).map { it.eventAt }.toList()
+}
+
 internal data class Draft(
     val title: String = "",
     val date: LocalDate? = null,

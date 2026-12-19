@@ -30,6 +30,20 @@ class ScheduleTest {
         assertEquals(0L, event.moveToDay(LocalDate.of(2031, 3, 5), zone).editedAt)
     }
 
+    @Test fun previewSkipsThisOccurrenceAndUsesTheMonthlyRule() {
+        val zone = ZoneId.of("UTC")
+        fun instant(date: String) = Instant.parse(date + "T18:00:00Z").toEpochMilli()
+        val at = instant("2027-01-28")
+        val event = Reminder(1, "Call", at, at)
+        val rule = Recurrence(Frequency.MONTHS, 5, monthRule = MonthRule.PENULTIMATE_WORKDAY)
+        val repeating = event.copy(recurrence = rule)
+        val now = Instant.ofEpochMilli(at - 1000)
+        assertEquals(emptyList<Long>(), event.upcomingEvents(now, zone))
+        assertEquals(emptyList<Long>(), event.copy(timer = true).upcomingEvents(now, zone))
+        assertEquals(listOf("2027-06-29", "2027-11-29", "2028-04-27").map(::instant),
+            repeating.upcomingEvents(now, zone))
+    }
+
     @Test fun sliderCanReopenWindowsThatCrossFourWithoutClippingThem() {
         for (start in 0 until 1440 step 5) for (width in listOf(1, 5, 360, 1439, 1440)) {
             val window = DayWindow(start, start + width)
