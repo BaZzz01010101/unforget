@@ -41,8 +41,8 @@ To get updates automatically, install [Obtainium](https://github.com/ImranR98/Ob
 Raise `versionCode` and `versionName` in `app/build.gradle.kts`, commit, then push a tag with the same version:
 
 ```sh
-git tag v0.1.42
-git push origin main v0.1.42
+git tag v0.1.43
+git push origin main v0.1.43
 ```
 
 The [Release workflow](.github/workflows/release.yml) checks that the tag matches `versionName`, runs the tests and lint, builds the release APK, signs it and publishes it on the Releases page. The signing key and its password are secrets of the `release` environment, which gives them only to runs for `v*` tags.
