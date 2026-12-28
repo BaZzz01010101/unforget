@@ -1,0 +1,26 @@
+<resources>
+    <string name="practice">Dictation test</string>
+    <string name="practice_summary">Read 100 Russian prompts at your own pace</string>
+    <string name="practice_count">Saved %1$d of %2$d · Matched %3$d</string>
+    <string name="practice_read">Record phrase %1$d</string>
+    <string name="practice_again">Repeat phrase %1$d</string>
+    <string name="practice_last">Recognized · Phrase %1$d</string>
+    <string name="practice_match">Matches the answer key</string>
+    <string name="practice_diff">Check the highlighted fields</string>
+    <string name="practice_expected">%1$s (expected %2$s)</string>
+    <string name="practice_complete">All phrases saved</string>
+    <string name="practice_share">Share results (JSON)</string>
+    <string name="practice_note">Read the prompt in Russian after Listening appears. You can leave after any saved phrase. Only test transcripts and results are saved locally. No audio, events or timers. Sharing includes all attempts.</string>
+    <string name="practice_reset">Start over</string>
+    <string name="practice_confirm">Delete all saved test attempts and return to the first phrase?</string>
+    <string name="practice_failure">Could not read or save progress. Check storage and reload to see the last saved phrase.</string>
+    <string name="practice_reload">Reload saved progress</string>
+    <string-array name="practice_fields">
+        <item>Title</item>
+        <item>Date</item>
+        <item>Time</item>
+        <item>Alerts</item>
+        <item>Repeat</item>
+        <item>Timer (min)</item>
+    </string-array>
+</resources>

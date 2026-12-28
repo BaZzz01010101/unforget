@@ -56,6 +56,7 @@
             android:taskAffinity="${applicationId}.widget"
             android:theme="@style/PopupTheme" />
         <activity android:name=".ArchiveActivity" android:exported="false" />
+        <activity android:name=".DictationTestActivity" android:exported="false" />
         <activity android:name=".OfflineVoiceActivity" android:theme="@style/PopupTheme" android:exported="false" />
         <activity android:name=".SettingsActivity" android:exported="false" />
         <activity

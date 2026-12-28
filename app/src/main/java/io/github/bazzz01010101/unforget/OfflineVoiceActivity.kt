@@ -37,8 +37,13 @@ class OfflineVoiceActivity : LocalizedActivity() {
             maxLines = 4
             ellipsize = android.text.TextUtils.TruncateAt.START
         }
+        val prompt = intent.getStringExtra(DictationTestActivity.TEST_PROMPT)
         popup(scroll(column().apply {
             setPadding(dp(20), dp(20), dp(20), dp(16))
+            if (prompt != null) {
+                fill(label(prompt, SIZE_TITLE, INK, true))
+                gap(12)
+            }
             fill(status)
             gap(10)
             fill(words)
@@ -103,7 +108,7 @@ class OfflineVoiceActivity : LocalizedActivity() {
         status.setText(message)
         words.text = ""
         done.visibility = View.GONE
-        fallback.visibility = View.VISIBLE
+        if (!intent.hasExtra(DictationTestActivity.TEST_PROMPT)) fallback.visibility = View.VISIBLE
     }
 
     override fun onPause() {

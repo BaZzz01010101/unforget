@@ -129,6 +129,10 @@ class SettingsActivity : LocalizedActivity() {
             })
             gap(12)
             fill(settingsCard(R.string.diagnostics) {
+                fill(line(getString(R.string.practice), getString(R.string.practice_summary)) {
+                    startActivity(Intent(this@SettingsActivity, DictationTestActivity::class.java))
+                }.view)
+                addDivider()
                 fill(line(getString(R.string.share_log), getString(R.string.log_summary)) {
                     DeliveryLog.share(this@SettingsActivity)
                 }.view)

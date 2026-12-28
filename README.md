@@ -6,6 +6,8 @@ This branch adds experimental offline dictation to Unforget 0.1.44. Read [the te
 
 The bundled model processes 16 kHz mono audio in memory. Recording ends on cancellation or when the activity loses the foreground. The app caches extracted model weights in private storage and releases the in-memory model after about 60 seconds of inactivity. It has no Internet permission. Selecting the system recognizer delegates a new recording to the installed speech provider, which may use the network.
 
+The optional Russian dictation test stores prompts, transcripts, parser output and settings in private local storage until you start over. Its JSON export includes all attempts and is shared only on request.
+
 The diagnostic log stays local until shared. Voice entries contain microphone readiness, cold or warm load, first text, audio duration, finalization, elapsed time, sampled native heap size, and reminder parsing timings. The heap sample covers the process. It is not a measurement of total RAM or model size. Voice log entries omit recordings and transcripts.
 
 ## Build on Linux
