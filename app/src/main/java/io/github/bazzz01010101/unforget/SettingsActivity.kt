@@ -92,7 +92,26 @@ class SettingsActivity : LocalizedActivity() {
                 fill(languageRow(true).view)
             })
             gap(12)
-            fill(settingsCard(R.string.dictation) { fill(dictation.view) })
+            fill(settingsCard(R.string.dictation) {
+                fill(switchLine(getString(R.string.offline_voice), preferences.offlineVoice) {
+                    preferences.offlineVoice = it
+                })
+                addDivider(inset = 16)
+                val pauses = listOf(1500, 2500, 4000)
+                val choices = pauses.map { getString(R.string.pause_seconds, it / 1000f) }.toTypedArray()
+                val selected = pauses.indexOf(preferences.voicePause).coerceAtLeast(0)
+                val title = getString(R.string.voice_pause)
+                fill(line(title, choices[selected]) {
+                    AlertDialog.Builder(this@SettingsActivity).setTitle(title)
+                        .setSingleChoiceItems(choices, selected) { dialog, index ->
+                            preferences.voicePause = pauses[index]
+                            dialog.dismiss()
+                            recreate()
+                        }.show()
+                }.view)
+                addDivider(inset = 16)
+                fill(dictation.view)
+            })
             gap(12)
             fill(settingsCard(R.string.intraday) { fill(waking.view) })
             gap(12)

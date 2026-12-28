@@ -56,6 +56,7 @@
             android:taskAffinity="${applicationId}.widget"
             android:theme="@style/PopupTheme" />
         <activity android:name=".ArchiveActivity" android:exported="false" />
+        <activity android:name=".OfflineVoiceActivity" android:theme="@style/PopupTheme" android:exported="false" />
         <activity android:name=".SettingsActivity" android:exported="false" />
         <activity
             android:name=".AlertActivity"
@@ -69,7 +70,7 @@
             android:launchMode="singleTop"
             android:showWhenLocked="true"
             android:turnScreenOn="true"
-            android:taskAffinity="io.github.bazzz01010101.unforget.ringing" />
+            android:taskAffinity="${applicationId}.ringing" />
         <service
             android:name=".AlertService"
             android:exported="false"

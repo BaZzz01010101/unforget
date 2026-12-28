@@ -157,6 +157,14 @@ internal class Preferences(context: Context) {
     var secondSnooze: Int
         get() = data.getInt("snooze2", 20)
         set(value) { data.edit().putInt("snooze2", value).apply() }
+    var offlineVoice: Boolean
+        get() = data.getBoolean("offlineVoice", true)
+        set(value) { data.edit().putBoolean("offlineVoice", value).apply() }
+
+    var voicePause: Int
+        get() = data.getInt("voicePause", 2500)
+        set(value) { data.edit().putInt("voicePause", value).apply() }
+
     var defaultTime: LocalTime?
         get() = data.getString("defaultTime", null)?.let(LocalTime::parse)
         set(value) { data.edit().putString("defaultTime", value?.toString()).apply() }

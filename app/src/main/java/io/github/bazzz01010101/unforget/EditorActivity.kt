@@ -291,7 +291,7 @@ open class EditorActivity : LocalizedActivity() {
         super.onSaveInstanceState(state)
     }
 
-    private fun speak(request: Int): Boolean {
+    private fun speak(request: Int, system: Boolean = false): Boolean {
         recognitionTag = AppLanguages(this).recognitionTag
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -299,6 +299,7 @@ open class EditorActivity : LocalizedActivity() {
             .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             .putExtra(RecognizerIntent.EXTRA_PROMPT, if (request == FULL_SPEECH) getString(R.string.speech_prompt) else getString(R.string.title_hint))
         return try {
+            if (!system && Preferences(this).offlineVoice) intent.setClass(this, OfflineVoiceActivity::class.java)
             startActivityForResult(intent, request)
             true
         } catch (_: ActivityNotFoundException) {
@@ -309,6 +310,7 @@ open class EditorActivity : LocalizedActivity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (resultCode == OfflineVoiceActivity.RETRY_SYSTEM && speak(requestCode, system = true)) return
         val spoken = if (resultCode == RESULT_OK) {
             data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
         } else null
@@ -316,6 +318,10 @@ open class EditorActivity : LocalizedActivity() {
             TITLE_SPEECH -> if (spoken != null) titleField.setText(Formats.title(spoken))
             FULL_SPEECH -> if (awaitingSpeech) {
                 awaitingSpeech = false
+                if (spoken == null && resultCode == RESULT_CANCELED && Preferences(this).offlineVoice) {
+                    finish()
+                    return
+                }
                 if (spoken != null) {
                     val preferences = Preferences(this)
                     val parser = parserFor(recognitionTag)
@@ -323,7 +329,12 @@ open class EditorActivity : LocalizedActivity() {
                         startTimer(it)
                         return
                     }
+                    val start = android.os.SystemClock.elapsedRealtime()
                     draft = parser.parse(spoken, ZonedDateTime.now(zone), preferences.defaultTime, preferences.waking)
+                    DeliveryLog.record(this, "VOICE_PARSE parserMs=${android.os.SystemClock.elapsedRealtime() - start}")
+                    window.decorView.post {
+                        DeliveryLog.record(this, "VOICE_EDITOR resultToUiMs=${android.os.SystemClock.elapsedRealtime() - start}")
+                    }
                     applyAdvance()
                 }
                 showForm()

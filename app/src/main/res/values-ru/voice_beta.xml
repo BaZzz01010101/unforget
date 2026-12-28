@@ -1,0 +1,12 @@
+<resources>
+    <string name="offline_voice">Офлайн-диктовка · TinyASR</string>
+    <string name="voice_pause">Пауза TinyASR</string>
+    <string name="pause_seconds">%1$.1f с</string>
+    <string name="mic_starting">Включаю микрофон…</string>
+    <string name="voice_listening">Говорите…</string>
+    <string name="voice_finalizing">Распознаю…</string>
+    <string name="no_voice">Речь не распознана</string>
+    <string name="voice_error">Офлайн-диктовка недоступна</string>
+    <string name="mic_denied">Разреши доступ к микрофону в настройках</string>
+    <string name="use_system_voice">Системный голосовой ввод</string>
+</resources>

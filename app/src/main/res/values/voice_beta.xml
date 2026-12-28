@@ -1,0 +1,12 @@
+<resources>
+    <string name="offline_voice">Offline voice · TinyASR</string>
+    <string name="voice_pause">TinyASR pause</string>
+    <string name="pause_seconds">%1$.1f s</string>
+    <string name="mic_starting">Starting microphone…</string>
+    <string name="voice_listening">Listening…</string>
+    <string name="voice_finalizing">Recognizing…</string>
+    <string name="no_voice">No speech recognized</string>
+    <string name="voice_error">Offline recognition unavailable</string>
+    <string name="mic_denied">Allow microphone access in Settings</string>
+    <string name="use_system_voice">Use system dictation</string>
+</resources>
