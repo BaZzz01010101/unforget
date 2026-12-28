@@ -2,11 +2,10 @@ Android 11 or later, ARM64. SHA-256 signing certificate fingerprint: 37691402ccf
 
 ## Changes
 
-- Test offline dictation with 100 Russian prompts in Settings → Diagnostics → Dictation test.
-- Read the displayed prompt when listening starts. The test compares the result with an answer key without scheduling reminders or starting timers.
-- Leave after any saved phrase. Reopen the test to continue, even after restarting the phone. Cancelled recordings leave the current phrase available.
-- Repeat the last phrase or share a partial or complete JSON report. The score uses the latest attempt for each phrase. The report includes all test transcripts, parser results and timing settings. Review it before sharing.
-- Start over clears the local test history after confirmation. The test saves no audio and leaves ordinary dictation unchanged.
+- Open Settings → Diagnostics → Dictation test for 100 new Russian prompts mixing times, reminders, timers and repeats. The new set starts separately. If you have earlier text results, open Original test to resume or export them.
+- The new test saves your voice on this phone. Read each prompt as written. Repeat it if you misspeak. You can leave after any saved attempt and resume later.
+- Save recordings and results (ZIP) writes a portable collection of WAV files and a matching manifest. It includes your voice and all saved attempts. Keep it private. Share results (JSON) exports only text.
+- Start over deletes the current set on the phone. Exported copies remain. Ordinary dictation saves no audio. The tests never schedule events or timers.
 
 ## Using the beta
 
