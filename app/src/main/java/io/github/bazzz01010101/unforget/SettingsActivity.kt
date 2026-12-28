@@ -23,7 +23,6 @@ class SettingsActivity : LocalizedActivity() {
     private lateinit var secondSnooze: ListLine
     private lateinit var dictation: ListLine
     private lateinit var resetDictation: View
-    private lateinit var driveBackup: ListLine
     private lateinit var waking: ListLine
 
     override fun onCreate(state: Bundle?) {
@@ -59,7 +58,6 @@ class SettingsActivity : LocalizedActivity() {
             refresh()
         }
         dictation.view.addView(resetDictation)
-        driveBackup = line(getString(R.string.backup_methods), "") { startActivity(Intent(this, DriveActivity::class.java)) }
         waking = line(getString(R.string.waking), "") { chooseWaking() }
 
         val content = column().apply {
@@ -109,10 +107,6 @@ class SettingsActivity : LocalizedActivity() {
                     preferences.darkIcons = it
                     refreshWidgets()
                 })
-            })
-            gap(12)
-            fill(settingsCard(R.string.backup) {
-                fill(driveBackup.view)
             })
             gap(12)
             fill(settingsCard(R.string.diagnostics) {
@@ -172,7 +166,6 @@ class SettingsActivity : LocalizedActivity() {
         val time = preferences.defaultTime
         dictation.value = time?.format(formats.clock) ?: getString(R.string.no_default)
         resetDictation.visibility = if (time == null) View.GONE else View.VISIBLE
-        driveBackup.value = getString(R.string.drive_summary, DriveBackup(this).status(this))
     }
 
     private fun retentionLabel(days: Int) = when (days) {

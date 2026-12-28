@@ -11,12 +11,12 @@ android {
     buildToolsVersion = "36.0.0"
 
     defaultConfig {
-        applicationId = "io.github.bazzz01010101.unforget"
+        applicationId = "io.github.bazzz01010101.unforget.beta"
         minSdk = 30
         targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 45
-        versionName = "0.1.44"
+        versionCode = 1
+        versionName = "0.2.0-beta.1"
     }
 
     compileOptions {
@@ -27,7 +27,7 @@ android {
 
 // APKs are named Unforget-<version>-<build type>.apk, e.g. Unforget-0.1.7-debug.apk.
 base {
-    archivesName.set("Unforget-${android.defaultConfig.versionName}")
+    archivesName.set("Unforget-Beta-${android.defaultConfig.versionName}")
 }
 
 kotlin {
@@ -38,7 +38,6 @@ kotlin {
 
 dependencies {
     implementation("androidx.core:core:1.15.0")
-    implementation("com.google.android.gms:play-services-auth:21.4.0")
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")

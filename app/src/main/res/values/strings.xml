@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name" translatable="false">Unforget</string>
+    <string name="app_name" translatable="false">Unforget Beta</string>
     <string name="widget_voice">Dictate a reminder</string>
     <string name="widget_open">Open reminders</string>
     <string name="widget_timer">Quick timer</string>
@@ -279,8 +279,8 @@
         <item>last Saturday</item>
         <item>last Sunday</item>
     </string-array>
-    <string name="voice_widget">Unforget · Microphone</string>
-    <string name="agenda_widget">Unforget · Upcoming</string>
+    <string name="voice_widget">Unforget Beta · Microphone</string>
+    <string name="agenda_widget">Unforget Beta · Upcoming</string>
     <string name="widgets">Widgets</string>
     <string name="dark_icons">Dark icons for light wallpapers</string>
     <string name="drive_auto">Automatic backup</string>

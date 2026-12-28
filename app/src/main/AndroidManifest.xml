@@ -9,8 +9,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
 
-    <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <queries>
         <intent>
@@ -18,13 +17,9 @@
         </intent>
     </queries>
 
-    <!-- Android backs the events and settings up to a hidden app folder in the user's Google Drive. -->
     <application
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:localeConfig="@xml/locales_config"
-        android:backupAgent=".EventBackupAgent"
-        android:fullBackupOnly="true"
-        android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
@@ -47,23 +42,20 @@
             android:name=".EditorActivity"
             android:excludeFromRecents="true"
             android:exported="false"
-            android:taskAffinity="io.github.bazzz01010101.unforget.widget" />
+            android:taskAffinity="${applicationId}.widget" />
         <activity
             android:name=".VoiceEditorActivity"
             android:excludeFromRecents="true"
             android:exported="false"
-            android:taskAffinity="io.github.bazzz01010101.unforget.widget"
+            android:taskAffinity="${applicationId}.widget"
             android:theme="@style/VoicePopupTheme" />
         <activity
             android:name=".QuickTimersActivity"
             android:excludeFromRecents="true"
             android:exported="false"
-            android:taskAffinity="io.github.bazzz01010101.unforget.widget"
+            android:taskAffinity="${applicationId}.widget"
             android:theme="@style/PopupTheme" />
         <activity android:name=".ArchiveActivity" android:exported="false" />
-        <activity android:name=".DriveActivity" android:exported="false" />
-        <service android:name=".DriveJob" android:permission="android.permission.BIND_JOB_SERVICE"
-            android:exported="false" />
         <activity android:name=".SettingsActivity" android:exported="false" />
         <activity
             android:name=".AlertActivity"

@@ -37,7 +37,6 @@ internal class ReminderStore(private val context: Context) {
         require(list != EventList.ACTIVE && days in RETENTION_DAYS)
         purgeAndNextExpiry()
         check(data.edit().putInt(list.name, days).commit())
-        DriveBackup(context).changed()
     }
 
     private fun expired(r: Reminder) = r.expiresAt(retention(r.list))?.let { it <= System.currentTimeMillis() } == true
@@ -125,7 +124,6 @@ internal class ReminderStore(private val context: Context) {
             android.util.Log.e("Unforget", "Reminder state is only in memory. Retrying on next delivery.")
         } else check(saved)
         context.refreshWidgets(agendaOnly = true, records = records)
-        if (saved) DriveBackup(context).changed()
     }
 
     companion object {

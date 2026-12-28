@@ -14,4 +14,6 @@
         <path android:fillColor="@color/launcher_pivot"
             android:pathData="M56.2,63 a3.8,3.8 0,1 0,7.6 0 a3.8,3.8 0,1 0,-7.6 0 Z"/>
     </group>
+    <path android:fillColor="#FFB547" android:pathData="M119,98a21,21 0,1 0,0.01,0Z"/>
+    <path android:strokeColor="#16293C" android:strokeWidth="4" android:strokeLineCap="round" android:pathData="M112,132V114C112,103 130,106 124,115L119,118C133,119 127,132 117,126"/>
 </vector>
