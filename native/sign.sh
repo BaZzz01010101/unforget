@@ -5,8 +5,10 @@ tools="$ANDROID_HOME/build-tools/36.0.0"
 version=$(sed -n 's/^ *versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
 apk=Unforget-Beta-$version.apk
 unsigned=app/build/outputs/apk/release/Unforget-Beta-$version-release-unsigned.apk
-"$tools/apksigner" sign --ks "$BETA_KEYS/beta.p12" --ks-key-alias beta --ks-pass "file:$BETA_KEYS/password" --out "$apk" "$unsigned"
-"$tools/apksigner" verify --print-certs "$apk"
+"$tools/apksigner" sign --ks "$BETA_KEYS/beta.p12" --ks-type PKCS12 --ks-key-alias beta --ks-pass "file:$BETA_KEYS/password" --out "$apk" "$unsigned"
+# Only the original beta certificate can update existing beta installations.
+"$tools/apksigner" verify --print-certs "$apk" |
+    grep -Fx 'Signer #1 certificate SHA-256 digest: 37691402ccf07cfe74fef15e7607b48e3d8d632daa50f13a0a090287d5e9adec'
 "$tools/zipalign" -c -P 16 4 "$apk"
 mkdir -p build
 # Android Gradle expands .gz files while merging assets.

@@ -1,6 +1,6 @@
 # Unforget Beta
 
-Private offline voice experiment based on Unforget 0.1.44. Read [the test guide](BETA.md) for installation, limitations and a quick test. The app ID is `io.github.bazzz01010101.unforget.beta`. No updates go to the stable repository.
+This branch adds experimental offline dictation to Unforget 0.1.44. Read [the test guide](BETA.md) for installation, limitations and a quick test. The app ID is `io.github.bazzz01010101.unforget.beta`. It installs alongside [stable Unforget](https://github.com/BaZzz01010101/unforget/tree/main).
 
 ## Privacy and diagnostics
 
@@ -21,11 +21,20 @@ RUSTUP_TOOLCHAIN=1.101.0 native/build.sh
 
 The native script builds the JNI library and verifies both models. It uses the TinyASR source and model files in the release source archive when present. A Git checkout fetches the pinned revisions. Always run the native step before Gradle. Use an ARM64 Android test device for connected tests. Use separate devices for debug and signed Beta installs because they use different certificates.
 
-## Private releases
+## Beta releases
 
 Keep the beta key outside the repository. Set BETA_KEYS to a directory containing beta.p12 (alias beta) and password (a single line). Run `native/sign.sh` to sign and verify the APK, native library, model contents and page alignment. Run `native/source.sh` from the Git checkout after the native build to package corresponding sources.
 
-For private GitHub Actions releases, configure BETA_KEYSTORE with the base64-encoded beta.p12 and BETA_PASSWORD with its password. Use only a private repository. Increment versionCode, update versionName and BETA.md, then push a matching tag such as v0.2.0-beta.1. The workflow publishes a prerelease with the APK, checksum and source archive. Obtainium needs access to that private repository and prereleases enabled.
+A push to `feature/tinyasr` builds and tests the project without signing credentials. Only matching tags such as `v0.2.0-beta.1` run the signing job. Create a GitHub environment named `beta` in this repository, restrict deployments to the tag pattern `v*-beta.*` and configure two environment secrets.
+
+- `BETA_KEYSTORE` holds the base64-encoded beta.p12 file.
+- `BETA_PASSWORD` holds its password.
+
+Use the original Beta signing certificate. Its SHA-256 fingerprint is `37691402ccf07cfe74fef15e7607b48e3d8d632daa50f13a0a090287d5e9adec`. Never use the stable signing key for this package.
+
+For each subsequent beta, increment versionCode, update versionName and BETA.md, and wait for the branch build to pass before tagging the tested commit. The workflow verifies the signing certificate and publishes a GitHub prerelease with the APK, checksums and corresponding sources. Stable remains the latest release.
+
+For Obtainium, enable prereleases and filter APK names with `^Unforget-Beta-.*[.]apk$`. Keep a separate entry for stable and leave prereleases disabled there.
 
 ## Licenses
 

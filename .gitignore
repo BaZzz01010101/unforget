@@ -15,3 +15,7 @@ SHA256SUMS
 *.p12
 Unforget-Beta-source.zip
 *.bundle
+# Local signing material
+*private-key*.zip
+beta-keys/
+password
