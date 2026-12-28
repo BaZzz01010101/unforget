@@ -23,4 +23,11 @@
         <item>Повтор</item>
         <item>Таймер (мин)</item>
     </string-array>
+    <string name="original_run">Первый набор · Без аудио</string>
+    <string name="audio_notice">В этом тесте голос и текст сохраняются на телефоне. Читайте фразу как написано. После любой сохранённой фразы можно прерваться.</string>
+    <string name="save_corpus">Сохранить записи и результаты (ZIP)</string>
+    <string name="audio_exporting">Сохраняем записи…</string>
+    <string name="audio_saved">Архив сохранён</string>
+    <string name="audio_note">События и таймеры не создаются. Если оговорились, повторите фразу. В ZIP войдут все сохранённые попытки, включая голос. В JSON только текст.</string>
+    <string name="audio_reset">Удалить записи голоса и результаты этого набора? Первый набор и экспортированные копии останутся.</string>
 </resources>

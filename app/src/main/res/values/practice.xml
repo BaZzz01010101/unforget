@@ -23,4 +23,11 @@
         <item>Repeat</item>
         <item>Timer (min)</item>
     </string-array>
+    <string name="original_run">Original test · Text only</string>
+    <string name="audio_notice">This test saves your voice and recognized text on this phone. Read the phrase as printed. You can stop after any saved phrase.</string>
+    <string name="save_corpus">Save recordings and results (ZIP)</string>
+    <string name="audio_exporting">Saving recordings…</string>
+    <string name="audio_saved">Archive saved</string>
+    <string name="audio_note">No reminders or timers are created. Repeat if you misread a phrase. ZIP includes every saved attempt and your voice. JSON contains text only.</string>
+    <string name="audio_reset">Delete all recordings and results in this set? Exported copies and the original test will stay.</string>
 </resources>

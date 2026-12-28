@@ -6,7 +6,9 @@ This branch adds experimental offline dictation to Unforget 0.1.44. Read [the te
 
 The bundled model processes 16 kHz mono audio in memory. Recording ends on cancellation or when the activity loses the foreground. The app caches extracted model weights in private storage and releases the in-memory model after about 60 seconds of inactivity. It has no Internet permission. Selecting the system recognizer delegates a new recording to the installed speech provider, which may use the network.
 
-The optional Russian dictation test stores prompts, transcripts, parser output and settings in private local storage until you start over. Its JSON export includes all attempts and is shared only on request.
+The optional Russian dictation test saves voice recordings, prompts, transcripts, parser output and settings in private local storage until you start over. Ordinary dictation and the original text-only test do not save audio. The JSON report contains no audio. Only the ZIP export includes your voice. Choose a trusted destination. Resetting a test does not delete exported files.
+
+To replay the same inputs on a computer, open the ZIP and read the attempts in manifest.json. Each audio field names a mono WAV file (16 kHz, signed 16-bit little-endian PCM). Each prompt is the intended reading, not a verified transcript. The transcript is TinyASR output. The expected and actual fields describe the reminder or timer. Each retry has its own file. Review misread prompts before scoring. Keep recordings private and outside the repository.
 
 The diagnostic log stays local until shared. Voice entries contain microphone readiness, cold or warm load, first text, audio duration, finalization, elapsed time, sampled native heap size, and reminder parsing timings. The heap sample covers the process. It is not a measurement of total RAM or model size. Voice log entries omit recordings and transcripts.
 

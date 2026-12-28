@@ -8,9 +8,9 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
 /** Progress is derived from completed attempts. A cancelled recording never advances it. */
-internal class DictationRun(private val file: File, private val total: Int) {
+internal class DictationRun(private val file: File, private val total: Int, private val setId: String = "ru-1") {
     private fun read() = if (file.exists()) JSONObject(file.readText()) else
-        JSONObject().put("set", "ru-1").put("total", total).put("attempts", JSONArray())
+        JSONObject().put("set", setId).put("total", total).put("attempts", JSONArray())
 
     fun snapshot() = read().also { state ->
         val attempts = state.getJSONArray("attempts")

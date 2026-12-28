@@ -76,17 +76,35 @@ class OfflineVoiceActivity : LocalizedActivity() {
             return
         }
         val language = intent.getStringExtra(RecognizerIntent.EXTRA_LANGUAGE)?.substringBefore('-') ?: "en"
-        job = VoiceJob(applicationContext, Preferences(this).voicePause,
+        val number = intent.getIntExtra(DictationTestActivity.CORPUS_NUMBER, 0)
+        val clip = if (number > 0) SpeechClip() else null
+        val prefs = Preferences(this)
+        val pause = prefs.voicePause
+        job = VoiceJob(applicationContext, pause, clip,
             ready = { ui { status.setText(R.string.voice_listening); done.available(true) } },
             partial = { text -> ui { words.text = text.takeLast(170) } },
             finishing = { ui { status.setText(R.string.voice_finalizing); done.available(false) } },
-            complete = { text -> ui {
-                if (text.isBlank()) showError(R.string.no_voice)
-                else {
-                    setResult(RESULT_OK, Intent().putStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS, arrayListOf(text)))
-                    finish()
+            complete = { text ->
+                // The engine invokes this callback off the UI thread after draining the microphone.
+                if (clip != null) {
+                    val saved = runCatching {
+                        val prompts = applicationContext.testPrompts(false)
+                        val result = prompts[number - 1].evaluate(text, java.time.ZonedDateTime.now(),
+                            prefs.defaultTime, prefs.waking, pause)
+                        applicationContext.corpus(prompts.size).save(number, result, clip)
+                    }
+                    ui {
+                        if (saved.isFailure) showError(R.string.practice_failure)
+                        else { setResult(RESULT_OK); finish() }
+                    }
+                } else ui {
+                    if (text.isBlank()) showError(R.string.no_voice)
+                    else {
+                        setResult(RESULT_OK, Intent().putStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS, arrayListOf(text)))
+                        finish()
+                    }
                 }
-            } },
+            },
             failed = { ui { showError(R.string.voice_error) } }
         ).also { it.start(language) }
     }

@@ -12,7 +12,7 @@ import kotlin.concurrent.thread
 
 // Capture starts independently of model extraction. At most 60 s of mono audio, in RAM only.
 internal class VoiceJob(
-    private val app: Context, val pauseMs: Int,
+    private val app: Context, val pauseMs: Int, private val clip: SpeechClip? = null,
     val ready: () -> Unit, val partial: (String) -> Unit, val finishing: () -> Unit,
     val complete: (String) -> Unit, val failed: () -> Unit
 ) {
@@ -73,6 +73,7 @@ internal class VoiceJob(
                 while (!stopping && !cancelled && frames < 600) {
                     val n = mic.read(buffer, 0, buffer.size, AudioRecord.READ_BLOCKING)
                     check(n > 0)
+                    clip?.append(buffer, n)
                     chunks.add(FloatArray(n) { buffer[it] / 32768f })
                     frames++
                 }

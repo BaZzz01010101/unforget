@@ -2,7 +2,10 @@ package io.github.bazzz01010101.unforget
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.DayOfWeek
 import java.time.LocalTime
+import java.time.MonthDay
+import java.time.temporal.TemporalAdjusters
 import java.time.ZonedDateTime
 
 /** An independent answer key for the Russian prompts, resolved at dictation time. */
@@ -16,7 +19,19 @@ internal class DictationPrompt(line: String) {
             "timer" -> return mapOf("timerMinutes" to value)
             "month" -> calendar(value.toInt(), value.toInt(), null, now.toLocalDate())
             "minutes" -> now.plusMinutes(value.toLong()).toLocalDate()
-            else -> now.toLocalDate().plusDays(day.toLong())
+            else -> when {
+                day.startsWith("+") -> now.toLocalDate().plusDays(day.toLong())
+                '-' in day -> {
+                    val md = MonthDay.parse("--$day")
+                    generateSequence(now.year) { it + 1 }.filter(md::isValidYear)
+                        .map(md::atYear).first { !it.isBefore(now.toLocalDate()) }
+                }
+                else -> {
+                    val next = now.toLocalDate().with(TemporalAdjusters.nextOrSame(DayOfWeek.valueOf(day)))
+                    if (next == now.toLocalDate() && !LocalTime.parse(value).isAfter(now.toLocalTime()))
+                        next.plusWeeks(1) else next
+                }
+            }
         }
         val time = when (fields[2]) {
             "month" -> "15:00"

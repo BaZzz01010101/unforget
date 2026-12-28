@@ -2,6 +2,7 @@ package io.github.bazzz01010101.unforget
 
 import android.app.AlertDialog
 import android.content.ClipData
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.speech.RecognizerIntent
@@ -13,12 +14,16 @@ import java.io.File
 import java.time.ZonedDateTime
 import java.util.concurrent.Executors
 
+internal fun Context.testPrompts(original: Boolean) =
+    resources.openRawResource(if (original) R.raw.dictation_ru else R.raw.corpus_ru)
+        .bufferedReader().useLines { lines -> lines.filter { it.isNotBlank() }.map(::DictationPrompt).toList() }
+
+internal fun Context.corpus(total: Int) = VoiceCorpus(File(noBackupFilesDir, "corpus-ru-2"), total)
+
 class DictationTestActivity : LocalizedActivity() {
-    private val prompts by lazy {
-        resources.openRawResource(R.raw.dictation_ru).bufferedReader().useLines { lines ->
-            lines.filter { it.isNotBlank() }.map(::DictationPrompt).toList()
-        }
-    }
+    private val original by lazy { intent.getBooleanExtra(ORIGINAL, false) }
+    private val prompts by lazy { testPrompts(original) }
+    private val recordings by lazy { corpus(prompts.size) }
     private val session by lazy { DictationRun(File(noBackupFilesDir, "dictation-ru-1.json"), prompts.size) }
     private lateinit var content: LinearLayout
     private var generation = 0
@@ -28,7 +33,7 @@ class DictationTestActivity : LocalizedActivity() {
         content = column().apply { setPadding(dp(16), dp(16), dp(16), dp(24)) }
         page(column().apply {
             setBackgroundColor(BG)
-            fill(toolbar(getString(R.string.practice), iconButton(R.drawable.ic_back, getString(R.string.back)) { finish() }))
+            fill(toolbar(getString(if (original) R.string.original_run else R.string.practice), iconButton(R.drawable.ic_back, getString(R.string.back)) { finish() }))
             addView(scroll(content), LinearLayout.LayoutParams(-1, 0, 1f))
         })
         refresh()
@@ -38,7 +43,7 @@ class DictationTestActivity : LocalizedActivity() {
         val token = ++generation
         content.removeAllViews()
         worker.execute {
-            val result = runCatching { change(); session.snapshot() }
+            val result = runCatching { change(); if (original) session.snapshot() else recordings.snapshot() }
             runOnUiThread {
                 if (isDestroyed || isFinishing || token != generation) return@runOnUiThread
                 result.onSuccess { render(it) }.onFailure {
@@ -80,6 +85,10 @@ class DictationTestActivity : LocalizedActivity() {
             progress = count
         })
         gap(14)
+        if (!original) {
+            fill(label(getString(R.string.audio_notice), SIZE_BODY, MUTED))
+            gap(12)
+        }
         if (count < prompts.size) {
             fill(label(prompts[count].phrase, SIZE_TITLE, INK, true))
             gap(12)
@@ -94,7 +103,7 @@ class DictationTestActivity : LocalizedActivity() {
             fill(group {
                 setPadding(dp(14), dp(12), dp(14), dp(12))
                 fill(label(getString(R.string.practice_last, count), SIZE_SMALL, MUTED))
-                fill(label(last.getString("transcript"), SIZE_LARGE, INK, true))
+                fill(label(last.getString("transcript").ifBlank { getString(R.string.no_voice) }, SIZE_LARGE, INK, true))
                 gap(8)
                 fill(label(getString(if (diff.length() == 0) R.string.practice_match else R.string.practice_diff),
                     SIZE_BODY, if (diff.length() == 0) ACCENT else ALERT, true))
@@ -113,14 +122,29 @@ class DictationTestActivity : LocalizedActivity() {
             gap(8)
             fill(button(getString(R.string.practice_again, count)) { record(count) })
             gap(8)
+            if (!original) {
+                fill(button(getString(R.string.save_corpus), ButtonStyle.FILLED) {
+                    startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "application/zip"
+                        putExtra(Intent.EXTRA_TITLE, "Unforget-ru-2-$count.zip")
+                    }, EXPORT)
+                })
+            }
             fill(button(getString(R.string.practice_share)) { share() })
         }
         gap(12)
-        fill(label(getString(R.string.practice_note), SIZE_SMALL, MUTED))
+        fill(label(getString(if (original) R.string.practice_note else R.string.audio_note), SIZE_SMALL, MUTED))
+        if (!original && File(noBackupFilesDir, "dictation-ru-1.json").exists()) {
+            fill(button(getString(R.string.original_run)) {
+                startActivity(Intent(this@DictationTestActivity, DictationTestActivity::class.java)
+                    .putExtra(ORIGINAL, true))
+            })
+        }
         if (count > 0) fill(button(getString(R.string.practice_reset), ButtonStyle.TEXT) {
-            AlertDialog.Builder(this@DictationTestActivity).setMessage(R.string.practice_confirm)
+            AlertDialog.Builder(this@DictationTestActivity).setMessage(if (original) R.string.practice_confirm else R.string.audio_reset)
                 .setNegativeButton(R.string.cancel, null)
-                .setPositiveButton(R.string.practice_reset) { _, _ -> refresh { session.reset() } }.show()
+                .setPositiveButton(R.string.practice_reset) { _, _ -> refresh { if (original) session.reset() else recordings.reset() } }.show()
         })
         post { (parent as? android.widget.ScrollView)?.scrollTo(0, 0) }
     }
@@ -128,12 +152,35 @@ class DictationTestActivity : LocalizedActivity() {
     private fun record(number: Int) {
         startActivityForResult(Intent(this, OfflineVoiceActivity::class.java)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru")
+            .putExtra(CORPUS_NUMBER, if (original) 0 else number)
             .putExtra(TEST_PROMPT, prompts[number - 1].phrase), number)
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode !in 1..prompts.size || resultCode != RESULT_OK) return
+        if (resultCode != RESULT_OK) return
+        if (requestCode == EXPORT) {
+            val uri = data?.data ?: return
+            content.removeAllViews()
+            content.fill(label(getString(R.string.audio_exporting), SIZE_BODY))
+            worker.execute {
+                val exported = runCatching {
+                    checkNotNull(contentResolver.openOutputStream(uri, "wt")).use { recordings.export(it) }
+                }
+                runOnUiThread {
+                    if (!isDestroyed && !isFinishing) {
+                        message(getString(if (exported.isSuccess) R.string.audio_saved else R.string.log_share_failed))
+                        refresh()
+                    }
+                }
+            }
+            return
+        }
+        if (requestCode !in 1..prompts.size) return
+        if (!original) {
+            refresh()
+            return
+        }
         val text = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull() ?: return
         if (text.isBlank()) return
         val now = ZonedDateTime.now()
@@ -149,7 +196,7 @@ class DictationTestActivity : LocalizedActivity() {
             val result = runCatching {
                 val dir = File(cacheDir, "shared-diagnostics").apply { mkdirs() }
                 val file = File.createTempFile("Unforget-dictation-", ".json", dir)
-                file.writeText(session.snapshot().toString(2))
+                file.writeText((if (original) session.snapshot() else recordings.snapshot()).toString(2))
                 val uri = FileProvider.getUriForFile(this, "${packageName}.diagnostics", file)
                 Intent(Intent.ACTION_SEND).apply {
                     type = "application/json"
@@ -167,6 +214,9 @@ class DictationTestActivity : LocalizedActivity() {
     }
 
     companion object {
+        private const val ORIGINAL = "originalRun"
+        private const val EXPORT = 900
+        const val CORPUS_NUMBER = "corpusNumber"
         const val TEST_PROMPT = "testPrompt"
         private val worker = Executors.newSingleThreadExecutor()
     }
