@@ -4,7 +4,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
-import java.util.zip.GZIPInputStream
 
 class OfflineSpeechTest {
     @Test fun partialWordsAreReplacedAndOnlyCommittedTextReachesParser() {
@@ -21,7 +20,7 @@ class OfflineSpeechTest {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         fun expand(name: String): File {
             val file = File.createTempFile("voice", null, ctx.cacheDir)
-            GZIPInputStream(ctx.assets.open("$name.gz")).use { stream ->
+            ctx.assets.open(name).use { stream ->
                 file.outputStream().use { stream.copyTo(it) }
             }
             return file

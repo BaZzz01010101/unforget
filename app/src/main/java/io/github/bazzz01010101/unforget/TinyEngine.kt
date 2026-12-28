@@ -7,7 +7,6 @@ import org.json.JSONArray
 import java.io.File
 import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
-import java.util.zip.GZIPInputStream
 
 internal object TinyNative {
     init { System.loadLibrary("ufvoice") }
@@ -67,7 +66,7 @@ internal object TinyEngine {
         val dest = File(app.noBackupFilesDir, name)
         if (!dest.exists()) {
             val temp = File(dest.parentFile, "$name.tmp")
-            GZIPInputStream(app.assets.open("$name.gz")).use { stream ->
+            app.assets.open(name).use { stream ->
                 temp.outputStream().use { stream.copyTo(it) }
             }
             check(temp.renameTo(dest))
