@@ -6,3 +6,6 @@ local.properties
 *.iml
 *.jks
 *.keystore
+app/src/main/assets/*.gz
+app/src/main/jniLibs/
+*.part
