@@ -1,84 +1,35 @@
-# Unforget
+# Unforget Beta
 
-Android reminders and quick timers with a home screen widget. Unforget runs on Android 11 and newer. Reminders live on the device, and Android backs them up to your Google account.
+Private offline voice experiment based on Unforget 0.1.44. Read [the test guide](BETA.md) for installation, limitations and a quick test. The app ID is `io.github.bazzz01010101.unforget.beta`. No updates go to the stable repository.
 
-- Dictate a reminder in English or Russian and review it before saving. Try “Call tomorrow at six” or “Meeting on January 21, 2028 at 1:15 PM, remind me a day before”.
-- Keep the event time visible when an advance alert is snoozed. Select a reminder in the list and use the one-day move option to move the event to the next calendar day.
-- Open an event to see all its reminders and the next three occurrences in a series. Creation and edit times appear when known. Moving an event updates its edit time. Snoozing or repeating it leaves that time unchanged.
-- Use the local time option to keep the same clock time when crossing time zones. It starts checked for recurring events and unchecked for one-time events. With it off, the schedule stays in the original zone.
-- Start independent quick timers from six editable presets or choose a duration from one minute to twelve hours. Explicit commands like “Set a timer for five minutes” start immediately.
-- Add a microphone shortcut, the three-button widget or the upcoming reminders widget. Resize the agenda to show up to three alerts. For light wallpapers, enable dark icons under **Settings → Widgets**.
-- A move or snooze affects one occurrence. If the delay overlaps the next occurrence, the moved reminder appears separately.
+## Privacy and diagnostics
 
-## Language and dictation
+The bundled model processes 16 kHz mono audio in memory. Recording ends on cancellation or when the activity loses the foreground. The app caches extracted model weights in private storage and releases the in-memory model after about 60 seconds of inactivity. It has no Internet permission. Selecting the system recognizer delegates a new recording to the installed speech provider, which may use the network.
 
-Choose **Settings → Language → App language** for the interface and **Dictation language** for speech. For English menus and Russian voice commands, choose **English** and **Русский** respectively. The **Voice commands** guide shows examples in the dictation language. The microphone inside the title field only changes the title.
+The diagnostic log stays local until shared. Voice entries contain microphone readiness, cold or warm load, first text, audio duration, finalization, elapsed time, sampled native heap size, and reminder parsing timings. The heap sample covers the process. It is not a measurement of total RAM or model size. Voice log entries omit recordings and transcripts.
 
-The interface follows the first supported device language and falls back to English. New installations default to dictating in the interface language. Upgrades with existing local data keep Russian dictation. Android 13 and newer also offer an app language setting in Android Settings.
+## Build on Linux
 
-The installed Android speech provider determines which languages and offline models are available. Review the date and time after dictation. Use month names for spoken dates to avoid ambiguity.
-
-See [Localization](docs/localization.md) for language resources, parsing rules and tests.
-
-## Archived events and backups
-
-Select events in the main list and tap the bin to delete them. The menu opens **Trash** and **Completed**. Each list keeps events for 30 days by default and has its own retention setting, including **Keep forever**. Restore returns an event to the active list. If the event or its alert is already due, first correct its time in the editor and save.
-
-For optional automatic snapshots, open **Settings → Backup → Google Drive**. After authorization, event changes queue a background backup to hidden app storage. Restore lets you choose a snapshot before replacing all three lists and their retention periods. On a new phone you can restore before turning uploads on. Google Play services and [OAuth registration for the signed build](docs/google-drive.md) are required.
-
-Android Auto Backup can also restore events and app preferences during installation when enabled in Android settings.
-
-To keep a separate copy, open the main menu and use **Export** to save everything to one JSON file. **Import** asks before replacing local events and reschedules active reminders.
-
-## Install and update
-
-Download `Unforget-<version>.apk` from [Releases](https://github.com/BaZzz01010101/unforget/releases/latest) and open it on the phone. Every release is signed with the same certificate, so a new one installs over the old one and keeps the events. `SHA256SUMS` lists the checksum of the APK.
-
-To get updates automatically, install [Obtainium](https://github.com/ImranR98/Obtainium) and add `https://github.com/BaZzz01010101/unforget`. Obtainium checks the releases and installs new versions.
-
-## Release
-
-Raise `versionCode` and `versionName` in `app/build.gradle.kts`, commit, then push a tag with the same version:
+Install JDK 17, Android SDK 36 with build tools 36.0.0, NDK r28c, Rust 1.101.0, Git, curl, gzip, zip and unzip. Set ANDROID_HOME and JAVA_HOME. Run from the repository root.
 
 ```sh
-git tag v0.1.44
-git push origin main v0.1.44
+export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+rustup toolchain install 1.101.0 --profile minimal --target aarch64-linux-android
+RUSTUP_TOOLCHAIN=1.101.0 native/build.sh
+./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebugAndroidTest :app:assembleRelease
 ```
 
-The [Release workflow](.github/workflows/release.yml) checks that the tag matches `versionName`, runs the tests and lint, builds the release APK, signs it and publishes it on the Releases page. The signing key and its password are secrets of the `release` environment, which gives them only to runs for `v*` tags.
+The native script builds the JNI library and verifies both models. It uses the TinyASR source and model files in the release source archive when present. A Git checkout fetches the pinned revisions. Always run the native step before Gradle. Use an ARM64 Android test device for connected tests. Use separate devices for debug and signed Beta installs because they use different certificates.
 
-## Build and test
+## Private releases
 
-Install JDK 17, Android SDK Platform 36, and Android Build Tools 36.0.0. Set `ANDROID_HOME` to the SDK directory, or set `sdk.dir` in a local `local.properties`.
+Keep the beta key outside the repository. Set BETA_KEYS to a directory containing beta.p12 (alias beta) and password (a single line). Run `native/sign.sh` to sign and verify the APK, native library, model contents and page alignment. Run `native/source.sh` from the Git checkout after the native build to package corresponding sources.
 
-```sh
-./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
-```
+For private GitHub Actions releases, configure BETA_KEYSTORE with the base64-encoded beta.p12 and BETA_PASSWORD with its password. Use only a private repository. Increment versionCode, update versionName and BETA.md, then push a matching tag such as v0.2.0-beta.1. The workflow publishes a prerelease with the APK, checksum and source archive. Obtainium needs access to that private repository and prereleases enabled.
 
-The test APK is written to `app/build/outputs/apk/debug/Unforget-<version>-debug.apk`, for example `Unforget-0.1.7-debug.apk`. Debug builds use a development signature.
+## Licenses
 
-## Reminder alerts
+The original Unforget code retains the [MIT notice](LICENSE). The new offline integration and combined Beta build are offered under [GPL-3.0-or-later](app/src/main/assets/TinyASR-LICENSE.txt).
 
-Choose **Add reminder** to schedule more alerts for the same event. Try “Meeting tomorrow at 8 PM, remind me an hour before and the day before at 9 PM”. Check the dates in the editor before saving. For repeating events, the previous evening stays at the chosen local time even across daylight saving changes.
-
-Use **Got it** to silence an intermediate alert and keep the next scheduled one. An unanswered intermediate alert sounds up to three times. Snoozing cannot push it past the next planned alert. The final alert repeats until you act. **Done** completes the occurrence, and the flag in the main list lets you complete it early.
-
-Unforget plays the alert sound and vibration itself, using the melody, sound and vibration set in **Settings → Alert**. Android notification settings control only how the alert is shown, so muting the Reminders notification category doesn't silence a reminder. Setting a sound for that category in Android plays it in addition to the Unforget melody.
-
-## Delivery diagnostics
-
-After a missed alert, open **Settings → Diagnostics → Share delivery log**. Choose a trusted app to receive a read-only UTF-8 text snapshot. The log includes local event IDs, times, system state and delivery stages. It excludes titles, speech, account details and sound paths. Neither automatic backup includes it. Cached snapshots older than a day are cleaned up on subsequent logging or export.
-
-Entries use UTC and elapsed milliseconds since boot. Match the ID and revision across scheduling, receiver, service and playback stages. A playback sample reports Android's player state only. It cannot establish what was audible. Writes run in the background. Process termination, storage failures or a full queue can leave gaps. The journal keeps at most 5,000 entries and removes entries older than 30 days on write or export.
-
-To investigate a late signal, compare `DUE lateMs` with the interval between `SERVICE_REQUEST` and `SERVICE_ENTER`. A large `lateMs` means the receiver was already late. `HANDOFF_TIMEOUT` means the service had not finished starting when the ten-second CPU wake lock expired. After `SERVICE_DENIED` or `FOREGROUND_FAILED`, look for `NOTIFY_RETURNED` and the playback entries to see how far the fallback got.
-
-## Android permissions
-
-Unforget briefly keeps the CPU awake while transferring an alarm to the ringing service (at most ten seconds). After restarting a phone, unlock it once to restore scheduled alerts.
-
-On Android 13 and newer, enable notifications. In **Settings**, **Reminder delivery** opens Android notification settings. The main list warns when notifications are off or when the Reminders category can't pop up on screen. Android 12 and newer have a separate exact-alarm setting. Without exact alarms, alerts can arrive late, and the sound plays only while Android keeps Unforget running. Android 14 and newer also have a full-screen alert setting. When full-screen access is unavailable, Android can show the alert as a notification. Voice entry uses the device's speech recognition provider.
-
-## License
-
-Unforget is released under the [MIT License](LICENSE).
+- [TinyASR](https://github.com/dkaraush/tinyasr/tree/39021c5372df3d311c9968583c60331e03ab097b) and the [multilingual model](https://huggingface.co/TelegramMessenger/TinyASR/tree/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models) are GPL-3.0-or-later. The model was trained primarily on [YODAS v3](https://huggingface.co/datasets/espnet/yodas3) by ESPnet under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). See the dataset card for per-source attribution.
+- [Silero VAD](https://github.com/snakers4/silero-vad) uses the [MIT license](app/src/main/assets/Silero-LICENSE.txt).

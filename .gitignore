@@ -9,3 +9,9 @@ local.properties
 app/src/main/assets/*.gz
 app/src/main/jniLibs/
 *.part
+*.apk
+*.idsig
+SHA256SUMS
+*.p12
+Unforget-Beta-source.zip
+*.bundle
