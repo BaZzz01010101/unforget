@@ -19,6 +19,11 @@
         <item>Soft rise</item>
         <item>Drop</item>
         <item>Chime</item>
+        <item>Wood tap</item>
+        <item>Crystal</item>
+        <item>Velvet</item>
+        <item>Bubble</item>
+        <item>Breeze</item>
     </string-array>
     <string name="cue_level" translatable="false">%1$s · %2$d%%</string>
 </resources>

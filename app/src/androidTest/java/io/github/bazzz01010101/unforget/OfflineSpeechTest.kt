@@ -8,14 +8,17 @@ import java.io.File
 class OfflineSpeechTest {
     @Test fun startCuesAreShortDistinctAndTaperedAtBothEnds() {
         assertTrue(VoiceCue.samples(0).isEmpty())
-        val sounds = (1..3).map(VoiceCue::samples)
+        val app = InstrumentationRegistry.getInstrumentation().targetContext
+        val names = app.resources.getStringArray(R.array.voice_cues)
+        assertEquals(VoiceCue.COUNT + 1, names.size)
+        val sounds = (1..VoiceCue.COUNT).map(VoiceCue::samples)
         for (samples in sounds) {
             assertTrue(samples.size in 1200..3600)
             assertEquals(0, samples.first().toInt())
             assertEquals(0, samples.last().toInt())
             assertTrue(samples.any { it > 5000 })
         }
-        assertEquals(3, sounds.map { it.toList() }.distinct().size)
+        assertEquals(VoiceCue.COUNT, sounds.map { it.toList() }.distinct().size)
     }
 
     @Test fun recordingOptionsPersistAndCanBeMuted() {
@@ -27,6 +30,8 @@ class OfflineSpeechTest {
             prefs.setVoiceCue(3, 64)
             assertEquals(3, Preferences(app).voiceCue)
             assertEquals(64, Preferences(app).cueVolume)
+            prefs.setVoiceCue(VoiceCue.COUNT, 35)
+            assertEquals(VoiceCue.COUNT, Preferences(app).voiceCue)
             prefs.setVoiceCue(0, 0)
             assertEquals(0, Preferences(app).voiceCue)
             assertEquals(0, Preferences(app).cueVolume)

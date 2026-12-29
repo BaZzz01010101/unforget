@@ -167,7 +167,7 @@ internal class Preferences(context: Context) {
         get() = data.getInt("voicePause", 2500)
         set(value) { data.edit().putInt("voicePause", value).apply() }
 
-    val voiceCue get() = data.getInt("voiceCue", 1).coerceIn(0, 3)
+    val voiceCue get() = data.getInt("voiceCue", 1).coerceIn(0, VoiceCue.COUNT)
     val cueVolume get() = data.getInt("cueVolume", 35).coerceIn(0, 100)
 
     fun setVoiceCue(cue: Int, volume: Int) {
