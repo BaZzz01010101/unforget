@@ -8,9 +8,26 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class VoiceParserTest {
+    @Test fun punctuationAndRecognitionVariantsRemainBounded() {
+        assertEquals(75, RussianVoiceParser.timerMinutes("Поставь таймер на час, 15 минут."))
+        assertEquals(7, RussianVoiceParser.timerMinutes("Засейки, пожалуйста, семь минут."))
+        assertNull(RussianVoiceParser.timerMinutes("Засейки, пожалуйста, семь минут до поезда"))
+        fun parse(text: String) = RussianVoiceParser.parse(text, noon, null)
+        val alerts = parse("Завтра в час ночи закончить работу, предупредить за 1,5 часа и за 15 минут.")
+        assertEquals(listOf(90L, 15L), alerts.alerts.map { it.minutes })
+        assertEquals("закончить работу", alerts.title)
+        assertEquals(parse("В субботу в полдень шахматы"), parse("Субботу, в полдень шахматы."))
+        assertEquals(parse("послезавтра в полдень обед"), parse("после завтра в полдень обед"))
+        assertEquals("перенести на субботу", parse("перенести на субботу завтра в семь").title)
+        assertEquals(LocalTime.of(0, 27), parse("Выйти завтра в 0,27.").time)
+        assertEquals(LocalTime.of(0, 5), parse("Выйти послезавтра в 005").time)
+        assertEquals("Купить сок в 0,25 литра", parse("Купить сок в 0,25 литра завтра в полдень").title)
+    }
+
     @Test fun spokenClockFormsAndDurations() {
         for ((words, expected) in listOf(
             "в час ночи" to "01:00", "в час дня" to "13:00",
+            "в час двадцать дня" to "13:20", "в час сорок пять ночи" to "01:45",
             "в 14 часов пять минут" to "14:05", "в двадцать один ноль семь" to "21:07",
             "в четверть третьего дня" to "14:15", "в полвосьмого вечера" to "19:30",
             "в десять минут первого дня" to "12:10", "в девять тридцать" to "09:30"
