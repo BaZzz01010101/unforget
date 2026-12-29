@@ -39,34 +39,50 @@ internal object EnglishWords {
     }
 
     fun words(pattern: String) = Regex("""(?<![\p{L}\d])(?:$pattern)(?![\p{L}\d])""", RegexOption.IGNORE_CASE)
-    val count = """(?:\d{1,4}|(?:${tens.joinToString("|")})(?:[ -](?:${small.slice(1..9).joinToString("|")}))?|${small.joinToString("|")})"""
+    private val ones = small.slice(1..9).joinToString("|")
+    val count = """(?:\d{1,4}|(?:${tens.joinToString("|")})(?:[ -](?:$ones))?|${small.joinToString("|")})"""
     val day = """(?:\d{1,2}(?:st|nd|rd|th)?|(?:twenty|thirty)[ -](?:${ordinal.take(9).joinToString("|")})|${ordinal.joinToString("|")}|thirtieth|$count)"""
     val weekdays = DayOfWeek.entries.joinToString("|") { it.name.lowercase() }
     fun weekday(name: String) = DayOfWeek.valueOf(name.lowercase().removeSuffix("s").uppercase())
 
     private const val suffix = """(?:a\.?m\.?|p\.?m\.?|in the (?:morning|afternoon|evening)|at night)"""
-    val clock = """(?:midnight|noon|(?:(?:half|quarter) past )?$count(?::\d\d)?(?:\s*o['’]clock)?(?:\s*$suffix)?)"""
-    private val clockParts = words("""(?:(half|quarter) past )?($count)(?::(\d\d))?(?:\s*o['’]clock)?(?:\s*($suffix))?""")
+    private val minuteWords = """(?:(?:oh|zero) (?:$ones)|(?:twenty|thirty|forty|fifty)(?:[ -](?:$ones))?|${small.slice(10..19).joinToString("|")})"""
+    private val fraction = """(?:half past|(?:a )?quarter (?:past|to))"""
+    private val tail = """(?:\s*o['’]clock)?"""
+    val clock = """(?:midnight|noon|(?:$fraction )?$count(?::\d\d| $minuteWords)?$tail(?:[,:]?\s*$suffix)?)"""
+    private val clockParts = words("""(?:($fraction) )?($count)(?::(\d\d)| ($minuteWords))?$tail(?:[,:]?\s*($suffix))?""")
     data class Time(val value: LocalTime, val fixed: Boolean, val morning: Boolean)
     fun time(value: String, period: String = ""): Time? {
         val token = value.lowercase()
         if (token == "noon") return Time(LocalTime.NOON, true, false)
         if (token == "midnight") return Time(LocalTime.MIDNIGHT, true, true)
-        val (fraction, h, m, part) = clockParts.matchEntire(token)?.destructured ?: return null
+        val (prefix, h, m, spoken, part) = clockParts.matchEntire(token)?.destructured ?: return null
         val qualifier = part.ifEmpty { period }.replace(".", "")
         val night = qualifier.endsWith("night")
         val am = qualifier == "am" || qualifier.endsWith("morning")
         val pm = qualifier == "pm" || qualifier.endsWith("afternoon") || qualifier.endsWith("evening")
-        val hour = number(h)
-        val minutes = when (fraction) { "half" -> 30; "quarter" -> 15; else -> m.toIntOrNull() ?: 0 }
+        // TinyASR sometimes joins the digits in "1:05 PM". Without AM/PM these could be a quantity.
+        val compact = h.length in 3..4 && h.all(Char::isDigit) && qualifier in setOf("am", "pm")
+        if ((compact || prefix.isNotEmpty()) && (m.isNotEmpty() || spoken.isNotEmpty())) return null
+        val hour = if (compact) h.dropLast(2).toInt() else number(h)
+        val minutes = when {
+            compact -> h.takeLast(2).toInt()
+            prefix == "half past" -> 30
+            prefix.isNotEmpty() -> 15
+            spoken.isNotEmpty() -> number(spoken)
+            else -> m.toIntOrNull() ?: 0
+        }
         if (hour > 23 || minutes > 59 || (qualifier in setOf("am", "pm") && hour !in 1..12)) return null
         val adjusted = when {
+            // "Quarter to twelve in the morning" describes 11:45. Explicit 12 AM means midnight.
+            hour == 12 && prefix.endsWith(" to") && qualifier.endsWith("morning") -> 12
             (am || night) && hour == 12 -> 0
             hour in 1..11 && (pm || night && hour >= 6) -> hour + 12
             else -> hour
         }
-        return Time(LocalTime.of(adjusted, minutes), qualifier.isNotEmpty() || hour !in 1..11,
-            am || night)
+        val time = if (prefix.endsWith(" to")) LocalTime.of(adjusted, 0).minusMinutes(15)
+            else LocalTime.of(adjusted, minutes)
+        return Time(time, qualifier.isNotEmpty() || hour !in 1..11, am || night)
     }
 }
 
@@ -81,7 +97,11 @@ internal object EnglishVoiceParser : VoiceParser {
     private val dateWord = EnglishWords.words("""(?:the )?(day after tomorrow|today|tomorrow)""")
     private val weekday = EnglishWords.words("""(?:on |next |this )?(${EnglishWords.weekdays})""")
     private val part = EnglishWords.words("""(?:in the |this )?(morning|afternoon|evening|tonight)""")
-    private val span = """(?:an hour and a half|a couple of hours|half an hour|(?:an?|$count)\s+(?:minutes?|hours?|days?|weeks?|months?|years?))"""
+    private val hours = """(?:an|$count) hours?"""
+    private val minutes = """(?:a|$count) minutes?"""
+    private val combined = """$hours (?:and )?$minutes"""
+    private val components = Regex("""($hours) (?:and )?($minutes)""")
+    private val span = """(?:$combined|an hour and a half|a couple of hours|half an hour|(?:an?|$count)\s+(?:minutes?|hours?|days?|weeks?|months?|years?))"""
     private val timerCommand = Regex("""(?:(?:set|start|run|create) )?(?:(?:a |the )?timer (?:for )?($span)(?: (?:and )?($span))?|(?:a |an )?($span) timer)""")
     override fun timerMinutes(input: String): Int? {
         val phrase = input.lowercase().trim().trimEnd('.', '!', '?').removePrefix("please ").removeSuffix(" please")
@@ -101,6 +121,11 @@ internal object EnglishVoiceParser : VoiceParser {
         if (value == "an hour and a half") return SpokenInterval(minutes = 90)
         if (value == "a couple of hours") return SpokenInterval(minutes = 120)
         if (value == "half an hour") return SpokenInterval(minutes = 30)
+        components.matchEntire(value)?.let {
+            val hours = interval(it.groupValues[1]) ?: return null
+            val minutes = interval(it.groupValues[2]) ?: return null
+            return SpokenInterval(minutes = hours.minutes + minutes.minutes)
+        }
         val count = value.substringBeforeLast(' ')
         val amount = if (count == "a" || count == "an") 1L else EnglishWords.number(count).toLong()
         if (amount == 0L) return null

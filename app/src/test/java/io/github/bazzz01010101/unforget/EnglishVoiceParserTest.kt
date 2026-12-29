@@ -21,6 +21,31 @@ class EnglishVoiceParserTest {
         assertEquals(LocalTime.of(19, 0), parse("Call tomorrow evening at seven").time)
     }
 
+    @Test fun spokenMinutesAndCompactMeridiemKeepTheTitle() {
+        for (clock in listOf("one oh five p.m.", "1:05 PM", "105PM", "105 p.m.")) {
+            assertEquals(clock, Draft("Call", today.plusDays(1), LocalTime.of(13, 5)),
+                parse("Call tomorrow at $clock"))
+        }
+        assertEquals(LocalTime.of(0, 27), parse("Call tomorrow at twelve twenty seven a.m.").time)
+        assertEquals(LocalTime.of(21, 30), parse("Call tomorrow at nine thirty in the evening").time)
+        assertEquals(LocalTime.of(23, 45), parse("Call tomorrow at quarter to twelve at night").time)
+        assertEquals(LocalTime.of(12, 45), parse("Call tomorrow at a quarter to one in the afternoon").time)
+        assertEquals(LocalTime.of(22, 0), parse("Call tomorrow at 10: PM.").time)
+        assertEquals("Order 125", parse("Order 125 tomorrow at noon").title)
+        for (text in listOf("Call tomorrow at 160 pm", "Call at 1300AM", "Call at 21:65")) {
+            assertEquals(Draft(text), parse(text))
+        }
+    }
+
+    @Test fun combinedHoursAndMinutesStayTogether() {
+        val later = now.plusMinutes(75)
+        assertEquals(Draft("Call", later.toLocalDate(), later.toLocalTime()),
+            parse("Call in one hour and fifteen minutes"))
+        assertEquals(75L, parse("Call at noon notify me 1 hour 15 minutes before").advanceMinutes)
+        assertEquals(75, EnglishVoiceParser.timerMinutes("Set a timer for 1 hour and 15 minutes."))
+        assertEquals(90L, parse("Call at noon remind me an hour and a half before").advanceMinutes)
+    }
+
     @Test fun oneAlertAndAnUnmodifiedTitle() {
         assertEquals(Draft("Meeting", LocalDate.of(2028, 1, 21), LocalTime.of(13, 15), 1440),
             parse("Meeting on January 21, 2028 at 1:15 PM, remind me a day before"))
