@@ -19,10 +19,13 @@ fi
 cmp "$src/LICENSE" app/src/main/assets/TinyASR-LICENSE.txt
 build_voice() {
   local target=$1 abi=$2
-  rustc --edition 2024 --crate-name tinyasr --crate-type rlib --target "$target" \
+  local flags=()
+  # TinyASR uses NEON assembly on 32-bit ARM, as supported by Android 11.
+  if [[ "$abi" == armeabi-v7a ]]; then flags=(-C target-feature=+neon); fi
+  rustc --edition 2024 --crate-name tinyasr --crate-type rlib --target "$target" "${flags[@]}" \
     --cfg 'feature="std"' --cfg 'feature="c-api"' -C opt-level=3 -C panic=abort -C relocation-model=pic \
     "$src/src/lib.rs" -o build/libtinyasr.rlib
-  rustc --edition 2024 --crate-type staticlib --target "$target" \
+  rustc --edition 2024 --crate-type staticlib --target "$target" "${flags[@]}" \
     --extern tinyasr=build/libtinyasr.rlib -C opt-level=3 -C panic=abort -C relocation-model=pic \
     native/review.rs -o build/"$target".a
   native/link.sh "$src" "build/$target.a" "$abi" "$target"
