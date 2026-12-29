@@ -31,6 +31,7 @@ class EnglishVoiceParserTest {
         assertEquals(LocalTime.of(23, 45), parse("Call tomorrow at quarter to twelve at night").time)
         assertEquals(LocalTime.of(12, 45), parse("Call tomorrow at a quarter to one in the afternoon").time)
         assertEquals(LocalTime.of(22, 0), parse("Call tomorrow at 10: PM.").time)
+        assertEquals(LocalTime.of(15, 0), parse("Call tomorrow at 3 P, M.").time)
         assertEquals("Order 125", parse("Order 125 tomorrow at noon").title)
         for (text in listOf("Call tomorrow at 160 pm", "Call at 1300AM", "Call at 21:65")) {
             assertEquals(Draft(text), parse(text))

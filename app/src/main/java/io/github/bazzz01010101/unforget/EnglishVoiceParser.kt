@@ -45,7 +45,8 @@ internal object EnglishWords {
     val weekdays = DayOfWeek.entries.joinToString("|") { it.name.lowercase() }
     fun weekday(name: String) = DayOfWeek.valueOf(name.lowercase().removeSuffix("s").uppercase())
 
-    private const val suffix = """(?:a\.?m\.?|p\.?m\.?|in the (?:morning|afternoon|evening)|at night)"""
+    private const val meridiem = """[ap](?:[.,]\s*)?m\.?"""
+    private const val suffix = """(?:$meridiem|in the (?:morning|afternoon|evening)|at night)"""
     private val minuteWords = """(?:(?:oh|zero) (?:$ones)|(?:twenty|thirty|forty|fifty)(?:[ -](?:$ones))?|${small.slice(10..19).joinToString("|")})"""
     private val fraction = """(?:half past|(?:a )?quarter (?:past|to))"""
     private val tail = """(?:\s*o['’]clock)?"""
@@ -57,7 +58,7 @@ internal object EnglishWords {
         if (token == "noon") return Time(LocalTime.NOON, true, false)
         if (token == "midnight") return Time(LocalTime.MIDNIGHT, true, true)
         val (prefix, h, m, spoken, part) = clockParts.matchEntire(token)?.destructured ?: return null
-        val qualifier = part.ifEmpty { period }.replace(".", "")
+        val qualifier = part.ifEmpty { period }.replace(Regex("""[.,]\s*"""), "")
         val night = qualifier.endsWith("night")
         val am = qualifier == "am" || qualifier.endsWith("morning")
         val pm = qualifier == "pm" || qualifier.endsWith("afternoon") || qualifier.endsWith("evening")
