@@ -1,0 +1,23 @@
+<resources>
+    <string name="offline_voice">Офлайн-диктовка · TinyASR</string>
+    <string name="voice_pause">Пауза TinyASR</string>
+    <string name="pause_seconds">%1$.1f с</string>
+    <string name="mic_starting">Включаю микрофон…</string>
+    <string name="voice_listening">Говорите…</string>
+    <string name="voice_finalizing">Распознаю…</string>
+    <string name="no_voice">Речь не распознана</string>
+    <string name="voice_error">Офлайн-диктовка недоступна</string>
+    <string name="mic_denied">Разреши доступ к микрофону в настройках</string>
+    <string name="use_system_voice">Системный голосовой ввод</string>
+    <string name="replay_audio">Перепроверить записи</string>
+    <string name="replay_progress">Проверка записей · %1$d из %2$d</string>
+    <string name="replay_result">Расписание совпало в %1$d из %2$d фраз. Вместе с названием совпало %3$d. Учтена последняя попытка каждой фразы. Исходные результаты сохранены. Перед выходом можно поделиться новым отчётом.</string>
+    <string name="voice_cue">Сигнал начала записи</string>
+    <string name="cue_volume">Громкость</string>
+    <string-array name="voice_cues">
+        <item>Без звука</item>
+        <item>Мягкий подъём</item>
+        <item>Капля</item>
+        <item>Звон</item>
+    </string-array>
+</resources>

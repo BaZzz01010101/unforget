@@ -1,0 +1,8 @@
+__pycache__/
+*.wav
+*.jsonl
+*.part
+*.pt
+*.onnx
+*.bin
+*.zip

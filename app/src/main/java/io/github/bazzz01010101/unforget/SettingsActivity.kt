@@ -94,7 +94,30 @@ class SettingsActivity : LocalizedActivity() {
                 fill(languageRow(true).view)
             })
             gap(12)
-            fill(settingsCard(R.string.dictation) { fill(dictation.view) })
+            fill(settingsCard(R.string.dictation) {
+                fill(switchLine(getString(R.string.offline_voice), preferences.offlineVoice) {
+                    preferences.offlineVoice = it
+                })
+                addDivider(inset = 16)
+                val pauses = listOf(1500, 2500, 4000)
+                val choices = pauses.map { getString(R.string.pause_seconds, it / 1000f) }.toTypedArray()
+                val selected = pauses.indexOf(preferences.voicePause).coerceAtLeast(0)
+                val title = getString(R.string.voice_pause)
+                fill(line(title, choices[selected]) {
+                    AlertDialog.Builder(this@SettingsActivity).setTitle(title)
+                        .setSingleChoiceItems(choices, selected) { dialog, index ->
+                            preferences.voicePause = pauses[index]
+                            dialog.dismiss()
+                            recreate()
+                        }.show()
+                }.view)
+                addDivider(inset = 16)
+                val cue = resources.getStringArray(R.array.voice_cues)[preferences.voiceCue]
+                val summary = if (preferences.voiceCue == 0) cue else getString(R.string.cue_level, cue, preferences.cueVolume)
+                fill(line(getString(R.string.voice_cue), summary) { chooseVoiceCue() }.view)
+                addDivider(inset = 16)
+                fill(dictation.view)
+            })
             gap(12)
             fill(settingsCard(R.string.intraday) { fill(waking.view) })
             gap(12)
@@ -116,6 +139,10 @@ class SettingsActivity : LocalizedActivity() {
             })
             gap(12)
             fill(settingsCard(R.string.diagnostics) {
+                fill(line(getString(R.string.practice), getString(R.string.practice_summary)) {
+                    startActivity(Intent(this@SettingsActivity, DictationTestActivity::class.java))
+                }.view)
+                addDivider()
                 fill(line(getString(R.string.share_log), getString(R.string.log_summary)) {
                     DeliveryLog.share(this@SettingsActivity)
                 }.view)
@@ -173,6 +200,43 @@ class SettingsActivity : LocalizedActivity() {
         dictation.value = time?.format(formats.clock) ?: getString(R.string.no_default)
         resetDictation.visibility = if (time == null) View.GONE else View.VISIBLE
         driveBackup.value = getString(R.string.drive_summary, DriveBackup(this).status(this))
+    }
+
+    private fun chooseVoiceCue() {
+        var cue = preferences.voiceCue
+        val title = label("", SIZE_BODY)
+        val slider = android.widget.SeekBar(this).apply {
+            max = 100
+            progress = preferences.cueVolume
+            contentDescription = getString(R.string.cue_volume)
+            minHeight = dp(48)
+        }
+        fun refreshVolume() {
+            title.text = getString(R.string.cue_level, getString(R.string.cue_volume), slider.progress)
+            slider.isEnabled = cue != 0
+        }
+        refreshVolume()
+        slider.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(view: android.widget.SeekBar, progress: Int, user: Boolean) = refreshVolume()
+            override fun onStartTrackingTouch(view: android.widget.SeekBar) {}
+            override fun onStopTrackingTouch(view: android.widget.SeekBar) = VoiceCue.play(cue, view.progress)
+        })
+        AlertDialog.Builder(this).setTitle(R.string.voice_cue)
+            .setSingleChoiceItems(R.array.voice_cues, cue) { _, index ->
+                cue = index
+                refreshVolume()
+                VoiceCue.play(cue, slider.progress)
+            }
+            .setView(column().apply {
+                setPadding(dp(24), dp(12), dp(24), 0)
+                fill(title)
+                fill(slider)
+            })
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.done) { _, _ ->
+                preferences.setVoiceCue(cue, slider.progress)
+                recreate()
+            }.show()
     }
 
     private fun retentionLabel(days: Int) = when (days) {

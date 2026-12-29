@@ -1,0 +1,33 @@
+<resources>
+    <string name="practice">Тест диктовки</string>
+    <string name="practice_summary">100 русских фраз в удобном темпе</string>
+    <string name="practice_count">Сохранено %1$d из %2$d · Совпало %3$d</string>
+    <string name="practice_read">Надиктовать фразу № %1$d</string>
+    <string name="practice_again">Повторить фразу № %1$d</string>
+    <string name="practice_last">Распознано · Фраза № %1$d</string>
+    <string name="practice_match">Разбор совпал с образцом</string>
+    <string name="practice_diff">Есть расхождения с образцом</string>
+    <string name="practice_expected">%1$s (ожидалось %2$s)</string>
+    <string name="practice_complete">Все фразы сохранены</string>
+    <string name="practice_share">Поделиться результатами (JSON)</string>
+    <string name="practice_note">Читайте фразу по-русски после начала прослушивания. После сохранения любой фразы можно выйти и продолжить позже. На телефоне сохраняются текст тестовой диктовки и результаты разбора. Аудио не сохраняется. События и таймеры не создаются. В экспорт попадут все попытки.</string>
+    <string name="practice_reset">Начать заново</string>
+    <string name="practice_confirm">Удалить все сохранённые попытки теста и вернуться к первой фразе?</string>
+    <string name="practice_failure">Не удалось прочитать или сохранить результаты. Проверьте свободное место и загрузите сохранённые данные ещё раз.</string>
+    <string name="practice_reload">Загрузить сохранённые результаты</string>
+    <string-array name="practice_fields">
+        <item>Название</item>
+        <item>Дата</item>
+        <item>Время</item>
+        <item>Уведомления</item>
+        <item>Повтор</item>
+        <item>Таймер (мин)</item>
+    </string-array>
+    <string name="original_run">Первый набор · Без аудио</string>
+    <string name="audio_notice">В этом тесте голос и текст сохраняются на телефоне. Читайте фразу как написано. После любой сохранённой фразы можно прерваться.</string>
+    <string name="save_corpus">Сохранить записи и результаты (ZIP)</string>
+    <string name="audio_exporting">Сохраняем записи…</string>
+    <string name="audio_saved">Архив сохранён</string>
+    <string name="audio_note">События и таймеры не создаются. Если оговорились, повторите фразу. В ZIP войдут все сохранённые попытки, включая голос. В JSON только текст.</string>
+    <string name="audio_reset">Удалить записи голоса и результаты этого набора? Первый набор и экспортированные копии останутся.</string>
+</resources>

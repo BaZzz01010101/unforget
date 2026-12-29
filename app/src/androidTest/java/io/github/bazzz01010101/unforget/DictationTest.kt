@@ -29,6 +29,8 @@ class DictationTest {
         languages.initialize()
         val previousUi = languages.selection
         val previousSpeech = languages.dictation
+        val prefs = Preferences(app)
+        val previousOffline = prefs.offlineVoice
         var activity: Activity? = null
         val requests = mutableListOf<Intent>()
         val monitor = object : Instrumentation.ActivityMonitor() {
@@ -41,6 +43,7 @@ class DictationTest {
             }
         }
         try {
+            prefs.offlineVoice = false
             languages.selection = "en"
             languages.dictation = "ru"
             instrumentation.addMonitor(monitor)
@@ -70,6 +73,7 @@ class DictationTest {
             instrumentation.runOnMainSync { activity?.finish() }
             languages.selection = previousUi
             languages.dictation = previousSpeech
+            prefs.offlineVoice = previousOffline
         }
     }
 

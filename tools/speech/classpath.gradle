@@ -1,0 +1,13 @@
+// Use the same classpath as the local Android unit tests without installing a test APK.
+gradle.projectsEvaluated {
+    def app = gradle.rootProject.project(':app')
+    def tests = app.tasks.named('testDebugUnitTest').get()
+    app.tasks.register('speechClasspath') {
+        dependsOn tests.classpath
+        doLast {
+            def output = app.layout.buildDirectory.file('speech/classpath.txt').get().asFile
+            output.parentFile.mkdirs()
+            output.setText(tests.classpath.asPath, 'UTF-8')
+        }
+    }
+}

@@ -1,0 +1,24 @@
+<resources>
+    <string name="offline_voice">Offline voice · TinyASR</string>
+    <string name="voice_pause">TinyASR pause</string>
+    <string name="pause_seconds">%1$.1f s</string>
+    <string name="mic_starting">Starting microphone…</string>
+    <string name="voice_listening">Listening…</string>
+    <string name="voice_finalizing">Recognizing…</string>
+    <string name="no_voice">No speech recognized</string>
+    <string name="voice_error">Offline recognition unavailable</string>
+    <string name="mic_denied">Allow microphone access in Settings</string>
+    <string name="use_system_voice">Use system dictation</string>
+    <string name="replay_audio">Recheck saved recordings</string>
+    <string name="replay_progress">Checking recording %1$d of %2$d</string>
+    <string name="replay_result">Correct schedules: %1$d of %2$d. Exact matches including titles: %3$d. Only the last attempt per prompt counts. The original results are unchanged. Share this report before going back.</string>
+    <string name="voice_cue">Recording start sound</string>
+    <string name="cue_volume">Volume</string>
+    <string-array name="voice_cues">
+        <item>Off</item>
+        <item>Soft rise</item>
+        <item>Drop</item>
+        <item>Chime</item>
+    </string-array>
+    <string name="cue_level" translatable="false">%1$s · %2$d%%</string>
+</resources>

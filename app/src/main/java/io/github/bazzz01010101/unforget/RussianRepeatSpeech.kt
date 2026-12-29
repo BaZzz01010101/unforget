@@ -67,7 +67,12 @@ internal object RussianRepeatSpeech {
 
     // The window of an hourly repeat.
     // A bare inflected singular hour can mean one o'clock, as in until 1 am or from 1 pm.
-    private val clockToken = """(\d{1,2}:\d{2}|${RussianVoiceParser.countPattern}|полуночи|полудня|часу|часа(?=\s+(?:ночи|дня)))(?:\s+час(?:а|ов)?)?(?:\s+(утра|дня|вечера|ночи))?"""
+    private val genitiveHours = listOf("нуля", "одного", "двух", "трех", "четырех", "пяти", "шести",
+        "семи", "восьми", "девяти", "десяти", "одиннадцати", "двенадцати", "тринадцати",
+        "четырнадцати", "пятнадцати", "шестнадцати", "семнадцати", "восемнадцати",
+        "девятнадцати", "двадцати", "двадцати одного", "двадцати двух", "двадцати трех")
+    private val inflected = genitiveHours.sortedByDescending(String::length).joinToString("|")
+    private val clockToken = """(\d{1,2}:\d{2}|${RussianVoiceParser.countPattern}|$inflected|полуночи|полудня|часу|часа(?=\s+(?:ночи|дня)))(?:\s+час(?:а|ов)?)?(?:\s+(утра|дня|вечера|ночи))?"""
     private val window = words("""(?:с|от)\s+$clockToken\s+(?:до|по)\s+$clockToken""")
     private val untilOnly = words("""до\s+(?:конца\s+дня|$clockToken)""")
     private val fromOnly = words("""(?:начиная\s+)?с\s+$clockToken""")
@@ -249,6 +254,7 @@ internal object RussianRepeatSpeech {
         val (hour, minute) = when {
             ':' in token -> token.split(':').let { it[0].toInt() to it[1].toInt() }
             token == "часу" || token == "часа" -> 1 to 0
+            token in genitiveHours -> genitiveHours.indexOf(token) to 0
             else -> RussianVoiceParser.numeric(token) to 0
         }
         val adjusted = RussianVoiceParser.hourOf(hour, suffix)

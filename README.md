@@ -16,7 +16,11 @@ Choose **Settings → Language → App language** for the interface and **Dictat
 
 The interface follows the first supported device language and falls back to English. New installations default to dictating in the interface language. Upgrades with existing local data keep Russian dictation. Android 13 and newer also offer an app language setting in Android Settings.
 
-The installed Android speech provider determines which languages and offline models are available. Review the date and time after dictation. Use month names for spoken dates to avoid ambiguity.
+Offline dictation is the default for English and Russian. Allow microphone access and speak after the short cue. Tap the green check to finish early or use Back to discard. The live text may change while the app checks ambiguous times. Settings → Dictation lets you change the pause, choose or mute the start sound, set its volume, or switch to Android's speech provider. Normal offline dictation keeps audio in memory only.
+
+The optional dictation test under Diagnostics saves recordings locally until you reset the test or clear the app data. Its ZIP export contains your voice. Keep it private. See [speech testing](tools/speech) for local replay and synthetic tests.
+
+Review the date and time after dictation. Use month names for spoken dates to avoid ambiguity.
 
 See [Localization](docs/localization.md) for language resources, parsing rules and tests.
 
@@ -49,6 +53,8 @@ The [Release workflow](.github/workflows/release.yml) checks that the tag matche
 
 ## Build and test
 
+On Linux, install Rust 1.101.0 with the aarch64-linux-android, armv7-linux-androideabi, x86_64-linux-android and i686-linux-android targets. Set ANDROID_NDK_HOME to NDK 28.2.13676358. Run `native/build.sh` before Gradle to build the recognizer and verify the models. The release asset Unforget-source.zip includes the pinned source and models. A Git checkout fetches them on first build.
+
 Install JDK 17, Android SDK Platform 36, and Android Build Tools 36.0.0. Set `ANDROID_HOME` to the SDK directory, or set `sdk.dir` in a local `local.properties`.
 
 ```sh
@@ -77,8 +83,11 @@ To investigate a late signal, compare `DUE lateMs` with the interval between `SE
 
 Unforget briefly keeps the CPU awake while transferring an alarm to the ringing service (at most ten seconds). After restarting a phone, unlock it once to restore scheduled alerts.
 
-On Android 13 and newer, enable notifications. In **Settings**, **Reminder delivery** opens Android notification settings. The main list warns when notifications are off or when the Reminders category can't pop up on screen. Android 12 and newer have a separate exact-alarm setting. Without exact alarms, alerts can arrive late, and the sound plays only while Android keeps Unforget running. Android 14 and newer also have a full-screen alert setting. When full-screen access is unavailable, Android can show the alert as a notification. Voice entry uses the device's speech recognition provider.
+On Android 13 and newer, enable notifications. In **Settings**, **Reminder delivery** opens Android notification settings. The main list warns when notifications are off or when the Reminders category can't pop up on screen. Android 12 and newer have a separate exact-alarm setting. Without exact alarms, alerts can arrive late, and the sound plays only while Android keeps Unforget running. Android 14 and newer also have a full-screen alert setting. When full-screen access is unavailable, Android can show the alert as a notification. Offline voice entry requires microphone permission.
 
 ## License
 
-Unforget is released under the [MIT License](LICENSE).
+Unforget is released under the [MIT License](LICENSE). The following components have their own licenses.
+
+- [TinyASR](https://github.com/dkaraush/tinyasr/tree/ded454fb883c967cbb970a866170ada4b7f85fc9) and the [multilingual model](https://huggingface.co/TelegramMessenger/TinyASR/tree/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models) are [Apache 2.0](app/src/main/assets/TinyASR-LICENSE.txt). The model was trained primarily on [YODAS v3](https://huggingface.co/datasets/espnet/yodas3) by ESPnet under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). See the dataset card for per-source attribution.
+- [Silero VAD](https://github.com/snakers4/silero-vad) uses the [MIT license](app/src/main/assets/Silero-LICENSE.txt).
