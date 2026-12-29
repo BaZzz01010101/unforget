@@ -18,7 +18,7 @@ The interface follows the first supported device language and falls back to Engl
 
 Switch between light and dark themes under Settings → Appearance. Home screen widget icons have a separate setting.
 
-Offline dictation is the default for English and Russian. Allow microphone access and speak after the short cue. Tap the check mark to finish early or use Back to discard. The live text may change while the app checks ambiguous times. Settings → Dictation lets you change the pause, choose or mute the start sound, set its volume, or switch to Android's speech provider. Normal offline dictation keeps audio in memory only.
+Offline dictation is the default for English and Russian. Allow microphone access and speak after the short cue. Tap the check mark to finish early or use Back to discard. The live text may change while the app checks ambiguous times. Choose TinyASR or Android's system speech provider under Settings → Dictation → Speech recognition. The pause, recording start sound and volume controls are available only with TinyASR. Switching providers preserves these settings. Normal offline dictation keeps audio in memory only.
 
 The optional dictation test under Diagnostics saves recordings locally until you reset the test or clear the app data. Its ZIP export contains your voice. Keep it private. See [speech testing](tools/speech) for local replay and synthetic tests.
 

@@ -21,6 +21,9 @@ class SettingsActivity : LocalizedActivity() {
     private lateinit var repeat: ListLine
     private lateinit var firstSnooze: ListLine
     private lateinit var secondSnooze: ListLine
+    private lateinit var engine: ListLine
+    private lateinit var pause: ListLine
+    private lateinit var startSound: ListLine
     private lateinit var dictation: ListLine
     private lateinit var resetDictation: View
     private lateinit var driveBackup: ListLine
@@ -102,26 +105,23 @@ class SettingsActivity : LocalizedActivity() {
             })
             gap(12)
             fill(settingsCard(R.string.dictation) {
-                fill(switchLine(getString(R.string.offline_voice), preferences.offlineVoice) {
-                    preferences.offlineVoice = it
-                })
-                addDivider(inset = 16)
-                val pauses = listOf(1500, 2500, 4000)
-                val choices = pauses.map { getString(R.string.pause_seconds, it / 1000f) }.toTypedArray()
-                val selected = pauses.indexOf(preferences.voicePause).coerceAtLeast(0)
-                val title = getString(R.string.voice_pause)
-                fill(line(title, choices[selected]) {
+                val title = getString(R.string.voice_engine)
+                engine = line(title, "") {
+                    val options = arrayOf(getString(R.string.offline_voice), getString(R.string.system_voice))
                     AlertDialog.Builder(this@SettingsActivity).setTitle(title)
-                        .setSingleChoiceItems(choices, selected) { dialog, index ->
-                            preferences.voicePause = pauses[index]
+                        .setSingleChoiceItems(options, if (preferences.offlineVoice) 0 else 1) { dialog, index ->
+                            preferences.offlineVoice = index == 0
                             dialog.dismiss()
-                            recreate()
+                            refreshVoice()
                         }.show()
-                }.view)
+                }
+                fill(engine.view)
                 addDivider(inset = 16)
-                val cue = resources.getStringArray(R.array.voice_cues)[preferences.voiceCue]
-                val summary = if (preferences.voiceCue == 0) cue else getString(R.string.cue_level, cue, preferences.cueVolume)
-                fill(line(getString(R.string.voice_cue), summary) { chooseVoiceCue() }.view)
+                pause = line(getString(R.string.voice_pause), "") { choosePause() }
+                fill(pause.view)
+                addDivider(inset = 16)
+                startSound = line(getString(R.string.voice_cue), "") { chooseVoiceCue() }
+                fill(startSound.view)
                 addDivider(inset = 16)
                 fill(dictation.view)
             })
@@ -199,6 +199,7 @@ class SettingsActivity : LocalizedActivity() {
         retentionRows.forEach { (list, row) -> row.value = retentionLabel(store.retention(list)) }
         melody.value = ringtoneTitle()
         melody.view.available(preferences.sound)
+        refreshVoice()
         repeat.value = getString(R.string.after_duration, formats.duration(preferences.repeatMinutes.toLong()))
         firstSnooze.value = "+${formats.duration(preferences.firstSnooze.toLong())}"
         secondSnooze.value = "+${formats.duration(preferences.secondSnooze.toLong())}"
@@ -207,6 +208,27 @@ class SettingsActivity : LocalizedActivity() {
         dictation.value = time?.format(formats.clock) ?: getString(R.string.no_default)
         resetDictation.visibility = if (time == null) View.GONE else View.VISIBLE
         driveBackup.value = getString(R.string.drive_summary, DriveBackup(this).status(this))
+    }
+
+    private fun refreshVoice() {
+        val offline = preferences.offlineVoice
+        engine.value = getString(if (offline) R.string.offline_voice else R.string.system_voice)
+        pause.value = getString(R.string.pause_seconds, preferences.voicePause / 1000f)
+        pause.view.available(offline)
+        val cue = resources.getStringArray(R.array.voice_cues)[preferences.voiceCue]
+        startSound.value = if (preferences.voiceCue == 0) cue else getString(R.string.cue_level, cue, preferences.cueVolume)
+        startSound.view.available(offline)
+    }
+
+    private fun choosePause() {
+        val pauses = listOf(1500, 2500, 4000)
+        val choices = pauses.map { getString(R.string.pause_seconds, it / 1000f) }.toTypedArray()
+        AlertDialog.Builder(this).setTitle(R.string.voice_pause)
+            .setSingleChoiceItems(choices, pauses.indexOf(preferences.voicePause)) { dialog, index ->
+                preferences.voicePause = pauses[index]
+                dialog.dismiss()
+                refreshVoice()
+            }.show()
     }
 
     private fun chooseVoiceCue() {
@@ -242,7 +264,7 @@ class SettingsActivity : LocalizedActivity() {
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.done) { _, _ ->
                 preferences.setVoiceCue(cue, slider.progress)
-                recreate()
+                refreshVoice()
             }.show()
     }
 

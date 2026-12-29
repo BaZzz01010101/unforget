@@ -1,7 +1,9 @@
 <resources>
+    <string name="voice_engine">Speech recognition</string>
+    <string name="offline_voice">TinyASR (offline)</string>
+    <string name="system_voice">System input (usually Google)</string>
     <string name="appearance">Appearance</string>
     <string name="dark_theme">Dark theme</string>
-    <string name="offline_voice">Offline voice · TinyASR</string>
     <string name="voice_pause">TinyASR pause</string>
     <string name="pause_seconds">%1$.1f s</string>
     <string name="mic_starting">Starting microphone…</string>

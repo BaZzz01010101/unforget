@@ -1,7 +1,9 @@
 <resources>
+    <string name="voice_engine">Распознавание речи</string>
+    <string name="offline_voice">TinyASR (офлайн)</string>
+    <string name="system_voice">Системный ввод (обычно Google)</string>
     <string name="appearance">Оформление</string>
     <string name="dark_theme">Тёмная тема</string>
-    <string name="offline_voice">Офлайн-диктовка · TinyASR</string>
     <string name="voice_pause">Пауза TinyASR</string>
     <string name="pause_seconds">%1$.1f с</string>
     <string name="mic_starting">Включаю микрофон…</string>
