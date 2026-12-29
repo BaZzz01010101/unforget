@@ -2,10 +2,11 @@ Android 11 or later, ARM64. SHA-256 signing certificate fingerprint: 37691402ccf
 
 ## Changes
 
-- Open Settings → Diagnostics → Dictation test for 100 new Russian prompts mixing times, reminders, timers and repeats. The new set starts separately. If you have earlier text results, open Original test to resume or export them.
-- The new test saves your voice on this phone. Read each prompt as written. Repeat it if you misspeak. You can leave after any saved attempt and resume later.
-- Save recordings and results (ZIP) writes a portable collection of WAV files and a matching manifest. It includes your voice and all saved attempts. Keep it private. Share results (JSON) exports only text.
-- Start over deletes the current set on the phone. Exported copies remain. Ordinary dictation saves no audio. The tests never schedule events or timers.
+- Russian offline dictation now checks ambiguous clock times and durations against the same audio. It can recover spoken forms such as half past, minutes before the hour and advance alerts. This may add a short delay. Check the time before saving.
+- Improved parsing of Russian clock times, fractional hours, timers, advance alerts and the first day of a repeating reminder.
+- In Settings → Diagnostics → Dictation test, choose Recheck saved recordings to run the new recognizer on existing recordings. Keep the screen open. No new dictation is needed. The original recordings and results stay intact. The summary counts the last attempt per prompt.
+- Share the new JSON report from the summary screen before going back. It contains text and processing times for all attempts, without audio. Exported ZIP files still include voice recordings and should be kept private. Normal dictation stores no audio on disk.
+- Install over the previous beta to keep your data. The stable app remains separate.
 
 ## Using the beta
 
