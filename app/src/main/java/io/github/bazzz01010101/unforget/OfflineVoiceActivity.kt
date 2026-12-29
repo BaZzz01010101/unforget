@@ -9,11 +9,13 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
+import android.widget.LinearLayout
 import android.widget.TextView
 
 class OfflineVoiceActivity : LocalizedActivity() {
     private var job: VoiceJob? = null
-    private lateinit var status: TextView
+    private lateinit var wave: VoiceWave
+    private var hasWords = false
     private lateinit var words: TextView
     private lateinit var done: View
     private lateinit var fallback: Button
@@ -24,52 +26,69 @@ class OfflineVoiceActivity : LocalizedActivity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        status = label(getString(R.string.mic_starting), SIZE_LARGE, ACCENT, medium = true).apply {
-            gravity = Gravity.CENTER
-            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-            val mic = getDrawable(R.drawable.ic_voice)!!.mutate()
-            mic.setBounds(0, 0, dp(40), dp(40))
-            setCompoundDrawablesRelative(null, mic, null, null)
-            compoundDrawableTintList = android.content.res.ColorStateList.valueOf(ACCENT)
-            compoundDrawablePadding = dp(8)
-        }
-        words = label("", SIZE_BODY).apply {
-            gravity = Gravity.CENTER
-            minLines = 2
-            maxLines = 4
-            ellipsize = android.text.TextUtils.TruncateAt.START
-        }
         val prompt = intent.getStringExtra(DictationTestActivity.TEST_PROMPT)
-        popup(scroll(column().apply {
-            setPadding(dp(20), dp(20), dp(20), dp(16))
+        wave = VoiceWave(this)
+        words = label(getString(R.string.mic_starting), SIZE_LARGE, MUTED, medium = true).apply {
+            gravity = Gravity.CENTER
+            includeFontPadding = false
+            minLines = 3
+            breakStrategy = android.graphics.text.LineBreaker.BREAK_STRATEGY_SIMPLE
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        fallback = button(getString(R.string.use_system_voice), ButtonStyle.FILLED) {
+            setResult(RETRY_SYSTEM)
+            finish()
+        }.apply { visibility = View.GONE }
+        val panel = column().apply {
+            background = surface(SURFACE, 24)
+            setPadding(dp(20), dp(24), dp(20), dp(44))
             if (prompt != null) {
                 fill(label(prompt, SIZE_TITLE, INK, true))
                 gap(12)
             }
-            fill(status)
-            gap(10)
-            fill(words)
+            addView(wave, LinearLayout.LayoutParams(-1, dp(68)))
             gap(12)
-            done = iconButton(R.drawable.ic_check, getString(R.string.done)) { job?.stop() }.apply {
-                layoutParams = android.widget.LinearLayout.LayoutParams(dp(60), dp(60)).apply {
-                    gravity = Gravity.CENTER_HORIZONTAL
+            addView(scroll(words).apply {
+                isVerticalScrollBarEnabled = false
+                overScrollMode = View.OVER_SCROLL_NEVER
+                words.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                    scrollTo(0, words.height)
                 }
-                background = ripple(android.graphics.drawable.GradientDrawable().apply {
-                    shape = android.graphics.drawable.GradientDrawable.OVAL
-                    setColor(0xFF178456.toInt())
-                }, null, onDark = true)
-                scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
-                setPadding(dp(13), dp(13), dp(13), dp(13))
-                available(false)
-            }
-            addView(done)
-            fallback = button(getString(R.string.use_system_voice), ButtonStyle.FILLED) {
-                setResult(RETRY_SYSTEM)
-                finish()
-            }
-            fallback.visibility = View.GONE
+            }, LinearLayout.LayoutParams(-1, words.lineHeight * 3))
             fill(fallback)
-        }), maxWidth = if (prompt == null) 320 else 520)
+        }
+        done = iconButton(R.drawable.ic_check, getString(R.string.done), WAVE_COLOR, onDark = false) {
+            job?.stop()
+        }.apply {
+            background = ripple(surface(SURFACE, 30, WAVE_COLOR, 3), null)
+            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            setPadding(dp(13), dp(13), dp(13), dp(13))
+            available(false)
+        }
+        val content = column().apply {
+            fill(panel)
+            addView(done, LinearLayout.LayoutParams(dp(60), dp(60)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                topMargin = -dp(30)
+            })
+        }
+        setContentView(scroll(content))
+        val maxWidth = dp(if (prompt == null) 292 else 520)
+        window.setLayout(minOf(windowManager.currentWindowMetrics.bounds.width() - dp(32), maxWidth),
+            WindowManager.LayoutParams.WRAP_CONTENT)
+    }
+
+    private fun showPartial(text: String) {
+        if (text.isBlank()) return
+        if (!hasWords) {
+            hasWords = true
+            words.setTextColor(INK)
+            if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
+                words.alpha = 0.45f
+                words.animate().alpha(1f).setDuration(120).start()
+            }
+        }
+        words.text = text.takeLast(170)
     }
 
     override fun onResume() {
@@ -94,12 +113,17 @@ class OfflineVoiceActivity : LocalizedActivity() {
         val pause = prefs.voicePause
         job = VoiceJob(applicationContext, pause, clip,
             ready = { ui {
-                status.setText(R.string.voice_listening)
+                words.setText(R.string.voice_listening)
                 done.available(true)
                 VoiceCue.play(prefs.voiceCue, prefs.cueVolume)
             } },
-            partial = { text -> ui { words.text = text.takeLast(170) } },
-            finishing = { ui { status.setText(R.string.voice_finalizing); done.available(false) } },
+            level = { value -> ui { wave.level(value) } },
+            partial = { text -> ui { showPartial(text) } },
+            finishing = { ui {
+                wave.finish()
+                if (!hasWords) words.setText(R.string.voice_finalizing)
+                done.available(false)
+            } },
             complete = { text ->
                 // The engine invokes this callback off the UI thread after draining the microphone.
                 if (clip != null) {
@@ -138,9 +162,9 @@ class OfflineVoiceActivity : LocalizedActivity() {
 
     private fun showError(message: Int) {
         failed = true
-        status.setTextColor(ALERT)
-        status.setText(message)
-        words.text = ""
+        wave.visibility = View.GONE
+        words.setTextColor(ALERT)
+        words.setText(message)
         done.visibility = View.GONE
         if (!intent.hasExtra(DictationTestActivity.TEST_PROMPT)) {
             fallback.visibility = View.VISIBLE
