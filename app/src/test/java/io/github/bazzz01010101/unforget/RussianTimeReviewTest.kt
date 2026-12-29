@@ -15,6 +15,17 @@ class RussianTimeReviewTest {
         }
     }
 
+    @Test fun recoverAnOrdinalOnlyInTheSameSlotWithTheSameMinute() {
+        val first = "Завтра в 2:27 дня позвонить"
+        val spoken = "Завтра в двадцать семь минут второго дня позвонить"
+        assertEquals(spoken, reviewTime("ru", first) { assertEquals(127, it); spoken })
+        assertEquals(first, reviewTime("ru", first) { "Завтра в пять минут второго дня позвонить" })
+        assertEquals(first, reviewTime("ru", first) { "Завтра в 27 минут второго утра позвонить" })
+        assertEquals(spoken, reviewTime("ru", "Завтра в 2:70 дня позвонить") { spoken })
+        val quarter = "В четверть второго дня позвонить"
+        assertEquals(quarter, reviewTime("ru", "В 9:15 дня позвонить") { quarter })
+    }
+
     @Test fun incompleteBeforeHourGetsOneNarrowerCheck() {
         val passes = mutableListOf<Int>()
         val result = RussianTimeReview.review("Завтра 7:30 вечера урок гитары.") {

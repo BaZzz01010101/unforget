@@ -43,6 +43,33 @@ pub unsafe extern "C" fn uf_review(
             }
             pass.set_context_phrases(&hints.iter().map(String::as_str).collect::<Vec<_>>(), 4.4);
         }
+        // The minute is usually preserved when the recognizer loses the ordinal hour.
+        // Bias the two adjacent fragments without guessing a specific hour.
+        6 | 101..=129 => {
+            let ordinals = ["первого", "второго", "третьего", "четвёртого", "пятого", "шестого",
+                            "седьмого", "восьмого", "девятого", "десятого", "одиннадцатого", "двенадцатого"];
+            let numbers = ["", "одну", "две", "три", "четыре", "пять", "шесть", "семь", "восемь", "девять",
+                           "десять", "одиннадцать", "двенадцать", "тринадцать", "четырнадцать", "пятнадцать",
+                           "шестнадцать", "семнадцать", "восемнадцать", "девятнадцать", "двадцать",
+                           "двадцать одну", "двадцать две", "двадцать три", "двадцать четыре",
+                           "двадцать пять", "двадцать шесть", "двадцать семь", "двадцать восемь", "двадцать девять"];
+            let mut hints = Vec::new();
+            let unit = match kind {
+                101 | 121 => "минуту",
+                102..=104 | 122..=124 => "минуты",
+                115 => "четверть",
+                _ => "минут",
+            };
+            if kind == 115 {
+                hints.push("в четверть".to_string());
+            } else if kind != 6 {
+                hints.push(format!("в {} {unit}", numbers[(kind - 100) as usize]));
+            }
+            for hour in ordinals {
+                hints.push(format!("{unit} {hour}"));
+            }
+            pass.set_context_phrases(&hints.iter().map(String::as_str).collect::<Vec<_>>(), 3.0);
+        }
         _ => return 0,
     }
     pass.push(unsafe { std::slice::from_raw_parts(pcm, samples) });

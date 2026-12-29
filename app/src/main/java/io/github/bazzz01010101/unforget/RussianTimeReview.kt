@@ -8,7 +8,7 @@ internal object RussianTimeReview {
     private val clock = Regex("""\b(?:в )?\d{1,2}:(\d{2})\b""")
     private val lead = Regex("""\b(?:за|засеки|таймер на|через|обратный отсчет на) $""")
     private val length = Regex("""\b(?:четверть часа|полчаса|полтора часа|(?:пять|десять|пятнадцать|двадцать|тридцать|сорок|пятьдесят)(?: пять)? минут)\b""")
-    private val minutes = Regex("""\bв (?:пять|десять|пятнадцать|двадцать|двадцать пять|\d{1,2}) минут $ordinal\b""")
+    private val minutes = Regex("""\bв (?:четверть|(${RussianVoiceParser.countPattern}) минут(?:у|ы)?) $ordinal\b""")
     private val half = Regex("""\bв пол(?:овине )?$ordinal\b""")
     private val until = Regex("""\b$before:? $hour\b""")
     private val missingHour = Regex("""\b$before (?=утра|дня|вечера|ночи)""")
@@ -24,11 +24,16 @@ internal object RussianTimeReview {
         val slot = (if (duration) spans else times).singleOrNull() ?: return first
         val left = text.substring(0, slot.range.first)
         val right = text.substring(slot.range.last + 1)
-        fun candidate(alt: String, pattern: Regex): String? {
+        fun candidate(alt: String, pattern: Regex, expectedMinute: Int? = null): String? {
             val value = fold(alt)
             val hit = pattern.findAll(value).singleOrNull {
                 !duration || lead.containsMatchIn(value.substring(0, it.range.first))
             } ?: return null
+            if (expectedMinute != null) {
+                val spoken = hit.groupValues[1]
+                val minute = if (spoken.isEmpty()) 15 else RussianVoiceParser.numeric(spoken)
+                if (minute != expectedMinute) return null
+            }
             val prefix = value.substring(0, hit.range.first)
             if (duration) {
                 if (lead.find(prefix)?.value != lead.find(left)?.value) return null
@@ -41,7 +46,8 @@ internal object RussianTimeReview {
         }
         if (duration) return candidate(decode(3), length) ?: first
         val minute = slot.groupValues[1].toInt()
-        if (minute in 1..25) candidate(decode(3), minutes)?.let { return it }
+        if (minute in 1..29) return candidate(decode(100 + minute), minutes, minute) ?: first
+        if (minute >= 60) return candidate(decode(6), minutes) ?: first
         if (minute == 30) candidate(decode(1), half)?.let { return it }
         if (minute in 30..59) {
             val alternative = decode(2)
