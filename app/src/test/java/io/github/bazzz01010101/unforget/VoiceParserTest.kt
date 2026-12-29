@@ -8,6 +8,37 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class VoiceParserTest {
+    @Test fun spokenClockFormsAndDurations() {
+        for ((words, expected) in listOf(
+            "в час ночи" to "01:00", "в час дня" to "13:00",
+            "в 14 часов пять минут" to "14:05", "в двадцать один ноль семь" to "21:07",
+            "в четверть третьего дня" to "14:15", "в полвосьмого вечера" to "19:30",
+            "в десять минут первого дня" to "12:10", "в девять тридцать" to "09:30"
+        )) {
+            val draft = RussianVoiceParser.parse("завтра $words встреча", noon, null)
+            assertEquals(words, LocalTime.parse(expected), draft.time)
+            assertEquals(words, "встреча", draft.title)
+        }
+        assertEquals(15, RussianVoiceParser.timerMinutes("Засеки, пожалуйста, четверть часа."))
+        assertEquals(150, RussianVoiceParser.timerMinutes("Обратный отчет на два с половиной часа"))
+        assertNull(RussianVoiceParser.timerMinutes("Засеки 2:50"))
+        val task = RussianVoiceParser.parse("через час, половиной напомнить врачу про рецепт", noon, null)
+        assertEquals("напомнить врачу про рецепт", task.title)
+        assertEquals(LocalTime.of(13, 30), task.time)
+    }
+
+    @Test fun spokenAlertsAndStartDate() {
+        val draft = RussianVoiceParser.parse(
+            "каждые три дня, начиная с завтрашнего дня, в 18 осмотр, предупредит меня за четверть часа", noon, null)
+        assertEquals(noon.toLocalDate().plusDays(1), draft.date)
+        assertEquals(15L, draft.advanceMinutes)
+        assertEquals("осмотр", draft.title)
+        assertEquals(150L, RussianVoiceParser.parse("завтра в 15 рейс напомни, за два с половиной часа", noon, null).advanceMinutes)
+        val task = RussianVoiceParser.parse("в 17 узнать кто предупредит за час", noon, null)
+        assertEquals("узнать кто предупредит за час", task.title)
+        assertEquals(0L, task.advanceMinutes)
+    }
+
     @Test fun explicitWindowsAreIndependentOfSliderOrigin() {
         for ((words, expected) in listOf(
             "с 9 до 00:00" to DayWindow(540, 1440),
