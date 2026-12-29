@@ -88,6 +88,13 @@ class SettingsActivity : LocalizedActivity() {
                 fill(secondSnooze.view)
             })
             gap(12)
+            fill(settingsCard(R.string.appearance) {
+                fill(switchLine(getString(R.string.dark_theme), preferences.darkTheme) {
+                    preferences.darkTheme = it
+                    recreate()
+                })
+            })
+            gap(12)
             fill(settingsCard(R.string.language) {
                 fill(languageRow(false).view)
                 addDivider(inset = 16)
@@ -151,7 +158,7 @@ class SettingsActivity : LocalizedActivity() {
         page(column().apply {
             setBackgroundColor(BG)
             fill(toolbar(getString(R.string.settings), iconButton(R.drawable.ic_back, getString(R.string.back)) { finish() }))
-            addView(scroll(content), LinearLayout.LayoutParams(-1, 0, 1f))
+            addView(scroll(content).apply { id = R.id.settings_scroll }, LinearLayout.LayoutParams(-1, 0, 1f))
         })
         refresh()
     }

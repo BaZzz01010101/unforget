@@ -137,6 +137,10 @@ internal class ReminderStore(private val context: Context) {
 internal class Preferences(context: Context) {
     private val data = context.getSharedPreferences("preferences", Context.MODE_PRIVATE)
 
+    var darkTheme: Boolean
+        get() = data.getBoolean("darkTheme", false)
+        set(value) { data.edit().putBoolean("darkTheme", value).apply() }
+
     var darkIcons: Boolean
         get() = data.getBoolean("darkIcons", false)
         set(value) { data.edit().putBoolean("darkIcons", value).apply() }

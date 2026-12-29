@@ -1,4 +1,6 @@
 <resources>
+    <string name="appearance">Оформление</string>
+    <string name="dark_theme">Тёмная тема</string>
     <string name="offline_voice">Офлайн-диктовка · TinyASR</string>
     <string name="voice_pause">Пауза TinyASR</string>
     <string name="pause_seconds">%1$.1f с</string>

@@ -282,7 +282,7 @@ internal class ReminderAlarms(base: Context) {
         }
         val notice = Notification.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setColor(ACCENT)
+            .setColor(context.getColor(R.color.notification_accent))
             .setContentTitle(title)
             .setContentText(time)
             .setContentIntent(page)

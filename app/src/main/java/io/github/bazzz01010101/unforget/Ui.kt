@@ -30,23 +30,24 @@ import android.widget.TextView
 import android.widget.Toast
 import kotlin.math.roundToInt
 
-// Palette. Every colour the app draws comes from this list.
-internal const val BG = 0xfff3f0eb.toInt()             // page background
-internal const val SURFACE = Color.WHITE                // cards, fields and popups
-internal const val OUTLINE = 0xffdcd5ca.toInt()         // card edges and dividers
-internal const val FIELD_EDGE = 0xffc4bcb0.toInt()      // edges of things you can change
-internal const val INK = 0xff242b33.toInt()             // text on light
-internal const val MUTED = 0xff565f6b.toInt()           // secondary text on light
+internal val Context.BG get() = getColor(R.color.paper)
+internal val Context.SURFACE get() = getColor(R.color.surface)
+internal val Context.INK get() = getColor(R.color.ink)
+internal val Context.MUTED get() = getColor(R.color.muted)
+internal val Context.OUTLINE get() = getColor(R.color.outline)
+internal val Context.FIELD_EDGE get() = getColor(R.color.field_edge)
+internal val Context.ACCENT get() = getColor(R.color.accent)
+internal val Context.ON_ACCENT get() = getColor(R.color.on_accent)
+internal val Context.PALE get() = getColor(R.color.pale)
+internal val Context.ALERT get() = getColor(R.color.alert_ink)
+
 internal const val DARK = 0xff243245.toInt()            // bars and the alarm screen
 internal const val DARK_RAISED = 0xff33465a.toInt()     // panels on dark
 internal const val ON_DARK_MUTED = 0xffb4c0cf.toInt()   // secondary text on dark
-internal const val ACCENT = 0xff17669a.toInt()          // actions on light
 internal const val ACCENT_ON_DARK = 0xff8bcdf3.toInt()  // actions on dark
-internal const val PALE = 0xffe1edf6.toInt()            // selection and notices
-internal const val ALERT = 0xff9f321f.toInt()           // fired reminders and errors
 internal const val WHITE = Color.WHITE
-private const val PRESS = 0x1f243245
-private const val PRESS_ON_DARK = 0x33ffffff
+internal const val PRESS = 0x1f243245
+internal const val PRESS_ON_DARK = 0x33ffffff
 private const val HAIRLINE_ON_DARK = 0x1fffffff
 
 // Type scale. Text sizes are in sp, so they follow the system font size.
@@ -70,11 +71,11 @@ internal fun Context.surface(fill: Int, radius: Int, stroke: Int = 0, strokeWidt
     }
 
 /** Touch feedback drawn over [content], clipped to [mask] or, without a mask, to the content itself. */
-internal fun ripple(content: Drawable?, mask: Drawable?, onDark: Boolean = false) =
-    RippleDrawable(ColorStateList.valueOf(if (onDark) PRESS_ON_DARK else PRESS), content, mask)
+internal fun Context.ripple(content: Drawable?, mask: Drawable?, onDark: Boolean = false) =
+    RippleDrawable(ColorStateList.valueOf(if (onDark || isDarkTheme) PRESS_ON_DARK else PRESS), content, mask)
 
 /** Touch feedback for a full-width row or a bar section. */
-internal fun listPress(onDark: Boolean = false) = ripple(null, ColorDrawable(Color.WHITE), onDark)
+internal fun Context.listPress(onDark: Boolean = false) = ripple(null, ColorDrawable(Color.WHITE), onDark)
 
 private fun circle() = GradientDrawable().apply {
     shape = GradientDrawable.OVAL
@@ -131,7 +132,7 @@ internal fun Context.button(
     when (style) {
         ButtonStyle.FILLED -> {
             background = ripple(surface(accent, 24), null, onDark = !onDark)
-            setTextColor(if (onDark) DARK else WHITE)
+            setTextColor(if (onDark) DARK else ON_ACCENT)
         }
         ButtonStyle.OUTLINED -> {
             background = ripple(surface(Color.TRANSPARENT, 24, if (onDark) ON_DARK_MUTED else FIELD_EDGE),
@@ -190,7 +191,7 @@ internal fun Context.sectionHeader(text: String) = label(text, SIZE_SMALL, MUTED
     isAccessibilityHeading = true
 }
 
-/** A white card that holds rows of a list. */
+/** A card that holds rows of a list. */
 internal fun Context.group(content: LinearLayout.() -> Unit) = column().apply {
     background = surface(SURFACE, 12, OUTLINE)
     clipToOutline = true
@@ -261,7 +262,7 @@ internal fun Context.switchLine(title: String, checked: Boolean, change: (Boolea
 /** An outlined box that shows a value and opens a picker when tapped. */
 internal class PickerField(val view: LinearLayout, val value: TextView) {
     /** [spoken] replaces what TalkBack reads, e.g. for a dash that stands for an empty value. */
-    fun show(text: CharSequence, color: Int = INK, spoken: String? = null) {
+    fun show(text: CharSequence, color: Int = value.context.INK, spoken: String? = null) {
         value.text = text
         value.setTextColor(color)
         view.contentDescription = spoken
@@ -336,7 +337,7 @@ internal fun Activity.page(root: View, bottom: Int = BG) {
     frame.requestApplyInsets()
 }
 
-/** Shows [root] as a rounded white sheet in a dialog-themed activity. */
+/** Shows [root] as a rounded sheet in a dialog-themed activity. */
 internal fun Activity.popup(root: View, maxWidth: Int = 520) {
     root.background = surface(SURFACE, 24)
     root.clipToOutline = true

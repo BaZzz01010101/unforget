@@ -282,7 +282,7 @@ internal fun Activity.editRecurrence(initial: Recurrence, start: LocalDateTime, 
         for ((index, chip) in chips.withIndex()) {
             val on = DayOfWeek.of(index + 1) in days
             chip.isSelected = on
-            chip.setTextColor(if (on) WHITE else INK)
+            chip.setTextColor(if (on) ON_ACCENT else INK)
             val shape = if (on) surface(ACCENT, 10) else surface(SURFACE, 10, FIELD_EDGE)
             chip.background = InsetDrawable(ripple(shape, null), dp(2), dp(6), dp(2), dp(6))
         }

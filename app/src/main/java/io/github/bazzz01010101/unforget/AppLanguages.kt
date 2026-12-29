@@ -67,15 +67,23 @@ internal fun Context.forLocale(locale: Locale): Context =
 
 internal fun Context.localized(): Context = forLocale(AppLanguages(this).locale)
 
+internal val Context.isDarkTheme get() = resources.configuration.isNightModeActive
+
 abstract class LocalizedActivity : Activity() {
     override fun attachBaseContext(base: Context) {
-        AppLanguages(base).initialize()
-        super.attachBaseContext(base.localized())
+        val languages = AppLanguages(base)
+        languages.initialize()
+        val config = Configuration().apply {
+            setLocale(languages.locale)
+            uiMode = if (Preferences(base).darkTheme) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+        }
+        super.attachBaseContext(base.createConfigurationContext(config))
     }
 
     override fun onResume() {
         super.onResume()
-        if (resources.configuration.locales[0].language != AppLanguages(this).locale.language) recreate()
+        if (isDarkTheme != Preferences(this).darkTheme ||
+            resources.configuration.locales[0].language != AppLanguages(this).locale.language) recreate()
     }
 }
 

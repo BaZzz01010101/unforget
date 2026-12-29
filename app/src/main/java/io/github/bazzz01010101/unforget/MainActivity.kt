@@ -61,7 +61,7 @@ class MainActivity : LocalizedActivity() {
         }, FrameLayout.LayoutParams(-1, -1))
         val microphone = ImageButton(this).apply {
             setImageResource(R.drawable.ic_voice)
-            imageTintList = ColorStateList.valueOf(WHITE)
+            imageTintList = ColorStateList.valueOf(ON_ACCENT)
             scaleType = ImageView.ScaleType.CENTER
             contentDescription = getString(R.string.widget_voice)
             tooltipText = contentDescription

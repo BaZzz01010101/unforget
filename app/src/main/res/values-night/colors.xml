@@ -1,0 +1,12 @@
+<resources>
+    <color name="paper">#141C27</color>
+    <color name="surface">#243245</color>
+    <color name="ink">#F2F5FA</color>
+    <color name="muted">#B4C0CF</color>
+    <color name="outline">#394B60</color>
+    <color name="field_edge">#71869C</color>
+    <color name="accent">#8BCDF3</color>
+    <color name="on_accent">#142D42</color>
+    <color name="pale">#2C4962</color>
+    <color name="alert_ink">#FFA69A</color>
+</resources>

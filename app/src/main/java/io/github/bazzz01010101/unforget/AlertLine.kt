@@ -38,7 +38,7 @@ internal class AlertLine(
     private val more = context.label("…", SIZE_BODY, color, medium = true).apply {
         contentDescription = context.getString(R.string.alert_list)
         minimumWidth = context.dp(32)
-        background = listPress()
+        background = context.listPress()
         setOnClickListener(onMore)
     }
 

@@ -57,10 +57,10 @@ class OfflineVoiceActivity : LocalizedActivity() {
             }, LinearLayout.LayoutParams(-1, words.lineHeight * 3))
             fill(fallback)
         }
-        done = iconButton(R.drawable.ic_check, getString(R.string.done), WAVE_COLOR, onDark = false) {
+        done = iconButton(R.drawable.ic_check, getString(R.string.done), ACCENT, onDark = false) {
             job?.stop()
         }.apply {
-            background = ripple(surface(SURFACE, 30, WAVE_COLOR, 3), null)
+            background = ripple(surface(SURFACE, 30, ACCENT, 3), null)
             scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
             setPadding(dp(13), dp(13), dp(13), dp(13))
             available(false)

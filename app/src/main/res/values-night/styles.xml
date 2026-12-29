@@ -1,0 +1,6 @@
+<resources>
+    <style name="BaseAppTheme" parent="android:style/Theme.DeviceDefault.NoActionBar" />
+    <style name="BaseAppPopupMenu" parent="android:style/Widget.DeviceDefault.PopupMenu" />
+    <style name="BaseAppDialog" parent="android:style/Theme.DeviceDefault.Dialog.Alert" />
+    <style name="BasePopupTheme" parent="android:style/Theme.DeviceDefault.Dialog.NoActionBar" />
+</resources>

@@ -40,16 +40,16 @@ internal class HoursSlider(context: Context, initial: DayWindow, private val wak
     private val side = context.dp(18).toFloat()
     private val thumbRadius = context.dp(10).toFloat()
     private val bandRadius = context.dp(6).toFloat()
-    private val track = paint(OUTLINE).apply { strokeWidth = context.dp(4).toFloat(); strokeCap = Paint.Cap.ROUND }
-    private val active = paint(ACCENT).apply { strokeWidth = context.dp(6).toFloat(); strokeCap = Paint.Cap.ROUND }
-    private val thumb = paint(ACCENT)
-    private val ring = paint(WHITE).apply { style = Paint.Style.STROKE; strokeWidth = context.dp(2).toFloat() }
-    private val focusRing = paint(ACCENT).apply { style = Paint.Style.STROKE; strokeWidth = context.dp(2).toFloat() }
-    private val band = paint(PALE)
-    private val bandPress = paint(0x1f243245)
-    private val scaleText = text(SIZE_SMALL - 2, MUTED)
-    private val midnightText = text(SIZE_SMALL - 2, INK).apply { typeface = MEDIUM }
-    private val timeText = text(SIZE_SMALL, INK).apply { typeface = MEDIUM }
+    private val track = paint(context.OUTLINE).apply { strokeWidth = context.dp(4).toFloat(); strokeCap = Paint.Cap.ROUND }
+    private val active = paint(context.ACCENT).apply { strokeWidth = context.dp(6).toFloat(); strokeCap = Paint.Cap.ROUND }
+    private val thumb = paint(context.ACCENT)
+    private val ring = paint(context.ON_ACCENT).apply { style = Paint.Style.STROKE; strokeWidth = context.dp(2).toFloat() }
+    private val focusRing = paint(context.ACCENT).apply { style = Paint.Style.STROKE; strokeWidth = context.dp(2).toFloat() }
+    private val band = paint(context.PALE)
+    private val bandPress = paint(if (context.isDarkTheme) PRESS_ON_DARK else PRESS)
+    private val scaleText = text(SIZE_SMALL - 2, context.MUTED)
+    private val midnightText = text(SIZE_SMALL - 2, context.INK).apply { typeface = MEDIUM }
+    private val timeText = text(SIZE_SMALL, context.INK).apply { typeface = MEDIUM }
     private val labelHeight = timeText.descent() - timeText.ascent()
     private val timeBaseline = context.dp(2) - timeText.ascent()
     private var splitLabels = false

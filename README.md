@@ -16,7 +16,9 @@ Choose **Settings → Language → App language** for the interface and **Dictat
 
 The interface follows the first supported device language and falls back to English. New installations default to dictating in the interface language. Upgrades with existing local data keep Russian dictation. Android 13 and newer also offer an app language setting in Android Settings.
 
-Offline dictation is the default for English and Russian. Allow microphone access and speak after the short cue. Tap the green check to finish early or use Back to discard. The live text may change while the app checks ambiguous times. Settings → Dictation lets you change the pause, choose or mute the start sound, set its volume, or switch to Android's speech provider. Normal offline dictation keeps audio in memory only.
+Switch between light and dark themes under Settings → Appearance. Home screen widget icons have a separate setting.
+
+Offline dictation is the default for English and Russian. Allow microphone access and speak after the short cue. Tap the check mark to finish early or use Back to discard. The live text may change while the app checks ambiguous times. Settings → Dictation lets you change the pause, choose or mute the start sound, set its volume, or switch to Android's speech provider. Normal offline dictation keeps audio in memory only.
 
 The optional dictation test under Diagnostics saves recordings locally until you reset the test or clear the app data. Its ZIP export contains your voice. Keep it private. See [speech testing](tools/speech) for local replay and synthetic tests.
 

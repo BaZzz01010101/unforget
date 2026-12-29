@@ -1,10 +1,17 @@
 <resources>
-    <!-- Keep in step with the palette in Ui.kt. -->
     <color name="paper">#F3F0EB</color>
     <color name="surface">#FFFFFF</color>
-    <color name="navy">#243245</color>
+    <color name="ink">#242B33</color>
+    <color name="muted">#565F6B</color>
+    <color name="outline">#DCD5CA</color>
+    <color name="field_edge">#C4BCB0</color>
     <color name="accent">#17669A</color>
-    <color name="notification_action">@color/accent</color>
+    <color name="on_accent">#FFFFFF</color>
+    <color name="pale">#E1EDF6</color>
+    <color name="alert_ink">#9F321F</color>
+    <color name="navy">#243245</color>
+    <color name="notification_accent">#17669A</color>
+    <color name="notification_action">@color/notification_accent</color>
 
     <color name="launcher_background">#243859</color>
     <color name="launcher_ink">@android:color/white</color>

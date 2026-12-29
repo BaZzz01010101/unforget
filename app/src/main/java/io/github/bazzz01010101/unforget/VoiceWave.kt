@@ -58,10 +58,8 @@ internal class WaveHistory {
     }
 }
 
-internal const val WAVE_COLOR = 0xff008579.toInt()
-
 internal class VoiceWave(context: Context) : View(context) {
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = WAVE_COLOR }
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = context.ACCENT }
     private val history = WaveHistory()
     private var lastSound = -1000L
     private var finishing: Long? = null

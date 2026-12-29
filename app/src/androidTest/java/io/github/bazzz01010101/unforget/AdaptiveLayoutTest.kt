@@ -31,7 +31,7 @@ class AdaptiveLayoutTest {
         val ctx = context(1f)
         val alerts = List(3) { AlertLabel("12:0$it", "12:0$it") }
         var clicks = 0
-        val row = AlertLine(ctx, alerts, ACCENT) { clicks++ }
+        val row = AlertLine(ctx, alerts, ctx.ACCENT) { clicks++ }
         row.fit(100, 32)
         assertNull(row.tooltipText)
         assertFalse(row.getChildAt(0).isClickable)

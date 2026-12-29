@@ -1,7 +1,12 @@
 <resources>
+    <style name="BaseAppTheme" parent="android:style/Theme.DeviceDefault.Light.NoActionBar" />
+    <style name="BaseAppPopupMenu" parent="android:style/Widget.DeviceDefault.Light.PopupMenu" />
+    <style name="BaseAppDialog" parent="android:style/Theme.DeviceDefault.Light.Dialog.Alert" />
+    <style name="BasePopupTheme" parent="android:style/Theme.DeviceDefault.Light.Dialog.NoActionBar" />
+
     <!-- DeviceDefault keeps the system pickers and dialogs familiar. The surfaces are pinned to the
          app palette, because the dynamic system ones are tinted by the wallpaper (often lavender). -->
-    <style name="AppTheme" parent="android:style/Theme.DeviceDefault.Light.NoActionBar">
+    <style name="AppTheme" parent="BaseAppTheme">
         <item name="android:fontFamily">sans-serif</item>
         <item name="android:windowBackground">@color/paper</item>
         <item name="android:colorBackground">@color/surface</item>
@@ -19,12 +24,12 @@
         <item name="android:timePickerDialogTheme">@style/AppDialog</item>
     </style>
 
-    <style name="AppPopupMenu" parent="android:style/Widget.DeviceDefault.Light.PopupMenu">
+    <style name="AppPopupMenu" parent="BaseAppPopupMenu">
         <item name="android:popupBackground">@drawable/menu_background</item>
     </style>
 
-    <!-- Same white sheet and corner radius as the app's own popups. -->
-    <style name="AppDialog" parent="android:style/Theme.DeviceDefault.Light.Dialog.Alert">
+    <!-- Same sheet and corner radius as the app's own popups. -->
+    <style name="AppDialog" parent="BaseAppDialog">
         <item name="android:fontFamily">sans-serif</item>
         <item name="android:colorBackground">@color/surface</item>
         <item name="android:colorBackgroundFloating">@color/surface</item>
@@ -42,7 +47,7 @@
     </style>
 
     <!-- Popups draw their own rounded sheet, so the window itself stays transparent. -->
-    <style name="PopupTheme" parent="android:style/Theme.DeviceDefault.Light.Dialog.NoActionBar">
+    <style name="PopupTheme" parent="BasePopupTheme">
         <item name="android:fontFamily">sans-serif</item>
         <item name="android:colorBackground">@color/surface</item>
         <item name="android:colorBackgroundFloating">@color/surface</item>
