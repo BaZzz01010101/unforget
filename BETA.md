@@ -2,8 +2,9 @@ Android 11 or later, ARM64. SHA-256 signing certificate fingerprint: 37691402ccf
 
 ## Changes
 
-- Russian offline dictation now checks ambiguous clock times and durations against the same audio. It can recover spoken forms such as half past, minutes before the hour and advance alerts. This may add a short delay. Check the time before saving.
-- Improved parsing of Russian clock times, fractional hours, timers, advance alerts and the first day of a repeating reminder.
+- Offline English dictation can recheck ambiguous times such as “half past six” and “quarter to eight”. English reminders also understand spoken minutes, compact AM/PM times and combined hours and minutes.
+- Russian dictation can recover more expressions for minutes past the hour. Timer and advance alert parsing now handles more punctuation and decimal variants.
+- Rechecks use the same recording on the device and may add a short delay. Speech recognition can still mishear times and titles. Review the details before saving.
 - In Settings → Diagnostics → Dictation test, choose Recheck saved recordings to run the new recognizer on existing recordings. Keep the screen open. No new dictation is needed. The original recordings and results stay intact. The summary counts the last attempt per prompt.
 - Share the new JSON report from the summary screen before going back. It contains text and processing times for all attempts, without audio. Exported ZIP files still include voice recordings and should be kept private. Normal dictation stores no audio on disk.
 - Install over the previous beta to keep your data. The stable app remains separate.
