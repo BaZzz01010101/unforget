@@ -21,6 +21,19 @@ class EnglishTimeReviewTest {
         })
     }
 
+    @Test fun conflictingMinutesNeedTwoMatchingSpokenReadings() {
+        val first = "Tomorrow at 1:45 AM walk the dog."
+        val spoken = "Tomorrow at quarter past six in the morning walk the dog."
+        val result = reviewTime("en", first) {
+            if (it == 5) spoken else "Tomorrow at Quarter Past Six AM walk the dog."
+        }
+        assertEquals(spoken, result)
+        for (other in listOf(first, "Tomorrow at quarter past seven AM walk the dog.",
+            "Tomorrow at quarter past six PM walk the dog.", "Tomorrow at quarter past six AM call home.")) {
+            assertEquals(first, reviewTime("en", first) { if (it == 5) spoken else other })
+        }
+    }
+
     @Test fun ignoreUnrelatedOrConflictingHypotheses() {
         for (text in listOf("Call at 5 PM", "Call at 5:20", "Meet at 5:30 and leave at 6:00")) {
             assertEquals(text, reviewTime("en", text) { error("Unexpected review") })

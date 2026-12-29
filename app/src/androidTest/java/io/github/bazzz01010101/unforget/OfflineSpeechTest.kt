@@ -30,6 +30,23 @@ class OfflineSpeechTest {
         assertEquals("урок", draft.title)
     }
 
+    @Test fun spokenHoursAndIntervalsOnAndroid() {
+        val now = java.time.ZonedDateTime.parse("2026-01-05T06:00Z")
+        val english = reviewTime("en", "Tomorrow at 3:30 AM, call Sam.") {
+            "Tomorrow at half past six in the morning call Sam."
+        }
+        val call = parserFor("en").parse(english, now, null)
+        assertEquals(java.time.LocalTime.of(6, 30), call.time)
+        assertEquals("call Sam", call.title)
+        assertEquals(java.time.LocalTime.of(13, 27),
+            parserFor("en").parse("Call tomorrow at 127PM", now, null).time)
+        val russian = reviewTime("ru", "Завтра в 2:27 дня позвонить.") {
+            "Завтра в двадцать семь минут второго дня позвонить."
+        }
+        assertEquals(java.time.LocalTime.of(13, 27), parserFor("ru").parse(russian, now, null).time)
+        assertEquals(75, parserFor("ru").timerMinutes("Поставь таймер на час, 15 минут."))
+    }
+
     @Test fun packagedModelAcceptsBothLanguagesAndSilenceCreatesNoEvent() {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         fun expand(name: String): File {
@@ -44,7 +61,7 @@ class OfflineSpeechTest {
         val handle = try { TinyNative.load(model.path, vad.path) } finally { model.delete(); vad.delete() }
         assertNotEquals(0L, handle)
         try {
-            for (kind in 1..4) assertEquals("", TinyNative.review(handle, FloatArray(16000), kind).decodeToString())
+            for (kind in listOf(1, 2, 3, 4, 5, 6, 7, 101, 115, 127, 129, 135, 140, 145, 150, 155)) assertEquals("", TinyNative.review(handle, FloatArray(16000), kind).decodeToString())
             for (lang in listOf("en", "ru")) {
                 val session = TinyNative.start(handle, lang)
                 assertNotEquals(0L, session)

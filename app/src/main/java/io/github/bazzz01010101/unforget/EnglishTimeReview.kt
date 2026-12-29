@@ -25,13 +25,23 @@ internal object EnglishTimeReview {
             "30" -> "half past"
             else -> "quarter to"
         }
-        if (!spoken.groupValues[1].equals(expected, true)) return first
         if (halfDay(time.groupValues[3]) != halfDay(spoken.groupValues[3])) return first
         fun context(text: String, hit: MatchResult): Pair<String, String> {
             fun clean(value: String) = value.trim(' ', ',', '.', '!', '?').lowercase()
             return clean(text.substring(0, hit.range.first)) to clean(text.substring(hit.range.last + 1))
         }
         if (context(first, time) != context(alternative, spoken)) return first
+        if (!spoken.groupValues[1].equals(expected, true)) {
+            // A quarter can be transcribed on the other side of the hour. Require
+            // the same fraction and hour with the weaker, unanchored hints too.
+            if (!spoken.groupValues[1].startsWith("quarter", true)) return first
+            val second = decode(7)
+            val confirmation = fraction.findAll(second).singleOrNull() ?: return first
+            if (context(first, time) != context(second, confirmation) ||
+                !confirmation.groupValues[1].equals(spoken.groupValues[1], true) ||
+                !confirmation.groupValues[2].equals(spoken.groupValues[2], true) ||
+                halfDay(confirmation.groupValues[3]) != halfDay(time.groupValues[3])) return first
+        }
         return first.replaceRange(time.range, spoken.value)
     }
 }

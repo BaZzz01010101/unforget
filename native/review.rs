@@ -9,7 +9,7 @@ pub unsafe extern "C" fn uf_review(
     if model.is_null() || pcm.is_null() || out.is_null() || samples == 0 || samples > 960_000 {
         return 0;
     }
-    let language = if kind == 5 { "en" } else { "ru" };
+    let language = if matches!(kind, 5 | 7) { "en" } else { "ru" };
     // SAFETY: the serial voice worker holds the model and both buffers throughout this call.
     let Ok(mut pass) = Transcription::new(unsafe { &*model }, language, 4) else { return 0 };
     match kind {
@@ -31,17 +31,19 @@ pub unsafe extern "C" fn uf_review(
             "двадцать минут", "двадцать пять минут", "тридцать минут", "тридцать пять минут",
             "сорок минут", "сорок пять минут", "пятьдесят минут", "пятьдесят пять минут",
         ], 3.0),
-        4 => pass.set_context_phrases(&["без десяти", "без двадцати"], 6.0),
-        5 => {
+        4 => pass.set_context_phrases(&["без десяти", "без двадцати"], 7.0),
+        5 | 7 => {
             let hours = ["one", "two", "three", "four", "five", "six", "seven", "eight",
                          "nine", "ten", "eleven", "twelve"];
             let mut hints = Vec::new();
             for prefix in ["half past", "quarter past", "quarter to"] {
                 for hour in hours {
-                    hints.push(format!("at {prefix} {hour}"));
+                    let lead = if kind == 5 { "at " } else { "" };
+                    hints.push(format!("{lead}{prefix} {hour}"));
                 }
             }
-            pass.set_context_phrases(&hints.iter().map(String::as_str).collect::<Vec<_>>(), 4.4);
+            let weight = if kind == 5 { 4.4 } else { 4.0 };
+            pass.set_context_phrases(&hints.iter().map(String::as_str).collect::<Vec<_>>(), weight);
         }
         // The minute is usually preserved when the recognizer loses the ordinal hour.
         // Bias the two adjacent fragments without guessing a specific hour.
@@ -57,19 +59,32 @@ pub unsafe extern "C" fn uf_review(
             let unit = match kind {
                 101 | 121 => "минуту",
                 102..=104 | 122..=124 => "минуты",
-                115 => "четверть",
                 _ => "минут",
             };
             if kind == 115 {
                 hints.push("в четверть".to_string());
+                hints.extend(ordinals.map(str::to_string));
             } else if kind != 6 {
                 hints.push(format!("в {} {unit}", numbers[(kind - 100) as usize]));
             }
-            for hour in ordinals {
-                hints.push(format!("{unit} {hour}"));
+            if kind != 115 {
+                for hour in ordinals {
+                    hints.push(format!("{unit} {hour}"));
+                }
             }
-            pass.set_context_phrases(&hints.iter().map(String::as_str).collect::<Vec<_>>(), 3.0);
+            let weight = match kind {
+                115 | 126..=129 => 2.4,
+                120 => 2.8,
+                _ => 3.0,
+            };
+            pass.set_context_phrases(&hints.iter().map(String::as_str).collect::<Vec<_>>(), weight);
         }
+        // Longer "before" phrases compete with their own endings in a shared list.
+        135 => pass.set_context_phrases(&["без двадцати пяти"], 6.5),
+        140 => pass.set_context_phrases(&["без двадцати"], 6.5),
+        145 => pass.set_context_phrases(&["без четверти"], 6.5),
+        150 => pass.set_context_phrases(&["без десяти"], 6.5),
+        155 => pass.set_context_phrases(&["без пяти"], 6.5),
         _ => return 0,
     }
     pass.push(unsafe { std::slice::from_raw_parts(pcm, samples) });

@@ -22,8 +22,44 @@ class RussianTimeReviewTest {
         assertEquals(first, reviewTime("ru", first) { "Завтра в пять минут второго дня позвонить" })
         assertEquals(first, reviewTime("ru", first) { "Завтра в 27 минут второго утра позвонить" })
         assertEquals(spoken, reviewTime("ru", "Завтра в 2:70 дня позвонить") { spoken })
+        assertEquals(spoken, reviewTime("ru", "Завтра в 27 минут 2 дня позвонить") { spoken })
+        assertEquals(spoken, reviewTime("ru", "Завтра в 27:02 дня позвонить") { spoken })
         val quarter = "В четверть второго дня позвонить"
         assertEquals(quarter, reviewTime("ru", "В 9:15 дня позвонить") { quarter })
+    }
+
+    @Test fun reviewACompleteBeforeHourEvenIfTheDayWasSplit() {
+        val text = "Завтра в 8:35 вечера домой"
+        assertEquals("Завтра без двадцати пяти 8 вечера домой", reviewTime("ru", text) {
+            assertEquals(135, it)
+            "Завтра без двадцати пяти: 8 вечера домой"
+        })
+        assertEquals("Послезавтра без двадцати 6 вечера домой",
+            reviewTime("ru", "Послезавтра 8:40 вечера домой") {
+                "После завтра без двадцати 6 вечера домой"
+            })
+    }
+
+    @Test fun preferAnIndependentReadingForShortBeforePhrases() {
+        val first = "Завтра в 7:55 вечера домой"
+        val answer = "Завтра без десяти восемь вечера домой"
+        assertEquals(answer, reviewTime("ru", first) { assertEquals(2, it); answer })
+        val fallback = "Завтра без пяти восемь вечера домой"
+        assertEquals(fallback, reviewTime("ru", first) { if (it == 155) fallback else first })
+    }
+
+    @Test fun bareTimesAvoidStrongOrdinalHints() {
+        for (text in listOf("Завтра в 2:25.", "В 10:10 встреча", "В 22:25, забрать заказ")) {
+            assertEquals(text, reviewTime("ru", text) { kind ->
+                assertEquals(3, kind)
+                text
+            })
+        }
+        val spoken = "В 27 минут второго позвонить"
+        assertEquals(spoken, reviewTime("ru", "В 2:27 позвонить") { kind ->
+            assertEquals(6, kind)
+            spoken
+        })
     }
 
     @Test fun incompleteBeforeHourGetsOneNarrowerCheck() {
