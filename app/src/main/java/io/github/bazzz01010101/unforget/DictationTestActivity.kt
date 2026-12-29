@@ -26,7 +26,12 @@ class DictationTestActivity : LocalizedActivity() {
     private val recordings by lazy { corpus(prompts.size) }
     private val session by lazy { DictationRun(File(noBackupFilesDir, "dictation-ru-1.json"), prompts.size) }
     private lateinit var content: LinearLayout
-    private var generation = 0
+    @Volatile private var generation = 0
+
+    override fun onDestroy() {
+        generation++
+        super.onDestroy()
+    }
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -123,6 +128,7 @@ class DictationTestActivity : LocalizedActivity() {
             fill(button(getString(R.string.practice_again, count)) { record(count) })
             gap(8)
             if (!original) {
+                fill(button(getString(R.string.replay_audio)) { replay(attempts) })
                 fill(button(getString(R.string.save_corpus), ButtonStyle.FILLED) {
                     startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                         addCategory(Intent.CATEGORY_OPENABLE)
@@ -191,12 +197,54 @@ class DictationTestActivity : LocalizedActivity() {
         }
     }
 
-    private fun share() {
+    private fun replay(attempts: org.json.JSONArray) {
+        val token = ++generation
+        val total = attempts.length()
+        val progress = label(getString(R.string.replay_progress, 0, total), SIZE_BODY, ACCENT, true)
+        content.removeAllViews()
+        content.keepScreenOn = true
+        content.fill(progress)
+        content.fill(button(getString(R.string.cancel)) {
+            content.keepScreenOn = false
+            refresh()
+        })
+        worker.execute {
+            val result = runCatching {
+                val report = ReplayReport(prompts)
+                for (i in 0 until total) {
+                    if (token != generation) return@execute
+                    val row = attempts.getJSONObject(i)
+                    val pcm = recordings.readSamples(row.getString("audio"))
+                    val (first, review) = TinyEngine.replay(applicationContext, pcm) { token != generation }
+                    report.add(row, first, review)
+                    runOnUiThread {
+                        if (token == generation) progress.text = getString(R.string.replay_progress, i + 1, total)
+                    }
+                }
+                report
+            }
+            runOnUiThread {
+                if (token != generation || isFinishing || isDestroyed) return@runOnUiThread
+                content.keepScreenOn = false
+                content.removeAllViews()
+                result.onSuccess { report ->
+                    content.fill(label(getString(R.string.replay_result, report.correct, report.count, report.exact),
+                        SIZE_BODY, INK, true))
+                    content.fill(button(getString(R.string.practice_share)) { share(report) })
+                }.onFailure {
+                    content.fill(label(getString(R.string.practice_failure), SIZE_BODY, ALERT))
+                }
+                content.fill(button(getString(R.string.back)) { refresh() })
+            }
+        }
+    }
+
+    private fun share(report: ReplayReport? = null) {
         worker.execute {
             val result = runCatching {
                 val dir = File(cacheDir, "shared-diagnostics").apply { mkdirs() }
                 val file = File.createTempFile("Unforget-dictation-", ".json", dir)
-                file.writeText((if (original) session.snapshot() else recordings.snapshot()).toString(2))
+                file.writeText((report?.json() ?: if (original) session.snapshot() else recordings.snapshot()).toString(2))
                 val uri = FileProvider.getUriForFile(this, "${packageName}.diagnostics", file)
                 Intent(Intent.ACTION_SEND).apply {
                     type = "application/json"

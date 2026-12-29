@@ -328,4 +328,7 @@
     <string name="share_log">Поделиться журналом</string>
     <string name="log_summary">До 30 дней на устройстве. Без названий событий.</string>
     <string name="log_share_failed">Не удалось поделиться журналом</string>
+    <string name="replay_audio">Перепроверить записи</string>
+    <string name="replay_progress">Проверка записей · %1$d из %2$d</string>
+    <string name="replay_result">Расписание совпало в %1$d из %2$d фраз. Вместе с названием совпало %3$d. Учтена последняя попытка каждой фразы. Исходные результаты сохранены. Перед выходом можно поделиться новым отчётом.</string>
 </resources>

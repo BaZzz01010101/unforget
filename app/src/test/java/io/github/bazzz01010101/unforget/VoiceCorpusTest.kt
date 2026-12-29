@@ -37,6 +37,26 @@ class VoiceCorpusTest {
         assertEquals("2028-02-29", answers[37].getString("date"))
     }
 
+    @Test fun replayUsesOriginalTimeAndLeavesSavedAttemptsAlone() {
+        val corpus = reopen()
+        val row = prompts[0].evaluate("test", now, null, DayWindow.WAKING, 2500)
+        corpus.save(1, row, clip(16384))
+        val before = corpus.snapshot().getJSONArray("attempts")
+        val item = before.getJSONObject(0)
+        assertArrayEquals(floatArrayOf(-1f, 0.5f, 32767 / 32768f),
+            corpus.readSamples(item.getString("audio")), 0f)
+        assertThrows(IllegalArgumentException::class.java) { corpus.readSamples("../sample.wav") }
+        val report = ReplayReport(prompts)
+        report.add(item, "test", TinyEngine.Review("test", 0, 0))
+        report.add(item, "test", TinyEngine.Review(prompts[0].phrase, 1, 50))
+        assertEquals(1, report.correct)
+        assertEquals(1, report.exact)
+        assertEquals(2, report.json().getJSONArray("attempts").length())
+        val saved = corpus.snapshot().getJSONArray("attempts")
+        assertEquals(1, saved.length())
+        assertEquals("test", saved.getJSONObject(0).getString("transcript"))
+    }
+
     @Test fun retryAndRestartKeepEachRecordingPairedWithItsOwnTranscript() {
         val old = DictationRun(File(folder.root, "old.json"), 100)
         old.save(1, JSONObject())

@@ -329,4 +329,7 @@
     <string name="share_log">Share delivery log</string>
     <string name="log_summary">Up to 30 days on this device. No event titles.</string>
     <string name="log_share_failed">Could not share the log</string>
+    <string name="replay_audio">Recheck saved recordings</string>
+    <string name="replay_progress">Checking recording %1$d of %2$d</string>
+    <string name="replay_result">Correct schedules: %1$d of %2$d. Exact matches including titles: %3$d. Only the last attempt per prompt counts. The original results are unchanged. Share this report before going back.</string>
 </resources>

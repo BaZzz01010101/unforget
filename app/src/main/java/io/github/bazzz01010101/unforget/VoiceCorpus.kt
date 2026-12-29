@@ -51,6 +51,18 @@ internal class VoiceCorpus(private val folder: File, total: Int) {
         }
     }
 
+    /** Only clips written by SpeechClip; never load an external path or an arbitrary WAV. */
+    fun readSamples(name: String): FloatArray = synchronized(lock) {
+        require(name.matches(clipName))
+        val file = File(folder, name)
+        require(file.length() in 46L..1_920_044L)
+        val data = ByteBuffer.wrap(file.readBytes()).order(ByteOrder.LITTLE_ENDIAN)
+        val bytes = data.limit() - 44
+        require(data.getInt(40) == bytes && bytes % 2 == 0)
+        data.position(44)
+        FloatArray(bytes / 2) { data.short / 32768f }
+    }
+
     fun export(out: OutputStream) = synchronized(lock) {
         val state = run.snapshot()
         val attempts = state.getJSONArray("attempts")
@@ -60,7 +72,7 @@ internal class VoiceCorpus(private val folder: File, total: Int) {
             zip.closeEntry()
             for (i in 0 until attempts.length()) {
                 val name = attempts.getJSONObject(i).getString("audio")
-                require(name.matches(Regex("[0-9]{3}-[0-9a-f-]{36}[.]wav")))
+                require(name.matches(clipName))
                 zip.putNextEntry(ZipEntry(name))
                 File(folder, name).inputStream().use { it.copyTo(zip) }
                 zip.closeEntry()
@@ -74,6 +86,7 @@ internal class VoiceCorpus(private val folder: File, total: Int) {
     }
 
     companion object {
+        private val clipName = Regex("[0-9]{3}-[0-9a-f-]{36}[.]wav")
         private val lock = Any()
     }
 }
