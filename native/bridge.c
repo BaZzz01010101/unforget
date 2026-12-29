@@ -43,6 +43,20 @@ JNIEXPORT jbyteArray JNI(step)(JNIEnv *env, jobject self, jlong handle, jfloatAr
     return out;
 }
 
+extern size_t uf_review(const tinyasr_models *, const float *, size_t, int, unsigned char *, size_t);
+
+JNIEXPORT jbyteArray JNI(review)(JNIEnv *env, jobject self, jlong model, jfloatArray pcm, jint kind) {
+    unsigned char text[8192];
+    jsize n = (*env)->GetArrayLength(env, pcm);
+    float *samples = (*env)->GetFloatArrayElements(env, pcm, NULL);
+    if (!samples) return NULL;
+    size_t len = uf_review((const tinyasr_models *)(intptr_t)model, samples, n, kind, text, sizeof(text));
+    (*env)->ReleaseFloatArrayElements(env, pcm, samples, JNI_ABORT);
+    jbyteArray result = (*env)->NewByteArray(env, (jsize)len);
+    if (result && len) (*env)->SetByteArrayRegion(env, result, 0, (jsize)len, (const jbyte *)text);
+    return result;
+}
+
 JNIEXPORT void JNI(close)(JNIEnv *env, jobject self, jlong session) {
     tinyasr_session_free((tinyasr_session *)(intptr_t)session);
 }

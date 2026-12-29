@@ -17,8 +17,11 @@ else
     git -C "$src" checkout --detach "$rev"
 fi
 cmp "$src/LICENSE" app/src/main/assets/TinyASR-LICENSE.txt
-rustc --edition 2024 --crate-name tinyasr --crate-type staticlib --target aarch64-linux-android \
+rustc --edition 2024 --crate-name tinyasr --crate-type rlib --target aarch64-linux-android \
   --cfg 'feature="std"' --cfg 'feature="c-api"' -C opt-level=3 -C panic=abort -C relocation-model=pic \
-  "$src/src/lib.rs" -o build/aarch64-linux-android.a
+  "$src/src/lib.rs" -o build/libtinyasr.rlib
+rustc --edition 2024 --crate-type staticlib --target aarch64-linux-android \
+  --extern tinyasr=build/libtinyasr.rlib -C opt-level=3 -C panic=abort -C relocation-model=pic \
+  native/review.rs -o build/aarch64-linux-android.a
 native/link.sh "$src" build/aarch64-linux-android.a
 native/models.sh

@@ -16,6 +16,20 @@ class OfflineSpeechTest {
         assertEquals("За час", transcript.finalText())
     }
 
+    @Test fun russianReviewAndAlertParsingOnAndroid() {
+        val text = RussianTimeReview.review("Завтра 7:30 вечера урок, предупредит за четверть часа.") {
+            when (it) {
+                2 -> "Завтра без пяти вечера урок, предупредит за четверть часа."
+                4 -> "Завтра без двадцати 8 вечера урок, предупредит за четверть часа."
+                else -> ""
+            }
+        }
+        val draft = RussianVoiceParser.parse(text, java.time.ZonedDateTime.now(), null)
+        assertEquals(java.time.LocalTime.of(19, 40), draft.time)
+        assertEquals(15L, draft.advanceMinutes)
+        assertEquals("урок", draft.title)
+    }
+
     @Test fun packagedModelAcceptsBothLanguagesAndSilenceCreatesNoEvent() {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         fun expand(name: String): File {
@@ -30,6 +44,7 @@ class OfflineSpeechTest {
         val handle = try { TinyNative.load(model.path, vad.path) } finally { model.delete(); vad.delete() }
         assertNotEquals(0L, handle)
         try {
+            for (kind in 1..4) assertEquals("", TinyNative.review(handle, FloatArray(16000), kind).decodeToString())
             for (lang in listOf("en", "ru")) {
                 val session = TinyNative.start(handle, lang)
                 assertNotEquals(0L, session)
