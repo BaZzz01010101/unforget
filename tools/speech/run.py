@@ -23,7 +23,7 @@ def summarize(rows):
         print(*group, c["schedule"], c["strict"], c["total"])
 
 
-def run(rows, folder, native, jobs, output):
+def run(rows, folder, native, jobs, output, reuse_first=False):
     if not rows or jobs < 1:
         raise ValueError("Provide at least one case and one worker")
     java = str(Path(os.environ["JAVA_HOME"]) / "bin/java") if "JAVA_HOME" in os.environ else "java"
@@ -34,6 +34,8 @@ def run(rows, folder, native, jobs, output):
     cmd.extend(["io.github.bazzz01010101.unforget.SpeechProbe", str(folder.resolve())])
     if native:
         cmd.append(str(native.resolve()))
+        if reuse_first:
+            cmd.append("--reuse-first")
 
     def worker(index):
         part = output.with_suffix(f".{index}.part")
@@ -90,7 +92,10 @@ def main():
     parser.add_argument("--native", type=Path, help="Directory with JNI library and uncompressed models")
     parser.add_argument("--jobs", type=int, default=1)
     parser.add_argument("--split", choices=["dev", "holdout"])
+    parser.add_argument("--reuse-first", action="store_true", help="Recheck saved first passes against the same WAVs")
     args = parser.parse_args()
+    if args.reuse_first and (not args.native or args.manifest.suffix.lower() == ".zip"):
+        parser.error("--reuse-first requires --native and a JSONL result beside the original WAVs")
     if args.manifest.resolve() == args.output.resolve():
         parser.error("Choose a separate output file")
     if args.manifest.suffix.lower() == ".zip":
@@ -104,7 +109,7 @@ def main():
         rows = [json.loads(line) for line in stream]
     if args.split:
         rows = [row for row in rows if row["split"] == args.split]
-    summarize(run(rows, args.manifest.parent, args.native, args.jobs, args.output))
+    summarize(run(rows, args.manifest.parent, args.native, args.jobs, args.output, args.reuse_first))
 
 
 if __name__ == "__main__":

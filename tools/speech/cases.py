@@ -144,6 +144,38 @@ def extended(language):
                                       "call home", "+1", f"{h:02}:{m:02}")
 
 
+def challenge(language):
+    """New wording and speakers for the last, blind run."""
+    for h in range(7, 22):
+        if language == "ru":
+            hours = "час два три четыре пять шесть семь восемь девять десять одиннадцать двенадцать".split()
+            ordinal = ("первого второго третьего четвёртого пятого шестого седьмого восьмого девятого "
+                       "десятого одиннадцатого двенадцатого").split()
+            period = "утра" if h < 12 else "дня" if h < 17 else "вечера"
+            title = ["открыть окно", "позвонить дедушке", "поставить чайник"][h % 3]
+            for m, words in [(35, "двадцати пяти"), (40, "двадцати"), (45, "четверти"),
+                             (50, "десяти"), (55, "пяти")]:
+                yield "until", case(f"завтра без {words} {hours[h % 12]} {period} {title}",
+                                    title, "+1", f"{h:02}:{m:02}")
+            for m, words in [(15, "четверть"), (27, "двадцать семь минут"), (30, "половине")]:
+                yield "ordinal", case(f"{title} завтра в {words} {ordinal[h % 12]} {period}",
+                                      title, "+1", f"{h:02}:{m:02}")
+            for m, words in [(20, "двадцать"), (35, "тридцать пять"), (45, "сорок пять")]:
+                yield "direct", case(f"послезавтра в {hours[(h-1) % 12]} {words} {period} {title}",
+                                     title, "+2", f"{h:02}:{m:02}")
+        elif language == "en":
+            hours = "twelve one two three four five six seven eight nine ten eleven".split()
+            period = "morning" if h < 12 else "afternoon" if h < 17 else "evening"
+            title = ["open the window", "call my brother", "order a taxi"][h % 3]
+            for m, words in [(15, "quarter past"), (30, "half past"), (45, "quarter to")]:
+                hour = hours[(h + (m == 45)) % 12]
+                yield "fraction", case(f"{title} tomorrow at {words} {hour} in the {period}",
+                                       title, "+1", f"{h:02}:{m:02}")
+            for m, words in [(15, "fifteen"), (30, "thirty"), (45, "forty five")]:
+                yield "direct", case(f"{title} tomorrow at {hours[h % 12]} {words} in the {period}",
+                                     title, "+1", f"{h:02}:{m:02}")
+
+
 LANGUAGES = {"en": english, "ru": russian}
 HOLDOUT = {"en": {"from-now", "short-timer", "british-date", "o-clock", "two-alerts", "after-tomorrow"},
            "ru": {"two-alerts", "short-timer", "before"}}

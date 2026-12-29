@@ -21,6 +21,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--native-cpu", action="store_true", help="Tune for this host CPU (may change decoding)")
     args = parser.parse_args()
     windows = sys.platform == "win32"
     jni = Path(os.environ["JAVA_HOME"]) / "include"
@@ -40,6 +41,8 @@ def main():
         subprocess.run(cmd, check=True, cwd=out)
 
     rust = ["rustc", "--edition", "2024", "-C", "opt-level=3", "-C", "panic=abort"]
+    if args.native_cpu:
+        rust.extend(["-C", "target-cpu=native"])
     run(*rust, "--crate-name", "tinyasr", "--crate-type", "rlib", "--cfg", 'feature="std"',
         "--cfg", 'feature="c-api"', "tinyasr/src/lib.rs", "-o", "libtinyasr.rlib")
     run(*rust, "--extern", "tinyasr=libtinyasr.rlib", "--crate-type", "cdylib",

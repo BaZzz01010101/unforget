@@ -6,7 +6,7 @@ import wave
 from pathlib import Path
 from urllib.request import urlopen
 
-from cases import HOLDOUT, LANGUAGES, extended
+from cases import HOLDOUT, LANGUAGES, challenge, extended
 
 KOKORO = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/"
 MODELS = {
@@ -74,9 +74,10 @@ def save(path, audio, rate):
     temp.replace(path)
 
 
-def prompts(language, extra=False):
+def prompts(language, extra=False, blind=False):
     seen = set()
-    for family, key in (extended(language) if extra else LANGUAGES[language]()):
+    source = challenge(language) if blind else extended(language) if extra else LANGUAGES[language]()
+    for family, key in source:
         fields = key.split("|")
         if len(fields) not in (6, 7):
             raise ValueError(f"Bad answer key: {key}")
@@ -84,7 +85,7 @@ def prompts(language, extra=False):
         if not text or text in seen:
             raise ValueError(f"Duplicate or empty prompt: {text}")
         seen.add(text)
-        split = "holdout" if extra or family in HOLDOUT[language] else "dev"
+        split = "holdout" if extra or blind or family in HOLDOUT[language] else "dev"
         yield dict(language=language, family=family, split=split, key=key, at="2026-01-05T06:00:00Z")
 
 
@@ -97,11 +98,13 @@ def main():
     parser.add_argument("--voices", nargs="+")
     parser.add_argument("--threads", type=int, default=3)
     parser.add_argument("--limit", type=int)
-    parser.add_argument("--extra", action="store_true", help="Additional calendar and control cases")
+    suite = parser.add_mutually_exclusive_group()
+    suite.add_argument("--challenge", action="store_true", help="Separate contrast pairs for unseen voices")
+    suite.add_argument("--extra", action="store_true", help="Additional calendar and control cases")
     args = parser.parse_args()
     lang = args.language
     args.out.mkdir(parents=True, exist_ok=True)
-    rows = list(prompts(lang, args.extra))[:args.limit]
+    rows = list(prompts(lang, args.extra, args.challenge))[:args.limit]
     if args.models:
         args.models.mkdir(parents=True, exist_ok=True)
         speak = SYNTH[lang](*weights(args.models, lang, args.download), threads=args.threads)
@@ -111,7 +114,7 @@ def main():
     for voice in voices:
         if not voice.replace("_", "").isalnum():
             raise ValueError(voice)
-        suffix = "-extra" if args.extra else ""
+        suffix = "-challenge" if args.challenge else "-extra" if args.extra else ""
         manifest = args.out / f"{lang}-{voice}{suffix}.jsonl"
         with manifest.with_suffix(".tmp").open("w", encoding="utf-8") as file:
             for index, row in enumerate(rows):

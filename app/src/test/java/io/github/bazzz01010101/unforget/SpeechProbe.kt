@@ -38,7 +38,7 @@ internal object SpeechProbe {
     @JvmStatic fun main(args: Array<String>) {
         val out = System.out.bufferedWriter(Charsets.UTF_8)
         val folder = File(args[0])
-        val model = if (args.size == 2) {
+        val model = if (args.size >= 2) {
             TinyNative.load(File(args[1], "en-ru-uk.tzf").path, File(args[1], "silero_vad.onnx").path)
                 .also { check(it != 0L) }
         } else 0L
@@ -55,7 +55,8 @@ internal object SpeechProbe {
                     val name = row.getString("audio")
                     require(File(name).name == name)
                     val pcm = samples(File(folder, name))
-                    val first = decode(model, pcm, language)
+                    val first = if (args.getOrNull(2) == "--reuse-first") row.getString("first")
+                        else decode(model, pcm, language)
                     row.put("first", first)
                     val passes = JSONObject()
                     row.put("passes", passes)

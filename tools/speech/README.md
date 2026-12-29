@@ -20,6 +20,9 @@ $py = "$work/venv/Scripts/python.exe"
 & $py tools/speech/run.py "$work/set/en-text.jsonl" "$work/parser.jsonl" --split dev
 ```
 
+Run `& $py tools/speech/test_speech.py` with NumPy and SciPy installed to check
+the generators, the WAV format and phone ZIP import without loading any models.
+
 For audio, use a verified Unforget Beta source ZIP from a release with the same
 TinyASR revision as native/build.sh. Check SHA256SUMS before building. The ZIP
 supplies TinyASR and compressed model assets. The local checkout supplies the JNI
@@ -42,7 +45,9 @@ bridge, review logic and app code. Rebuild the desktop library after native edit
   changing synthesis settings. Each manifest is replaced when complete.
 - The default is four voices per language. Use `--voices baya` for one Russian voice,
   `--limit 10` for a smoke run, or `--extra` for additional controls and recurrence
-  checks (separate manifests ending in -extra.jsonl). Omit `--models` for plain text.
+  checks (separate manifests ending in -extra.jsonl). For a separate round use
+  `--challenge --voices xenia` for Russian and `--challenge --voices af_bella bm_fable`
+  for English. Omit `--models` for plain text.
 - Each line contains a language, a reference instant, a family, a split and an answer
   key. The first six columns follow the app's dictation format in
   app/src/main/res/raw/corpus_ru.txt. An optional seventh column checks the full
@@ -56,6 +61,13 @@ bridge, review logic and app code. Rebuild the desktop library after native edit
   alternatives, final transcript, actual and expected fields and mismatches.
   The schedule score excludes the title. The stricter score includes it. Neither
   measures word error rate, microphone behavior or device latency.
+- To iterate on review logic alone, save the original results next to the WAVs
+  and run them again with `--native` and `--reuse-first`. This trusts the saved
+  first pass, then reruns the adaptive decoder and parser. Use this only with
+  unchanged WAVs, language, streaming logic and recognizer model. Run an
+  independent full decode when any of those change. Keep host compiler options
+  consistent across comparisons. The optional native.py flag `--native-cpu`
+  enables host-specific optimization and can change close decoding decisions.
 - For a private phone replay, pass a ru-2 export ZIP instead of a manifest and
   supply `--native`. The probe uses each attempt's instant, no default time and
   the default waking window. It counts every attempt. Keep the ZIP and result
