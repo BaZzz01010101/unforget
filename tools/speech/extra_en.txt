@@ -1,0 +1,30 @@
+Check the invoices on the last working day of every month at noon|check the invoices|01-30|12:00||MONTHS|LAST_WORKDAY
+Take the bins out on the first Friday of every month at six p.m.|take the bins out|02-06|18:00||MONTHS|MONTHS:1;days=5;month=WEEKDAY;week=1
+Pay the rent on the fifteenth of each month at ten in the morning|pay the rent|01-15|10:00||MONTHS|MONTHLY
+Renew insurance every year on March fifth at noon|renew insurance|03-05|12:00||YEARS|YEARLY
+Every two weeks on Saturday at noon clean the car|clean the car|SATURDAY|12:00||WEEKS:2|WEEKS:2;days=6
+Check the mail on Mondays and Fridays at nine in the morning|check the mail|MONDAY|09:00||WEEKS|WEEKS:1;days=1,5
+Water the garden on weekends at seven in the morning|water the garden|SATURDAY|07:00||WEEKS|WEEKS:1;days=6,7
+On weekdays at five in the afternoon leave the office|leave the office|MONDAY|17:00||WEEKS|WEEKDAYS
+Drink water every two hours from eight in the morning to six in the evening|drink water|+0|08:00||HOURS:2|HOURS:2;from=08:00;until=18:00
+Every thirty minutes from nine to eleven stretch|stretch|+0|09:00||MINUTES:30|MINUTES:30;from=09:00;until=11:00
+Tomorrow at noon dentist remind me the day before at eight p.m. and an hour before|dentist|+1|12:00|1@20:00,60|ONCE
+Please remind me to pack my bag tomorrow at six in the morning|pack my bag|+1|06:00||ONCE
+Call the clinic in two weeks at noon|call the clinic|+14|12:00||ONCE
+Next Tuesday at noon buy tickets|buy tickets|TUESDAY|12:00||ONCE
+Call the doctor in a month at ten in the morning|call the doctor|02-05|10:00||ONCE
+Tomorrow afternoon order groceries|order groceries|+1|13:00||ONCE
+Today at nine in the evening pick up dinner|pick up dinner|+0|21:00||ONCE
+Please start a timer for forty five minutes||timer|45||ONCE
+Set a timer for one hour and thirty minutes||timer|90||ONCE
+Run a timer for an hour||timer|60||ONCE
+In an hour and a half take the cake out|take the cake out|minutes|90||ONCE
+Turn off the oven in two hours and ten minutes|turn off the oven|minutes|130||ONCE
+Call home tomorrow at half past seven in the morning alert me ten minutes early|call home|+1|07:30|10|ONCE
+Remind me to call the dentist tomorrow at five p.m. remind me an hour before|call the dentist|+1|17:00|60|ONCE
+Meeting on February twenty ninth at eleven in the morning|meeting|02-29|11:00||ONCE
+Meet James tomorrow at a quarter to eight in the evening|meet James|+1|19:45||ONCE
+Remind me to charge the car at ten tonight|charge the car|+0|22:00||ONCE
+Take a walk tomorrow morning at half past eight|take a walk|+1|08:30||ONCE
+Check the gate tomorrow at eleven fifty nine p.m.|check the gate|+1|23:59||ONCE
+At noon tomorrow call the school|call the school|+1|12:00||ONCE

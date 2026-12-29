@@ -8,8 +8,8 @@ import java.time.MonthDay
 import java.time.temporal.TemporalAdjusters
 import java.time.ZonedDateTime
 
-/** An independent answer key for the Russian prompts, resolved at dictation time. */
-internal class DictationPrompt(line: String) {
+/** An independent answer key for dictation prompts, resolved at dictation time. */
+internal class DictationPrompt(line: String, private val language: String = "ru") {
     private val fields = line.split('|').also { require(it.size == 6) }
     val phrase = fields.first()
 
@@ -44,7 +44,7 @@ internal class DictationPrompt(line: String) {
 
     fun evaluate(text: String, now: ZonedDateTime, default: LocalTime?, waking: DayWindow, pause: Int): JSONObject {
         val expected = expected(now)
-        val parser = parserFor("ru")
+        val parser = parserFor(language)
         val actual = JSONObject()
         try {
             val timer = parser.timerMinutes(text)
@@ -72,7 +72,7 @@ internal class DictationPrompt(line: String) {
         return JSONObject().put("prompt", phrase).put("transcript", text)
             .put("expected", JSONObject(expected)).put("actual", actual)
             .put("differences", JSONArray(differences)).put("at", now.toString())
-            .put("language", "ru").put("pauseMs", pause).put("version", BuildConfig.VERSION_NAME)
+            .put("language", language).put("pauseMs", pause).put("version", BuildConfig.VERSION_NAME)
             .put("model", "en-ru-uk.tzf@7a22af6ecb5b28aab96afb92be6b528b079a4d7d")
             .put("defaultTime", default?.toString() ?: JSONObject.NULL)
             .put("wakeStart", waking.start).put("wakeEnd", waking.end)
