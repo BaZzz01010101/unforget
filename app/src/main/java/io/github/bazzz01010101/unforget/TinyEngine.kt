@@ -8,6 +8,13 @@ import java.io.File
 import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
+internal fun reviewTime(language: String, first: String, decode: (Int) -> String): String =
+    when (language) {
+        "ru" -> RussianTimeReview.review(first, decode)
+        "en" -> EnglishTimeReview.review(first, decode)
+        else -> first
+    }
+
 internal object TinyNative {
     init { System.loadLibrary("ufvoice") }
     external fun load(model: String, vad: String): Long
@@ -93,11 +100,11 @@ internal object TinyEngine {
 
     internal data class Review(val text: String, val passes: Int, val elapsedMs: Long)
 
-    private fun review(first: String, cancelled: () -> Boolean, samples: () -> FloatArray): Review {
+    private fun review(first: String, language: String, cancelled: () -> Boolean, samples: () -> FloatArray): Review {
         val start = SystemClock.elapsedRealtime()
         val pcm by lazy(samples)
         var passes = 0
-        val text = RussianTimeReview.review(first) { kind ->
+        val text = reviewTime(language, first) { kind ->
             if (cancelled()) "" else {
                 passes++
                 TinyNative.review(model, pcm, kind).decodeToString()
@@ -123,7 +130,7 @@ internal object TinyEngine {
             }
             text.accept(TinyNative.step(session, null).decodeToString())
             val first = text.finalText()
-            first to review(first, cancelled) { pcm }
+            first to review(first, "ru", cancelled) { pcm }
         } finally {
             if (session != 0L) TinyNative.close(session)
             releaseLater(run)
@@ -145,14 +152,14 @@ internal object TinyEngine {
                 val load = SystemClock.elapsedRealtime() - start
                 val text = Transcript()
                 var previous = ""
-                val recording = if (language == "ru") ArrayList<FloatArray>() else null
+                val recording = ArrayList<FloatArray>()
                 var samples = 0
                 var lastLoud = 0
                 var first = -1L
                 var peak = 0L
                 while (!job.cancelled) {
                     val chunk = job.next() ?: break
-                    recording?.add(chunk)
+                    recording.add(chunk)
                     samples += chunk.size
                     val ms = samples / 16
                     if (chunk.any { kotlin.math.abs(it) > 0.045f }) lastLoud = ms
@@ -174,16 +181,15 @@ internal object TinyEngine {
                 val finish = job.elapsed()
                 text.accept(TinyNative.step(session, null).decodeToString())
                 val firstText = text.finalText()
-                val checked = if (recording == null) Review(firstText, 0, 0) else
-                    review(firstText, { job.cancelled }) {
-                        val audio = FloatArray(samples)
-                        var offset = 0
-                        for (chunk in recording) {
-                            chunk.copyInto(audio, offset)
-                            offset += chunk.size
-                        }
-                        audio
+                val checked = review(firstText, language, { job.cancelled }) {
+                    val audio = FloatArray(samples)
+                    var offset = 0
+                    for (chunk in recording) {
+                        chunk.copyInto(audio, offset)
+                        offset += chunk.size
                     }
+                    audio
+                }
                 if (job.cancelled) return@execute
                 val result = checked.text
                 DeliveryLog.record(app, "VOICE_RESULT lang=$language cold=$cold loadMs=$load firstTextMs=$first " +

@@ -59,7 +59,7 @@ internal object SpeechProbe {
                     row.put("first", first)
                     val passes = JSONObject()
                     row.put("passes", passes)
-                    if (language != "ru") first else RussianTimeReview.review(first) { kind ->
+                    reviewTime(language, first) { kind ->
                         TinyNative.review(model, pcm, kind).decodeToString().also { passes.put(kind.toString(), it) }
                     }
                 }
