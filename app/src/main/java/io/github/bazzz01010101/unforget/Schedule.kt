@@ -145,11 +145,51 @@ internal data class Reminder(
         return moved.copy(seriesAnchor = Instant.ofEpochMilli(eventAt).atZone(moved.scheduledZone ?: event.zone).toLocalDateTime())
     }
 
-    /** If this delay overlaps another occurrence, keep both deadlines independently. */
+    /** An explicit move can overlap another occurrence. Snoozes never split the series. */
     fun continuationAfterMove(moved: Reminder, now: Instant, zone: ZoneId): Reminder? {
         val next = nextInSeries(now, zone) ?: return null
         return next.takeIf { moved.eventAt >= it.eventAt || moved.nextAlertAt >= it.nextAlertAt }
     }
+}
+
+internal const val MAX_SNOOZE_MINUTES = 720
+private const val MIN_SNOOZE_WINDOW = 5
+
+internal data class SnoozeOptions(val maxMinutes: Int, val tomorrow: Reminder?, val refreshAt: Long? = null)
+
+/** Anchor the boundary to this occurrence, even if an old notification is tapped after the next one was due. */
+internal fun Reminder.snoozeOptions(now: Instant, zone: ZoneId): SnoozeOptions {
+    val date = now.atZone(zone).toLocalDate().plusDays(1)
+    val time = Instant.ofEpochMilli(eventAt).atZone(zone).toLocalTime()
+    val target = date.atTime(time).atZone(zone).toInstant().toEpochMilli()
+    val next = nextInSeries(Instant.ofEpochMilli(eventAt), zone)
+    if (next == null) {
+        val tomorrow = if (alerts.isEmpty()) moveToDay(date, zone) else snoozeUntil(target)
+        return SnoozeOptions(MAX_SNOOZE_MINUTES, tomorrow)
+    }
+
+    val following = followingAlert
+    val boundary = minOf(next.nextAlertAt, following ?: Long.MAX_VALUE)
+    val remaining = boundary - now.toEpochMilli()
+    if (remaining <= MIN_SNOOZE_WINDOW * 60_000L ||
+        (recurrence.intraday && recurrence.stepMinutes <= MIN_SNOOZE_WINDOW)) {
+        return SnoozeOptions(0, null)
+    }
+
+    // Only whole minutes strictly before the next signal are selectable.
+    val max = minOf((remaining - 1) / 60_000, MAX_SNOOZE_MINUTES.toLong()).toInt()
+    val tomorrow = when {
+        following != null -> null
+        target == next.eventAt -> next
+        target >= boundary -> null
+        else -> {
+            // Keep the series anchor and do not replay warnings already handled today.
+            val moved = moveToDay(date, zone)
+            moved.copy(nextAlertAt = target, alertIndex = moved.deadlines().lastIndex.coerceAtLeast(0))
+        }
+    }
+    val midnight = date.atStartOfDay(zone).toInstant().toEpochMilli()
+    return SnoozeOptions(max, tomorrow, minOf(midnight, boundary - max * 60_000L))
 }
 
 /** The next three occurrences after the one on the card, in chronological order. */

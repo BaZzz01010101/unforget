@@ -125,6 +125,7 @@
     <string name="import_file">Импортировать</string>
     <string name="imported">События импортированы</string>
     <string name="shift_by">На %1$s</string>
+    <string name="snooze_expired">До следующего сигнала осталось слишком мало времени.</string>
     <string name="until_tomorrow">На завтра</string>
     <string name="custom_interval">Свой интервал</string>
     <string name="ok">ОК</string>

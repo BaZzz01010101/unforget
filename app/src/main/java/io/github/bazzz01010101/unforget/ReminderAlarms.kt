@@ -81,6 +81,13 @@ internal class ReminderAlarms(base: Context) {
         migration.edit().putBoolean("queue", true).apply()
     }
 
+    fun snooze(reminder: Reminder, minutes: Int): Boolean {
+        val now = Instant.now()
+        if (!reminder.fired || minutes !in 1..reminder.snoozeOptions(now, java.time.ZoneId.systemDefault()).maxMinutes)
+            return false
+        return update(reminder.snooze(now, minutes.toLong()))
+    }
+
     fun postpone(moved: Reminder): Boolean {
         val original = store.find(moved.id) ?: return false
         return update(moved, original.continuationAfterMove(moved, Instant.now(), java.time.ZoneId.systemDefault()))
@@ -242,9 +249,10 @@ internal class ReminderAlarms(base: Context) {
         }
     }
 
-    fun refreshLanguage() {
+    fun refreshNotifications(onlyId: Int? = null) {
         if (!canShowNotifications()) return
         for (active in notifications.activeNotifications) {
+            if (onlyId != null && active.id != onlyId) continue
             if (active.notification.channelId != CHANNEL_ID || active.id == Ringer.ringing ||
                 active.notification.flags and Notification.FLAG_FOREGROUND_SERVICE != 0) continue
             val reminder = store.find(active.id)?.takeIf { it.fired } ?: continue
@@ -263,6 +271,7 @@ internal class ReminderAlarms(base: Context) {
         val heading = formats.alertHeading(reminder)
         val time = listOfNotNull("$clock · ${formats.date(event.toLocalDate())}", next).joinToString("\n")
         val title = listOfNotNull(heading, formats.title(reminder)).joinToString(" · ")
+        val limit = reminder.snoozeOptions(Instant.now(), java.time.ZoneId.systemDefault()).maxMinutes
         fun controls(compact: Boolean) = RemoteViews(context.packageName, R.layout.notification_reminder).apply {
             setImageViewResource(R.id.notice_finish, if (next == null) R.drawable.ic_finish else R.drawable.ic_check)
             setContentDescription(R.id.notice_finish, context.getString(if (next == null) R.string.notification_finish else R.string.acknowledge))
@@ -270,15 +279,19 @@ internal class ReminderAlarms(base: Context) {
             setTextViewText(R.id.notice_title, if (compact) compactTitle else title)
             if (compact && next == null) setViewVisibility(R.id.notice_time, android.view.View.GONE)
             setTextViewText(R.id.notice_time, if (compact) next else time)
-            val first = "+" + formats.duration(preferences.firstSnooze.toLong())
-            setTextViewText(R.id.notice_first, first.replace(" ", ""))
-            setContentDescription(R.id.notice_first, first)
-            val second = "+" + formats.duration(preferences.secondSnooze.toLong())
-            setTextViewText(R.id.notice_second, second.replace(" ", ""))
-            setContentDescription(R.id.notice_second, second)
+            fun delayButton(id: Int, action: String, minutes: Int) {
+                val visible = minutes in 1..limit
+                setViewVisibility(id, if (visible) android.view.View.VISIBLE else android.view.View.GONE)
+                if (visible) {
+                    val label = "+" + formats.duration(minutes.toLong())
+                    setTextViewText(id, label.replace(" ", ""))
+                    setContentDescription(id, label)
+                    setOnClickPendingIntent(id, broadcast(reminder, action, minutes))
+                }
+            }
             setOnClickPendingIntent(R.id.notice_finish, broadcast(reminder, ACTION_FINISH))
-            setOnClickPendingIntent(R.id.notice_first, broadcast(reminder, ACTION_FIRST, preferences.firstSnooze))
-            setOnClickPendingIntent(R.id.notice_second, broadcast(reminder, ACTION_SECOND, preferences.secondSnooze))
+            delayButton(R.id.notice_first, ACTION_FIRST, preferences.firstSnooze)
+            delayButton(R.id.notice_second, ACTION_SECOND, preferences.secondSnooze)
         }
         val notice = Notification.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
@@ -371,7 +384,10 @@ class ReminderReceiver : BroadcastReceiver() {
                     alarms.answer(reminder)
                 } else {
                     val minutes = intent.getIntExtra("minutes", 0)
-                    if (minutes > 0) alarms.postpone(reminder.snooze(Instant.now(), minutes.toLong()))
+                    if (minutes > 0 && !alarms.snooze(reminder, minutes)) {
+                        alarms.refreshNotifications(id)
+                        context.localized().run { message(getString(R.string.snooze_expired)) }
+                    }
                 }
             }
         }

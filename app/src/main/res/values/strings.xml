@@ -126,6 +126,7 @@
     <string name="import_file">Import</string>
     <string name="imported">Events imported</string>
     <string name="shift_by">By %1$s</string>
+    <string name="snooze_expired">This snooze would overlap the next alert.</string>
     <string name="until_tomorrow">Tomorrow</string>
     <string name="custom_interval">Custom interval</string>
     <string name="ok">OK</string>

@@ -21,7 +21,6 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.window.OnBackInvokedDispatcher
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.abs
 
@@ -34,6 +33,7 @@ open class AlertActivity : LocalizedActivity() {
     private var revealed = false
     private var snoozeOpen = false
     private var customMinutes = 5
+    private val refreshSnooze = Runnable { draw() }
     private val changes = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == ReminderStore.RECORDS) draw()
     }
@@ -66,6 +66,7 @@ open class AlertActivity : LocalizedActivity() {
     }
 
     override fun onStop() {
+        window.decorView.removeCallbacks(refreshSnooze)
         store.stopObserving(changes)
         super.onStop()
         if (this is RingingActivity) DeliveryLog.record(this, "ALERT_STOPPED", intent.getIntExtra(EXTRA_ID, 0))
@@ -87,10 +88,16 @@ open class AlertActivity : LocalizedActivity() {
     private fun current() = store.find(intent.getIntExtra(EXTRA_ID, 0))
 
     private fun draw() {
+        window.decorView.removeCallbacks(refreshSnooze)
         val reminder = current()
         if (reminder == null || (this is RingingActivity && !reminder.fired)) {
             finish()
             return
+        }
+        val options = if (reminder.fired) reminder.snoozeOptions(Instant.now(), ZoneId.systemDefault()) else null
+        if (options?.maxMinutes == 0) snoozeOpen = false
+        options?.refreshAt?.let {
+            window.decorView.postDelayed(refreshSnooze, (it - System.currentTimeMillis()).coerceAtLeast(1))
         }
         val fromList = intent.getBooleanExtra("fromList", false)
         val locked = !fromList && getSystemService(KeyguardManager::class.java).isKeyguardLocked
@@ -150,8 +157,10 @@ open class AlertActivity : LocalizedActivity() {
                     setOnClickListener { closeSnooze() }
                 }, FrameLayout.LayoutParams(-1, -1))
                 val mode = if (reminder.fired) IntervalMode.SNOOZE else IntervalMode.MOVE
-                val panel = intervalPanel(mode, customMinutes, { customMinutes = it }, { moveTomorrow() }) {
-                    if (reminder.fired) delay(it.toLong()) else moveCurrent(it)
+                val panel = intervalPanel(mode, customMinutes, onSlide = { customMinutes = it },
+                    onTomorrow = { moveTomorrow(reminder, options?.tomorrow) }, snooze = options) {
+                    if (!reminder.fired) moveCurrent(it)
+                    else if (alarms.snooze(reminder, it)) finish() else draw()
                 }
                 overlay = panel
                 addView(panel, FrameLayout.LayoutParams(-1, -1, Gravity.BOTTOM or Gravity.START).apply {
@@ -167,8 +176,8 @@ open class AlertActivity : LocalizedActivity() {
         footer.addView(if (locked && !revealed) unlockBar {
             revealed = true
             footer.removeAllViews()
-            footer.addView(actionBar(reminder))
-        } else actionBar(reminder))
+            footer.addView(actionBar(reminder, options))
+        } else actionBar(reminder, options))
         root.addView(footer, LinearLayout.LayoutParams(-1, dp(72)))
         page(root, bottom = DARK)
     }
@@ -186,7 +195,7 @@ open class AlertActivity : LocalizedActivity() {
         }, FrameLayout.LayoutParams(dp(36), dp(36), Gravity.CENTER))
     }
 
-    private fun actionBar(reminder: Reminder) = object : LinearLayout(this) {
+    private fun actionBar(reminder: Reminder, options: SnoozeOptions?) = object : LinearLayout(this) {
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
             val width = (MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight) / childCount
             val labels = (0 until childCount).map {
@@ -200,7 +209,7 @@ open class AlertActivity : LocalizedActivity() {
         setBackgroundColor(DARK)
         setPadding(dp(8), 0, dp(8), 0)
         when {
-            reminder.fired -> barAction(R.drawable.ic_snooze, getString(R.string.snooze)) {
+            options != null && options.maxMinutes > 0 -> barAction(R.drawable.ic_snooze, getString(R.string.snooze)) {
                 silence()
                 if (snoozeOpen) closeSnooze() else {
                     customMinutes = 5
@@ -208,7 +217,7 @@ open class AlertActivity : LocalizedActivity() {
                     draw()
                 }
             }
-            else -> barAction(R.drawable.ic_next_day, getString(R.string.move)) {
+            !reminder.fired -> barAction(R.drawable.ic_next_day, getString(R.string.move)) {
                 customMinutes = 1440
                 snoozeOpen = !snoozeOpen
                 draw()
@@ -323,20 +332,14 @@ open class AlertActivity : LocalizedActivity() {
         draw()
     }
 
-    private fun delay(minutes: Long) {
-        val reminder = current() ?: return
-        if (alarms.postpone(reminder.snooze(Instant.now(), minutes))) finish()
-    }
-
-    private fun moveTomorrow() {
+    private fun moveTomorrow(reminder: Reminder, shown: Reminder?) {
         val zone = ZoneId.systemDefault()
-        val reminder = current() ?: return
-        val tomorrow = LocalDate.now(zone).plusDays(1)
-        if (reminder.fired && reminder.alerts.isNotEmpty()) {
-            val time = Instant.ofEpochMilli(reminder.eventAt).atZone(zone).toLocalTime()
-            val until = tomorrow.atTime(time).atZone(zone).toInstant().toEpochMilli()
-            if (alarms.postpone(reminder.snoozeUntil(until))) finish()
-        } else applyMove(reminder.moveToDay(tomorrow, zone), zone)
+        val tomorrow = reminder.snoozeOptions(Instant.now(), zone).tomorrow
+        if (tomorrow == null || tomorrow != shown || current()?.revision != reminder.revision) {
+            draw()
+        } else if (reminder.recurrence.once) {
+            applyMove(tomorrow, zone)
+        } else if (alarms.update(tomorrow)) finish()
     }
 
     private fun moveCurrent(minutes: Int) {

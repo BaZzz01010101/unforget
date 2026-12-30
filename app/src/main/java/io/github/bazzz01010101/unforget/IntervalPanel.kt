@@ -15,7 +15,7 @@ internal enum class IntervalMode(val heading: Int, val presets: List<Int>) {
 
 internal fun Context.intervalPanel(
     mode: IntervalMode, initial: Int, onSlide: (Int) -> Unit = {},
-    onTomorrow: () -> Unit = {}, choose: (Int) -> Unit
+    onTomorrow: () -> Unit = {}, snooze: SnoozeOptions? = null, choose: (Int) -> Unit
 ): View = object : FrameLayout(this) {
     private var compact: Boolean? = null
     private var minutes = initial
@@ -30,7 +30,7 @@ internal fun Context.intervalPanel(
             addView(context.intervalContent(mode, minutes, short, {
                 minutes = it
                 onSlide(it)
-            }, onTomorrow, choose), LayoutParams(-1, -1))
+            }, onTomorrow, snooze, choose), LayoutParams(-1, -1))
         }
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
@@ -38,7 +38,7 @@ internal fun Context.intervalPanel(
 
 private fun Context.intervalContent(
     mode: IntervalMode, initial: Int, compact: Boolean, onSlide: (Int) -> Unit,
-    onTomorrow: () -> Unit, choose: (Int) -> Unit
+    onTomorrow: () -> Unit, snooze: SnoozeOptions?, choose: (Int) -> Unit
 ): View {
     val content = column().apply {
         background = surface(DARK_RAISED, 16)
@@ -55,6 +55,7 @@ private fun Context.intervalContent(
         }
         val presets = column().apply {
             for (minutes in mode.presets) {
+                if (snooze != null && minutes > snooze.maxMinutes) continue
                 val text = when {
                     minutes % 1440 == 0 -> resources.getQuantityString(R.plurals.days, minutes / 1440, minutes / 1440)
                     minutes % 60 == 0 -> resources.getQuantityString(R.plurals.hours, minutes / 60, minutes / 60)
@@ -62,10 +63,14 @@ private fun Context.intervalContent(
                 }
                 fill(option(getString(R.string.shift_by, text)) { choose(minutes) })
             }
-            if (mode == IntervalMode.SNOOZE) fill(option(getString(R.string.until_tomorrow), onTomorrow))
+            if (snooze?.tomorrow != null) fill(option(getString(R.string.until_tomorrow), onTomorrow))
         }
-        val shortScale = TimerScale.stops(1..720, 40)
-        val scale = if (mode == IntervalMode.MOVE) shortScale + (780..10080 step 60) else shortScale
+        val shortScale = TimerScale.stops(1..(snooze?.maxMinutes ?: MAX_SNOOZE_MINUTES), 40)
+        val scale = when {
+            mode == IntervalMode.MOVE -> shortScale + (780..10080 step 60)
+            initial in 1..shortScale.last() && initial !in shortScale -> (shortScale + initial).sorted()
+            else -> shortScale
+        }
         var selected = scale.minBy { kotlin.math.abs(it - initial) }
         val value = DurationReadout(this@intervalContent, SIZE_BODY, ACCENT_ON_DARK).apply { display(selected) }
         val slider = SeekBar(this@intervalContent).apply {

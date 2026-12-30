@@ -4,6 +4,8 @@ import android.app.Notification
 import android.content.ComponentName
 import android.content.ContextWrapper
 import android.content.Intent
+import android.view.View
+import android.widget.FrameLayout
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.*
 import org.junit.Test
@@ -27,6 +29,21 @@ class AlertRoutingTest {
         val alarms = ReminderAlarms(context)
         assertTrue(alarms.notice(reminder).flags and Notification.FLAG_ONLY_ALERT_ONCE != 0)
         assertNull(alarms.notice(reminder, refresh = true).fullScreenIntent)
+    }
+
+    @Test fun fiveMinuteRepeatsHideBothSnoozesButKeepFinish() {
+        val now = System.currentTimeMillis()
+        val reminder = Reminder(2147483645, "Test", now, now, fired = true,
+            recurrence = Recurrence(Frequency.MINUTES, 5))
+        val notice = ReminderAlarms(context).notice(reminder)
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            for (controls in listOf(notice.bigContentView, notice.headsUpContentView)) {
+                val view = controls.apply(context, FrameLayout(context))
+                assertEquals(View.GONE, view.findViewById<View>(R.id.notice_first).visibility)
+                assertEquals(View.GONE, view.findViewById<View>(R.id.notice_second).visibility)
+                assertEquals(View.VISIBLE, view.findViewById<View>(R.id.notice_finish).visibility)
+            }
+        }
     }
 
     @Test fun onlyResolvedServiceStartsSuppressTheFallback() {

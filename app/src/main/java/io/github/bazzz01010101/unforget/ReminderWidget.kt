@@ -166,5 +166,5 @@ internal fun Context.refreshWidgets(agendaOnly: Boolean = false, records: List<R
 
 internal fun Context.refreshLanguage() {
     refreshWidgets()
-    ReminderAlarms(this).refreshLanguage()
+    ReminderAlarms(this).refreshNotifications()
 }
