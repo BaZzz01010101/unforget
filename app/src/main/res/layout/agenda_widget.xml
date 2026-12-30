@@ -43,5 +43,5 @@
                 android:textColor="#B6E3FF" android:textSize="13sp" android:fontFamily="sans-serif-medium" />
         </LinearLayout>
     </LinearLayout>
-    <include layout="@layout/reminder_widget" android:layout_width="match_parent" android:layout_height="48dp" />
+    <include layout="@layout/agenda_controls" android:layout_width="match_parent" android:layout_height="48dp" />
 </LinearLayout>

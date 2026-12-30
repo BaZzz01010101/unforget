@@ -11,14 +11,10 @@
         android:contentDescription="@string/widget_voice"
         android:scaleType="centerInside"
         android:src="@drawable/ic_widget_voice" />
-    <ImageView
-        android:id="@+id/widget_open"
+    <include layout="@layout/reminder_widget_compact"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1"
-        android:contentDescription="@string/widget_open"
-        android:scaleType="centerInside"
-        android:src="@drawable/ic_widget_open" />
+        android:layout_weight="1" />
     <ImageView
         android:id="@+id/widget_timer"
         android:layout_width="match_parent"

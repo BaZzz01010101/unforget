@@ -2,6 +2,8 @@
     <string name="app_name" translatable="false">Unforget</string>
     <string name="widget_voice">Dictate a reminder</string>
     <string name="widget_open">Open reminders</string>
+    <string name="widget_today">Today: %1$d</string>
+    <string name="widget_missed">Unanswered alert</string>
     <string name="widget_timer">Quick timer</string>
     <string name="widget_description">Dictation, reminders and quick timers</string>
     <string name="notification_finish">Done</string>

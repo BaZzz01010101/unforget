@@ -42,35 +42,56 @@ private inline fun safelyUpdateWidget(update: () -> Unit) {
 }
 
 open class ReminderWidget : AppWidgetProvider() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != WIDGET_TICK) {
+            super.onReceive(context, intent)
+            return
+        }
+        safelyUpdateWidget {
+            val manager = AppWidgetManager.getInstance(context)
+            onUpdate(context, manager, manager.getAppWidgetIds(ComponentName(context, javaClass)))
+        }
+    }
+
+    override fun onDisabled(context: Context) {
+        if (javaClass == ReminderWidget::class.java) safelyUpdateWidget { context.scheduleWidgetTick(null) }
+    }
+
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         safelyUpdateWidget { update(context, manager, ids, null) }
     }
 
-    internal fun update(context: Context, manager: AppWidgetManager, ids: IntArray, records: List<Reminder>?) {
+    internal fun update(context: Context, manager: AppWidgetManager, ids: IntArray, records: List<Reminder>?,
+                        newOptions: Bundle? = null) {
         if (ids.isEmpty()) return
-        val events = upcoming(context, records)
+        if (this is VoiceWidget) {
+            manager.updateAppWidget(ids, controls(context, R.layout.voice_widget))
+            return
+        }
+        val events = records ?: ReminderStore(context).all()
+        val agenda = if (this is AgendaWidget) events.widgetAgenda() else emptyList()
+        val face = if (this is AgendaWidget) null else {
+            val status = events.widgetStatus(System.currentTimeMillis(), ZoneId.systemDefault())
+            safelyUpdateWidget { context.scheduleWidgetTick(status.refreshAt) }
+            WidgetFace(context.localized(), status)
+        }
         for (id in ids) safelyUpdateWidget {
-            manager.updateAppWidget(id, views(context, manager.getAppWidgetOptions(id), events))
+            val options = newOptions ?: manager.getAppWidgetOptions(id)
+            manager.updateAppWidget(id, views(context, options, agenda, face))
         }
     }
 
     override fun onAppWidgetOptionsChanged(
         context: Context, manager: AppWidgetManager, appWidgetId: Int, newOptions: Bundle
     ) {
-        safelyUpdateWidget { manager.updateAppWidget(appWidgetId, views(context, newOptions)) }
+        safelyUpdateWidget { update(context, manager, intArrayOf(appWidgetId), null, newOptions) }
     }
 
-    private fun upcoming(context: Context, records: List<Reminder>?) =
-        if (this is AgendaWidget) (records ?: ReminderStore(context).all()).widgetAgenda() else emptyList()
-
-    private fun views(context: Context, options: Bundle) = views(context, options, upcoming(context, null))
-
     @Suppress("DEPRECATION")
-    private fun views(context: Context, options: Bundle, upcoming: List<Reminder>): RemoteViews {
-        if (this is VoiceWidget) return controls(context, R.layout.voice_widget)
+    private fun views(context: Context, options: Bundle, upcoming: List<Reminder>, face: WidgetFace?): RemoteViews {
         fun render(width: Int, height: Int): RemoteViews {
-            if (this !is AgendaWidget) return controls(context, layout(width, height))
-            return agenda(context.localized(), height, upcoming)
+            if (face == null) return agenda(context.localized(), height, upcoming)
+            return controls(context, layout(width, height)).also(face::applyTo)
         }
         if (Build.VERSION.SDK_INT >= 31) {
             val sizes = options.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES)
@@ -130,7 +151,8 @@ open class ReminderWidget : AppWidgetProvider() {
         val widget = RemoteViews(context.packageName, layout)
         val localized = context.localized()
         if (layout != R.layout.voice_widget) {
-            widget.setContentDescription(R.id.widget_open, localized.getString(R.string.widget_open))
+            if (layout == R.layout.agenda_widget)
+                widget.setContentDescription(R.id.widget_open, localized.getString(R.string.widget_open))
             bind(context, widget, R.id.widget_open, Intent(context, MainActivity::class.java))
         }
         if (layout == R.layout.reminder_widget_compact) return widget
@@ -154,9 +176,9 @@ open class ReminderWidget : AppWidgetProvider() {
     }
 }
 
-internal fun Context.refreshWidgets(agendaOnly: Boolean = false, records: List<Reminder>? = null) {
+internal fun Context.refreshWidgets(eventsOnly: Boolean = false, records: List<Reminder>? = null) {
     // A launcher failure must never interfere with scheduling an alarm.
-    val providers = if (agendaOnly) listOf(AgendaWidget()) else listOf(AgendaWidget(), ReminderWidget(), VoiceWidget())
+    val providers = if (eventsOnly) listOf(AgendaWidget(), ReminderWidget()) else listOf(AgendaWidget(), ReminderWidget(), VoiceWidget())
     for (provider in providers) safelyUpdateWidget {
         val manager = AppWidgetManager.getInstance(this)
         val ids = manager.getAppWidgetIds(ComponentName(this, provider.javaClass))

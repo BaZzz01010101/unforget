@@ -203,7 +203,7 @@ internal class ReminderAlarms(base: Context) {
         context.tryAlert("OLD_ALARM_CLEANUP_FAILED", 0) { removeLegacyAlarms() }
         store.syncClocks(restored)
         scheduleNext()
-        context.refreshWidgets(agendaOnly = true)
+        context.refreshWidgets(eventsOnly = true)
         DriveBackup(context).schedule()
         refreshArchiveExpiry()
     }
