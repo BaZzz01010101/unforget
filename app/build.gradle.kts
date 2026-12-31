@@ -38,6 +38,7 @@ kotlin {
 
 dependencies {
     implementation("androidx.core:core:1.15.0")
+    implementation("androidx.viewpager:viewpager:1.1.0")
     implementation("com.google.android.gms:play-services-auth:21.4.0")
     testImplementation("org.json:json:20240303")
     testImplementation("junit:junit:4.13.2")

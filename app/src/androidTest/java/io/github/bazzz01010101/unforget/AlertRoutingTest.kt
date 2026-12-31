@@ -31,6 +31,45 @@ class AlertRoutingTest {
         assertNull(alarms.notice(reminder, refresh = true).fullScreenIntent)
     }
 
+    @Test fun onlyTheGroupLaunchesFullScreenAndChildrenKeepDistinctActions() {
+        val alarms = ReminderAlarms(context)
+        val records = listOf(91, 92, 93).map { Reminder(it, "Test $it", 1000, 1000, fired = true) }
+        val group = alarms.summary(records, alert = true)
+        assertTrue(group.flags and Notification.FLAG_GROUP_SUMMARY != 0)
+        assertEquals(Notification.GROUP_ALERT_SUMMARY, group.groupAlertBehavior)
+        if (android.os.Build.VERSION.SDK_INT < 34 ||
+            context.getSystemService(android.app.NotificationManager::class.java).canUseFullScreenIntent()) {
+            assertNotNull(group.fullScreenIntent)
+        }
+        assertNull(alarms.summary(records.drop(1)).fullScreenIntent)
+        val children = records.map { alarms.notice(it, grouped = true) }
+        assertEquals(3, children.map { it.contentIntent }.distinct().size)
+        assertEquals(3, children.map { it.deleteIntent }.distinct().size)
+        children.forEach {
+            assertEquals(group.group, it.group)
+            assertEquals(Notification.GROUP_ALERT_SUMMARY, it.groupAlertBehavior)
+            assertNull(it.fullScreenIntent)
+            assertNotNull(it.bigContentView)
+        }
+        assertNull(alarms.notice(records.last()).group)
+    }
+
+    @Test fun selectingAPageUpdatesTheCounterAndActionTarget() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val header = context.toolbar()
+            val selection = mutableListOf<Int>()
+            val pager = context.alertCarousel(header, 3, 1,
+                page = { View(context) }, moving = {}, selected = { selection.add(it) })
+            val count = header.getChildAt(0) as android.widget.TextView
+            assertEquals("2/3", count.text.toString())
+            pager.setCurrentItem(2, false)
+            assertEquals("3/3", count.text.toString())
+            pager.setCurrentItem(0, false)
+            assertEquals("1/3", count.text.toString())
+            assertEquals(listOf(2, 0), selection)
+        }
+    }
+
     @Test fun fiveMinuteRepeatsHideBothSnoozesButKeepFinish() {
         val now = System.currentTimeMillis()
         val reminder = Reminder(2147483645, "Test", now, now, fired = true,

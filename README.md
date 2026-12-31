@@ -9,6 +9,7 @@ Android reminders and quick timers with a home screen widget. Unforget runs on A
 - Start independent quick timers from six editable presets or choose a duration from one minute to twelve hours. Explicit commands like “Set a timer for five minutes” start immediately.
 - Add a microphone shortcut, the three-button widget or the upcoming reminders widget. Resize the agenda to show up to three alerts. For light wallpapers, enable dark icons under **Settings → Widgets**.
 - The three-button widget counts today's remaining tasks, including timers. In the last hour it shows the time to the next alert and a shrinking orange arc. An orange countdown background means an alert is still unanswered. Acknowledging or snoozing it clears the highlight unless another alert is unanswered.
+- When several reminders ring together, swipe across the reminder to switch between them. The counter and segments show your position. Swipe the bottom bar separately to reveal actions on the lock screen. In the notification shade, expand the group and then an individual reminder to answer or snooze it.
 - Snooze a recurring reminder only before its next signal. Snooze is hidden for repeats every five minutes or less and when five minutes or less remain. Tomorrow uses the original clock time. If that is the next occurrence, its scheduled alerts stay in place.
 - An explicit move affects one occurrence. If it overlaps the next occurrence, the moved reminder appears separately.
 

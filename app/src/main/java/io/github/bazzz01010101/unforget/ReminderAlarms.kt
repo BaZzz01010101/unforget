@@ -10,6 +10,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.PowerManager
 import android.widget.RemoteViews
 import java.time.Instant
 
@@ -96,8 +97,7 @@ internal class ReminderAlarms(base: Context) {
     fun update(reminder: Reminder, continuation: Reminder? = null): Boolean {
         if (!store.update(reminder, continuation = continuation)) return false
         scheduleNext()
-        Ringer.stop(reminder.id)
-        notifications.cancel(reminder.id)
+        cancel(reminder)
         return true
     }
 
@@ -135,7 +135,8 @@ internal class ReminderAlarms(base: Context) {
     fun restoreBackup(backup: EventBackup) {
         val old = store.all()
         store.replace(backup)
-        old.forEach(::cancel)
+        old.forEach { cancel(it, updateGroup = false) }
+        notifications.cancel(SUMMARY_ID)
         restore()
     }
 
@@ -149,9 +150,10 @@ internal class ReminderAlarms(base: Context) {
         }
     }
 
-    private fun cancel(reminder: Reminder) {
+    private fun cancel(reminder: Reminder, updateGroup: Boolean = true) {
         Ringer.stop(reminder.id)
         notifications.cancel(reminder.id)
+        if (updateGroup) regroup(reminder.id)
     }
 
     fun fire(receivedAt: Long, recovery: Boolean) {
@@ -160,8 +162,24 @@ internal class ReminderAlarms(base: Context) {
         val due = store.markDue(now, preferences.repeatMinutes, receivedAt)
         if (due.isEmpty()) DeliveryLog.record(context, "NOTHING_DUE")
         context.tryAlert("RESCHEDULE_FAILED", 0) { scheduleNext() }
-        due.forEach { reminder ->
-            context.tryAlert("SIGNAL_FAILED", reminder.id, reminder.revision) { signal(reminder) }
+        val lead = due.firstOrNull() ?: return
+        val group = context.tryAlert("GROUP_FAILED", lead.id) {
+            val visible = notifications.activeNotifications.filter { it.notification.channelId == CHANNEL_ID }
+            val posted = visible.associateBy { it.id }
+            val members = (due + store.all().filter { it.fired && it.id in posted }).distinctBy { it.id }
+            if (members.size > 1) {
+                for (member in members.drop(due.size)) {
+                    if (posted[member.id]?.notification?.group != GROUP) postQuietly(member, grouped = true)
+                }
+                val visibleScreen = RingingActivity.showing && context.getSystemService(PowerManager::class.java).isInteractive
+                notifications.notify(SUMMARY_ID, summary(members, alert = !visibleScreen))
+                true
+            } else false
+        } ?: false
+        // A batch has one audible/full-screen alert. Every other child still has its own actions.
+        for (member in due.drop(1)) postQuietly(member, group)
+        context.tryAlert("SIGNAL_FAILED", lead.id, lead.revision) {
+            signal(lead, group)
         }
     }
 
@@ -169,10 +187,10 @@ internal class ReminderAlarms(base: Context) {
      * Shows a fired reminder and rings for it. The app plays the sound and vibration itself, from a foreground
      * service while exact alarms are allowed, so they don't depend on the notification channel's settings.
      */
-    private fun signal(reminder: Reminder) {
+    private fun signal(reminder: Reminder, grouped: Boolean) {
         // Start a fresh notification for each real alarm. Foreground service updates to the
         // same notification must not generate a second heads-up when the sound stops.
-        context.tryAlert("CANCEL_FAILED", reminder.id, reminder.revision) { notifications.cancel(reminder.id) }
+        if (!grouped) context.tryAlert("CANCEL_FAILED", reminder.id, reminder.revision) { notifications.cancel(reminder.id) }
         val rings = preferences.sound || preferences.vibration
         // Without exact-alarm access the alarm can't start a foreground service, and Android 14 refuses the type.
         val exact = context.tryAlert("ACCESS_CHECK_FAILED", reminder.id, reminder.revision) { hasExactAccess() } == true
@@ -181,17 +199,17 @@ internal class ReminderAlarms(base: Context) {
         }.getOrDefault("status=unknown")
         DeliveryLog.record(context, "SIGNAL exact=$exact sound=${preferences.sound} vibration=${preferences.vibration} $status",
             reminder.id, reminder.revision)
-        val service = rings && exact && context.requestAlertService(reminder)
-        if (!service) deliverDirect(reminder, rings)
+        val service = rings && exact && context.requestAlertService(reminder, grouped)
+        if (!service) deliverDirect(reminder, rings, grouped)
         // A blocked notification can't show the alert, but an open app may show it directly.
         if (!canShowNotifications() && appInForeground()) {
             context.startActivity(AlertActivity.intent(context, reminder.id))
         }
     }
 
-    fun deliverDirect(reminder: Reminder, rings: Boolean) {
+    fun deliverDirect(reminder: Reminder, rings: Boolean, grouped: Boolean = false) {
         context.tryAlert("NOTIFY_FAILED", reminder.id, reminder.revision) {
-            val notification = notice(reminder)
+            val notification = notice(reminder, grouped = grouped)
             notifications.notify(reminder.id, notification)
             DeliveryLog.record(context, "NOTIFY_RETURNED fullScreen=${notification.fullScreenIntent != null}", reminder.id, reminder.revision)
         }
@@ -249,6 +267,60 @@ internal class ReminderAlarms(base: Context) {
         }
     }
 
+    private fun postQuietly(reminder: Reminder, grouped: Boolean) {
+        context.tryAlert("NOTIFY_FAILED", reminder.id, reminder.revision) {
+            notifications.notify(reminder.id, notice(reminder, refresh = true, grouped = grouped))
+        }
+    }
+
+    internal fun summary(members: List<Reminder>, alert: Boolean = false): Notification {
+        ensureChannel()
+        val title = context.getString(R.string.alert_group, members.size)
+        val lines = members.take(5).map { context.formats.title(it).take(100) }
+        val style = Notification.InboxStyle().setBigContentTitle(title)
+        lines.forEach { style.addLine(it) }
+        val open = AlertActivity.intent(context, members.first().id).setAction("alert:group")
+        val builder = Notification.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(context.getColor(R.color.notification_accent))
+            .setContentTitle(title)
+            .setContentText(lines.joinToString(" · "))
+            .setStyle(style)
+            .setContentIntent(PendingIntent.getActivity(context, SUMMARY_ID, open, FLAGS))
+            .setCategory(Notification.CATEGORY_ALARM)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setShowWhen(false)
+            .setOnlyAlertOnce(!alert)
+            .setGroup(GROUP)
+            .setGroupSummary(true)
+            .setGroupAlertBehavior(if (alert) Notification.GROUP_ALERT_SUMMARY else Notification.GROUP_ALERT_CHILDREN)
+        if (alert) fullScreen(builder, members.first())
+        return builder.build()
+    }
+
+    private fun fullScreen(builder: Notification.Builder, reminder: Reminder) {
+        if (Build.VERSION.SDK_INT >= 34 && !notifications.canUseFullScreenIntent()) return
+        val launch = AlertActivity.intent(context, reminder.id).setAction("ring:${reminder.id}")
+        builder.setFullScreenIntent(PendingIntent.getActivity(context, reminder.id, launch, FLAGS), true)
+    }
+
+    // Work from visible notifications so that dismissing a child does not bring it back before its retry.
+    fun regroup(exclude: Int) {
+        context.tryAlert("GROUP_FAILED", exclude) {
+            val active = notifications.activeNotifications
+            if (active.none { it.id == SUMMARY_ID }) return@tryAlert
+            val ids = active.filter { it.id != exclude && it.notification.group == GROUP }.map { it.id }.toSet()
+            val left = store.all().filter { it.fired && it.id in ids }
+            if (left.size > 1) {
+                notifications.notify(SUMMARY_ID, summary(left))
+            } else {
+                // Detach the survivor first. Cancelling the summary removes all of its children.
+                left.singleOrNull()?.let { postQuietly(it, grouped = false) }
+                notifications.cancel(SUMMARY_ID)
+            }
+        }
+    }
+
     fun refreshNotifications(onlyId: Int? = null) {
         if (!canShowNotifications()) return
         for (active in notifications.activeNotifications) {
@@ -256,11 +328,12 @@ internal class ReminderAlarms(base: Context) {
             if (active.notification.channelId != CHANNEL_ID || active.id == Ringer.ringing ||
                 active.notification.flags and Notification.FLAG_FOREGROUND_SERVICE != 0) continue
             val reminder = store.find(active.id)?.takeIf { it.fired } ?: continue
-            notifications.notify(active.id, notice(reminder, refresh = true))
+            postQuietly(reminder, active.notification.group == GROUP)
         }
+        if (onlyId == null) regroup(0)
     }
 
-    internal fun notice(reminder: Reminder, refresh: Boolean = false): Notification {
+    internal fun notice(reminder: Reminder, refresh: Boolean = false, grouped: Boolean = false): Notification {
         ensureChannel()
         val details = AlertActivity.intent(context, reminder.id).setAction("alert:${reminder.id}")
         val page = PendingIntent.getActivity(context, reminder.id, details, FLAGS)
@@ -307,9 +380,12 @@ internal class ReminderAlarms(base: Context) {
             .setCustomHeadsUpContentView(controls(true))
             .setCustomBigContentView(controls(false))
             .setOnlyAlertOnce(true)
-        if (!refresh && (Build.VERSION.SDK_INT < 34 || notifications.canUseFullScreenIntent())) {
-            notice.setFullScreenIntent(page, true)
-        }
+        if (grouped || refresh) {
+            // Some launchers treat detaching the last child as a new heads-up alert.
+            // A private key keeps that update silent and separate from any other reminder.
+            notice.setGroup(if (grouped) GROUP else "quiet:${reminder.id}")
+            notice.setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
+        } else fullScreen(notice, reminder)
         if (Build.VERSION.SDK_INT >= 31) {
             // As the ringing service's notification it would otherwise appear only after about 10 seconds.
             notice.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
@@ -329,6 +405,8 @@ internal class ReminderAlarms(base: Context) {
     )
 
     companion object {
+        private const val GROUP = "unanswered"
+        private const val SUMMARY_ID = -1
         const val CHANNEL_ID = "signals"
         const val ACTION_SILENCE = "io.github.bazzz01010101.unforget.SILENCE"
         const val ACTION_PURGE = "io.github.bazzz01010101.unforget.PURGE"
@@ -342,13 +420,14 @@ internal class ReminderAlarms(base: Context) {
 }
 
 // A rejected or unresolved start must leave the in-process signal path available.
-internal fun Context.requestAlertService(reminder: Reminder): Boolean {
+internal fun Context.requestAlertService(reminder: Reminder, grouped: Boolean = false): Boolean {
     DeliveryLog.record(this, "SERVICE_REQUEST", reminder.id, reminder.revision)
     val id = reminder.id
     val revision = reminder.revision
     tryAlert("WAKE_ACQUIRE_FAILED", id, revision) { AlertHandoff.begin(this, id, revision) }
     val started = tryAlert("SERVICE_DENIED", id, revision) {
-        startForegroundService(AlertService.intent(this, id).putExtra(EXTRA_REVISION, revision))
+        startForegroundService(AlertService.intent(this, id).putExtra(EXTRA_REVISION, revision)
+            .putExtra("grouped", grouped))
     }
     if (started == null) AlertHandoff.finish(this, id, revision)
     DeliveryLog.record(this, "SERVICE_RETURNED resolved=${started != null}", id, revision)
@@ -380,6 +459,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 if (intent.action == ReminderAlarms.ACTION_SILENCE) {
                     DeliveryLog.record(context, "DISMISSED", id, revision)
                     Ringer.stop(id)
+                    alarms.regroup(id)
                 } else if (intent.action == ReminderAlarms.ACTION_FINISH) {
                     alarms.answer(reminder)
                 } else {

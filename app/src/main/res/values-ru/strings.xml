@@ -114,6 +114,7 @@
     <string name="window_start">Начало</string>
     <string name="window_end">Конец</string>
     <string name="reminder">Напоминание</string>
+    <string name="alert_group">Напоминания: %1$d</string>
     <string name="details">Детали</string>
     <string name="snooze">Отложить</string>
     <string name="edit">Изменить</string>

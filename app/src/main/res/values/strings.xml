@@ -115,6 +115,7 @@
     <string name="window_start">Start</string>
     <string name="window_end">End</string>
     <string name="reminder">Reminder</string>
+    <string name="alert_group">Reminders: %1$d</string>
     <string name="details">Details</string>
     <string name="snooze">Snooze</string>
     <string name="edit">Edit</string>

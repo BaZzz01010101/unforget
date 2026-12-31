@@ -25,7 +25,22 @@ import java.time.ZoneId
 import kotlin.math.abs
 
 // Full-screen notifications must never reuse the details activity beneath an open editor.
-class RingingActivity : AlertActivity()
+class RingingActivity : AlertActivity() {
+    override fun onResume() {
+        super.onResume()
+        showing = true
+    }
+
+    override fun onPause() {
+        showing = false
+        super.onPause()
+    }
+
+    companion object {
+        internal var showing = false
+            private set
+    }
+}
 
 open class AlertActivity : LocalizedActivity() {
     private val store by lazy { ReminderStore(this) }
@@ -33,6 +48,7 @@ open class AlertActivity : LocalizedActivity() {
     private var revealed = false
     private var snoozeOpen = false
     private var customMinutes = 5
+    private var pageIds = emptyList<Int>()
     private val refreshSnooze = Runnable { draw() }
     private val changes = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == ReminderStore.RECORDS) draw()
@@ -44,6 +60,7 @@ open class AlertActivity : LocalizedActivity() {
         revealed = state?.getBoolean("revealed") ?: false
         snoozeOpen = state?.getBoolean("snoozeOpen") ?: false
         customMinutes = state?.getInt("customMinutes", 5) ?: 5
+        state?.getInt(EXTRA_ID)?.let { intent.putExtra(EXTRA_ID, it) }
         if (Build.VERSION.SDK_INT >= 33) {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) {
                 if (snoozeOpen) closeSnooze() else { silence(); finish() }
@@ -54,6 +71,12 @@ open class AlertActivity : LocalizedActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (this is RingingActivity) DeliveryLog.record(this, "ALERT_NEW_INTENT", intent.getIntExtra(EXTRA_ID, 0))
+        // A system launch must not replace the page or the open snooze panel.
+        // An explicit tap on a child notification should select that reminder.
+        if (intent.action?.startsWith("ring:") == true && pageIds.size > 1 && current()?.fired == true) {
+            draw()
+            return
+        }
         setIntent(intent)
         revealed = false
         snoozeOpen = false
@@ -79,6 +102,7 @@ open class AlertActivity : LocalizedActivity() {
     }
 
     override fun onSaveInstanceState(state: Bundle) {
+        state.putInt(EXTRA_ID, intent.getIntExtra(EXTRA_ID, 0))
         state.putBoolean("revealed", revealed)
         state.putBoolean("snoozeOpen", snoozeOpen)
         state.putInt("customMinutes", customMinutes)
@@ -89,10 +113,19 @@ open class AlertActivity : LocalizedActivity() {
 
     private fun draw() {
         window.decorView.removeCallbacks(refreshSnooze)
-        val reminder = current()
-        if (reminder == null || (this is RingingActivity && !reminder.fired)) {
+        val pages = if (this is RingingActivity) store.all().alertPages(pageIds) else emptyList()
+        val id = intent.getIntExtra(EXTRA_ID, 0)
+        val index = pages.indexOfFirst { it.id == id }.takeIf { it >= 0 }
+            ?: minOf(pageIds.indexOf(id).coerceAtLeast(0), pages.lastIndex)
+        pageIds = pages.map { it.id }
+        val reminder = if (this is RingingActivity) pages.getOrNull(index) else current()
+        if (reminder == null) {
             finish()
             return
+        }
+        if (reminder.id != id) {
+            intent.putExtra(EXTRA_ID, reminder.id)
+            snoozeOpen = false
         }
         val options = if (reminder.fired) reminder.snoozeOptions(Instant.now(), ZoneId.systemDefault()) else null
         if (options?.maxMinutes == 0) snoozeOpen = false
@@ -104,40 +137,24 @@ open class AlertActivity : LocalizedActivity() {
         // A ringing reminder takes the whole screen in the dark bar colour; details stay light.
         val ringing = !fromList && reminder.fired
         val root = column().apply { setBackgroundColor(if (ringing) DARK else BG) }
-        root.fill(toolbar(if (ringing) getString(R.string.reminder) else getString(R.string.details), iconButton(R.drawable.ic_close, getString(R.string.close)) { silence(); finish() }))
-        val details = if (fromList) eventDetails(reminder) else column().apply {
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(24), dp(32), dp(24), dp(32))
-            if (ringing) addView(badge(), LinearLayout.LayoutParams(dp(72), dp(72)).apply { bottomMargin = dp(24) })
-            if (ringing) formats.alertHeading(reminder)?.let { heading ->
-                fill(label(heading.uppercase(), SIZE_TITLE,
-                    if (reminder.eventAt < System.currentTimeMillis()) 0xffffa69a.toInt() else ACCENT_ON_DARK, medium = true).apply {
-                    gravity = Gravity.CENTER
-                    setPadding(0, 0, 0, dp(12))
-                })
-            }
-            fill(label(formats.title(reminder), SIZE_HEADLINE, if (ringing) WHITE else INK, medium = true).apply {
-                gravity = Gravity.CENTER
-            })
-            fill(label(formats.dateTime(reminder.eventAt), SIZE_LARGE, if (ringing) ON_DARK_MUTED else MUTED).apply {
-                gravity = Gravity.CENTER
-                setPadding(0, dp(12), 0, 0)
-            })
-            if (reminder.recurrence != Recurrence.ONCE) fill(label(formats.recurrence(reminder.recurrence), SIZE_BODY,
-                if (ringing) ON_DARK_MUTED else MUTED).apply { gravity = Gravity.CENTER })
-            if (ringing) formats.nextPlanned(reminder)?.let { next ->
-                fill(label(next, SIZE_BODY, ON_DARK_MUTED).apply {
-                    gravity = Gravity.CENTER
-                    setPadding(0, dp(24), 0, 0)
-                })
-            }
-            if (!ringing && reminder.nextAlertAt != reminder.eventAt) {
-                fill(label(getString(R.string.alert_at, formats.dateTime(reminder.nextAlertAt)), SIZE_BODY, MUTED).apply {
-                    gravity = Gravity.CENTER
-                    setPadding(0, dp(4), 0, 0)
-                })
+        val header = toolbar(if (ringing) getString(R.string.reminder) else getString(R.string.details),
+            iconButton(R.drawable.ic_close, getString(R.string.close)) { silence(); finish() })
+        root.fill(header)
+        val footer = object : FrameLayout(this) {
+            var paging = false
+            override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+                if (paging && event.actionMasked == MotionEvent.ACTION_DOWN) return false
+                return super.dispatchTouchEvent(event)
             }
         }
+        fun showActions(item: Reminder, limits: SnoozeOptions?) {
+            footer.removeAllViews()
+            footer.addView(if (locked && !revealed) unlockBar {
+                revealed = true
+                showActions(item, limits)
+            } else actionBar(item, limits))
+        }
+        showActions(reminder, options)
         val stage = object : FrameLayout(this) {
             var overlay: View? = null
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -148,8 +165,26 @@ open class AlertActivity : LocalizedActivity() {
                 super.onMeasure(widthMeasureSpec, heightMeasureSpec)
             }
         }.apply {
-            val viewport = scroll(details).apply { isFillViewport = fromList }
-            addView(viewport, FrameLayout.LayoutParams(-1, if (fromList) -1 else -2, Gravity.CENTER))
+            if (pages.size > 1) {
+                addView(alertCarousel(header, pages.size, index,
+                    page = { scroll(details(pages[it], fromList = false, ringing = true)) },
+                    moving = { footer.paging = it },
+                    selected = { position ->
+                        val item = pages[position]
+                        intent.putExtra(EXTRA_ID, item.id)
+                        window.decorView.removeCallbacks(refreshSnooze)
+                        val limits = item.snoozeOptions(Instant.now(), ZoneId.systemDefault())
+                        limits.refreshAt?.let {
+                            window.decorView.postDelayed(refreshSnooze, (it - System.currentTimeMillis()).coerceAtLeast(1))
+                        }
+                        showActions(item, limits)
+                    }).apply {
+                        if (snoozeOpen) importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                    })
+            } else {
+                val viewport = scroll(details(reminder, fromList, ringing)).apply { isFillViewport = fromList }
+                addView(viewport, FrameLayout.LayoutParams(-1, if (fromList) -1 else -2, Gravity.CENTER))
+            }
             if (snoozeOpen && (!locked || revealed)) {
                 addView(View(this@AlertActivity).apply {
                     setBackgroundColor(SCRIM)
@@ -160,7 +195,7 @@ open class AlertActivity : LocalizedActivity() {
                 val panel = intervalPanel(mode, customMinutes, onSlide = { customMinutes = it },
                     onTomorrow = { moveTomorrow(reminder, options?.tomorrow) }, snooze = options) {
                     if (!reminder.fired) moveCurrent(it)
-                    else if (alarms.snooze(reminder, it)) finish() else draw()
+                    else if (alarms.snooze(reminder, it)) afterAction() else draw()
                 }
                 overlay = panel
                 addView(panel, FrameLayout.LayoutParams(-1, -1, Gravity.BOTTOM or Gravity.START).apply {
@@ -172,14 +207,42 @@ open class AlertActivity : LocalizedActivity() {
         }
         root.addView(stage, LinearLayout.LayoutParams(-1, 0, 1f))
         if (ringing) root.addDivider(onDark = true)
-        val footer = FrameLayout(this)
-        footer.addView(if (locked && !revealed) unlockBar {
-            revealed = true
-            footer.removeAllViews()
-            footer.addView(actionBar(reminder, options))
-        } else actionBar(reminder, options))
         root.addView(footer, LinearLayout.LayoutParams(-1, dp(72)))
         page(root, bottom = DARK)
+    }
+
+    private fun details(reminder: Reminder, fromList: Boolean, ringing: Boolean) = if (fromList) eventDetails(reminder) else column().apply {
+        gravity = Gravity.CENTER_HORIZONTAL
+        setPadding(dp(24), dp(32), dp(24), dp(32))
+        if (ringing) addView(badge(), LinearLayout.LayoutParams(dp(72), dp(72)).apply { bottomMargin = dp(24) })
+        if (ringing) formats.alertHeading(reminder)?.let { heading ->
+            fill(label(heading.uppercase(), SIZE_TITLE,
+                if (reminder.eventAt < System.currentTimeMillis()) 0xffffa69a.toInt() else ACCENT_ON_DARK, medium = true).apply {
+                gravity = Gravity.CENTER
+                setPadding(0, 0, 0, dp(12))
+            })
+        }
+        fill(label(formats.title(reminder), SIZE_HEADLINE, if (ringing) WHITE else INK, medium = true).apply {
+            gravity = Gravity.CENTER
+        })
+        fill(label(formats.dateTime(reminder.eventAt), SIZE_LARGE, if (ringing) ON_DARK_MUTED else MUTED).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(12), 0, 0)
+        })
+        if (reminder.recurrence != Recurrence.ONCE) fill(label(formats.recurrence(reminder.recurrence), SIZE_BODY,
+            if (ringing) ON_DARK_MUTED else MUTED).apply { gravity = Gravity.CENTER })
+        if (ringing) formats.nextPlanned(reminder)?.let { next ->
+            fill(label(next, SIZE_BODY, ON_DARK_MUTED).apply {
+                gravity = Gravity.CENTER
+                setPadding(0, dp(24), 0, 0)
+            })
+        }
+        if (!ringing && reminder.nextAlertAt != reminder.eventAt) {
+            fill(label(getString(R.string.alert_at, formats.dateTime(reminder.nextAlertAt)), SIZE_BODY, MUTED).apply {
+                gravity = Gravity.CENTER
+                setPadding(0, dp(4), 0, 0)
+            })
+        }
     }
 
     private fun badge() = FrameLayout(this).apply {
@@ -226,9 +289,11 @@ open class AlertActivity : LocalizedActivity() {
         val intermediate = reminder.fired && reminder.followingAlert != null
         barAction(if (intermediate) R.drawable.ic_check else R.drawable.ic_finish,
             getString(if (intermediate) R.string.acknowledge else R.string.notification_finish)) {
-            if (current()?.revision != reminder.revision) return@barAction
+            val latest = current() ?: return@barAction
+            if (latest.id != reminder.id || latest.revision != reminder.revision) return@barAction
+            if (this@AlertActivity is RingingActivity) silence()
             if (reminder.fired) alarms.answer(reminder) else alarms.finish(reminder)
-            finish()
+            afterAction()
         }
         barAction(R.drawable.ic_edit, getString(R.string.edit)) {
             silence()
@@ -324,7 +389,13 @@ open class AlertActivity : LocalizedActivity() {
 
     /** Any answer to the alert stops its sound; the reminder still rings again if it stays unanswered. */
     private fun silence() {
-        intent.getIntExtra(EXTRA_ID, 0).takeIf { it != 0 }?.let(Ringer::stop)
+        if (this is RingingActivity) Ringer.stop()
+        else intent.getIntExtra(EXTRA_ID, 0).takeIf { it != 0 }?.let(Ringer::stop)
+    }
+
+    // The store observer advances a ringing screen, closing it only after the last answer.
+    private fun afterAction() {
+        if (this !is RingingActivity) finish()
     }
 
     private fun closeSnooze() {
@@ -339,7 +410,7 @@ open class AlertActivity : LocalizedActivity() {
             draw()
         } else if (reminder.recurrence.once) {
             applyMove(tomorrow, zone)
-        } else if (alarms.update(tomorrow)) finish()
+        } else if (alarms.update(tomorrow)) afterAction()
     }
 
     private fun moveCurrent(minutes: Int) {
@@ -352,7 +423,7 @@ open class AlertActivity : LocalizedActivity() {
         if (updated.nextAlertAt <= System.currentTimeMillis()) {
             openEditor(EditorActivity.intent(this, id = updated.id,
                 proposedEvent = Instant.ofEpochMilli(updated.eventAt).atZone(zone).toLocalDateTime()))
-        } else if (alarms.postpone(updated)) finish()
+        } else if (alarms.postpone(updated)) afterAction()
     }
 
     private fun openEditor(editor: Intent) {
@@ -369,6 +440,11 @@ open class AlertActivity : LocalizedActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == EDIT_REMINDER && resultCode == RESULT_OK) {
+            if (this is RingingActivity && store.all().any { it.fired }) {
+                snoozeOpen = false
+                draw()
+                return
+            }
             startActivity(Intent(this, MainActivity::class.java).addFlags(
                 Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             ))

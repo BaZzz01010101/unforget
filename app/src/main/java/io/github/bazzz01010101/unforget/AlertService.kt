@@ -178,14 +178,14 @@ class AlertService : Service() {
         val revision = intent?.getLongExtra(EXTRA_REVISION, 0) ?: 0
         DeliveryLog.record(this, "SERVICE_ENTER", id, revision)
         try {
-            startSignal(id, revision)
+            startSignal(id, revision, intent?.getBooleanExtra("grouped", false) == true)
         } finally {
             AlertHandoff.finish(this, id, revision)
         }
         return START_NOT_STICKY
     }
 
-    private fun startSignal(id: Int, revision: Long) {
+    private fun startSignal(id: Int, revision: Long, grouped: Boolean) {
         val reminder = ReminderStore(this).find(id).currentSignal(revision)
         if (reminder == null) {
             DeliveryLog.record(this, "SERVICE_STALE", id, revision)
@@ -203,7 +203,7 @@ class AlertService : Service() {
         // A newer reminder takes over the service. The previous one keeps its notification.
         stopForeground(STOP_FOREGROUND_DETACH)
         val promoted = tryAlert("FOREGROUND_FAILED", id, revision) {
-            val notice = alarms.notice(reminder)
+            val notice = alarms.notice(reminder, grouped = grouped)
             enterForeground(id, notice)
             DeliveryLog.record(this, "FOREGROUND_RETURNED fullScreen=${notice.fullScreenIntent != null}", id, revision)
         }
@@ -211,7 +211,7 @@ class AlertService : Service() {
             // Android can reject the foreground type even after accepting startForegroundService().
             Ringer.releaseOwner(this)
             stopSelf(latestStart)
-            alarms.deliverDirect(reminder, rings = true)
+            alarms.deliverDirect(reminder, rings = true, grouped = grouped)
             return
         }
         if (!Ringer.start(this, id, this) { finishSignal(afterSignal(id)) }) {
