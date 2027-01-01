@@ -20,6 +20,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.window.OnBackInvokedDispatcher
+import androidx.core.animation.doOnEnd
 import java.time.Instant
 import java.time.ZoneId
 import kotlin.math.abs
@@ -49,9 +50,12 @@ open class AlertActivity : LocalizedActivity() {
     private var snoozeOpen = false
     private var customMinutes = 5
     private var pageIds = emptyList<Int>()
+    private var carousel: AlertCarousel? = null
+    private var picker: SnoozeLayer? = null
+    private var transition: ValueAnimator? = null
     private val refreshSnooze = Runnable { draw() }
     private val changes = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == ReminderStore.RECORDS) draw()
+        if (key == ReminderStore.RECORDS) draw(animate = true)
     }
 
     override fun onCreate(state: Bundle?) {
@@ -73,10 +77,12 @@ open class AlertActivity : LocalizedActivity() {
         if (this is RingingActivity) DeliveryLog.record(this, "ALERT_NEW_INTENT", intent.getIntExtra(EXTRA_ID, 0))
         // A system launch must not replace the page or the open snooze panel.
         // An explicit tap on a child notification should select that reminder.
-        if (intent.action?.startsWith("ring:") == true && pageIds.size > 1 && current()?.fired == true) {
+        if (intent.action?.startsWith("ring:") == true &&
+            (transition != null || pageIds.size > 1) && current()?.fired == true) {
             draw()
             return
         }
+        cancelTransition()
         setIntent(intent)
         revealed = false
         snoozeOpen = false
@@ -89,6 +95,7 @@ open class AlertActivity : LocalizedActivity() {
     }
 
     override fun onStop() {
+        cancelTransition()
         window.decorView.removeCallbacks(refreshSnooze)
         store.stopObserving(changes)
         super.onStop()
@@ -111,21 +118,59 @@ open class AlertActivity : LocalizedActivity() {
 
     private fun current() = store.find(intent.getIntExtra(EXTRA_ID, 0))
 
-    private fun draw() {
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean =
+        transition != null || super.dispatchTouchEvent(event)
+
+    private fun cancelTransition() {
+        transition?.removeAllListeners()
+        transition?.cancel()
+        transition = null
+    }
+
+    private fun play(motion: ValueAnimator) {
+        motion.doOnEnd {
+            transition = null
+            draw()
+        }
+        transition = motion
+        motion.start()
+    }
+
+    private fun draw(animate: Boolean = false, opening: Boolean = false) {
+        // A final draw reads the latest queue, including alerts received during the slide.
+        if (transition != null) return
         window.decorView.removeCallbacks(refreshSnooze)
         val pages = if (this is RingingActivity) store.all().alertPages(pageIds) else emptyList()
         val id = intent.getIntExtra(EXTRA_ID, 0)
         val index = pages.indexOfFirst { it.id == id }.takeIf { it >= 0 }
             ?: minOf(pageIds.indexOf(id).coerceAtLeast(0), pages.lastIndex)
+        val previous = pageIds
         pageIds = pages.map { it.id }
+        val outgoing = carousel
+        carousel = null
         val reminder = if (this is RingingActivity) pages.getOrNull(index) else current()
         if (reminder == null) {
+            val layer = picker
+            if (animate && this is RingingActivity && layer != null && layer.isShown &&
+                ValueAnimator.areAnimatorsEnabled()) {
+                snoozeOpen = false
+                return play(layer.dismiss(restore = false))
+            }
             finish()
             return
         }
         if (reminder.id != id) {
             intent.putExtra(EXTRA_ID, reminder.id)
             snoozeOpen = false
+            if (animate && outgoing != null && outgoing.isShown && outgoing.width > 0 &&
+                previous.getOrNull(outgoing.currentItem) == id && pageIds == previous - id &&
+                ValueAnimator.areAnimatorsEnabled()) {
+                outgoing.departure(picker)?.let { motion ->
+                    outgoing.clearOnPageChangeListeners()
+                    outgoing.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                    return play(motion)
+                }
+            }
         }
         val options = if (reminder.fired) reminder.snoozeOptions(Instant.now(), ZoneId.systemDefault()) else null
         if (options?.maxMinutes == 0) snoozeOpen = false
@@ -155,18 +200,10 @@ open class AlertActivity : LocalizedActivity() {
             } else actionBar(item, limits))
         }
         showActions(reminder, options)
-        val stage = object : FrameLayout(this) {
-            var overlay: View? = null
-            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-                overlay?.layoutParams?.apply {
-                    width = minOf(dp(300), (MeasureSpec.getSize(widthMeasureSpec) - dp(32)).coerceAtLeast(0))
-                    height = minOf(dp(440), (MeasureSpec.getSize(heightMeasureSpec) - dp(32)).coerceAtLeast(0))
-                }
-                super.onMeasure(widthMeasureSpec, heightMeasureSpec)
-            }
-        }.apply {
+        picker = null
+        val stage = FrameLayout(this).apply {
             if (pages.size > 1) {
-                addView(alertCarousel(header, pages.size, index,
+                addView(AlertCarousel(this@AlertActivity, header, pages.size, index,
                     page = { scroll(details(pages[it], fromList = false, ringing = true)) },
                     moving = { footer.paging = it },
                     selected = { position ->
@@ -179,30 +216,24 @@ open class AlertActivity : LocalizedActivity() {
                         }
                         showActions(item, limits)
                     }).apply {
-                        if (snoozeOpen) importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                        carousel = this
                     })
             } else {
                 val viewport = scroll(details(reminder, fromList, ringing)).apply { isFillViewport = fromList }
-                addView(viewport, FrameLayout.LayoutParams(-1, if (fromList) -1 else -2, Gravity.CENTER))
+                if (ringing) addView(AlertCard(viewport).apply { tag = index })
+                else addView(viewport, FrameLayout.LayoutParams(-1, if (fromList) -1 else -2, Gravity.CENTER))
             }
             if (snoozeOpen && (!locked || revealed)) {
-                addView(View(this@AlertActivity).apply {
-                    setBackgroundColor(SCRIM)
-                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                    setOnClickListener { closeSnooze() }
-                }, FrameLayout.LayoutParams(-1, -1))
+                getChildAt(0).importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
                 val mode = if (reminder.fired) IntervalMode.SNOOZE else IntervalMode.MOVE
                 val panel = intervalPanel(mode, customMinutes, onSlide = { customMinutes = it },
                     onTomorrow = { moveTomorrow(reminder, options?.tomorrow) }, snooze = options) {
                     if (!reminder.fired) moveCurrent(it)
                     else if (alarms.snooze(reminder, it)) afterAction() else draw()
                 }
-                overlay = panel
-                addView(panel, FrameLayout.LayoutParams(-1, -1, Gravity.BOTTOM or Gravity.START).apply {
-                    leftMargin = dp(16)
-                    topMargin = dp(16)
-                    bottomMargin = dp(16)
-                })
+                val layer = SnoozeLayer(panel, if (ringing) index else null, opening, ::closeSnooze)
+                picker = layer
+                addView(layer)
             }
         }
         root.addView(stage, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -277,7 +308,7 @@ open class AlertActivity : LocalizedActivity() {
                 if (snoozeOpen) closeSnooze() else {
                     customMinutes = 5
                     snoozeOpen = true
-                    draw()
+                    draw(opening = true)
                 }
             }
             !reminder.fired -> barAction(R.drawable.ic_next_day, getString(R.string.move)) {
@@ -308,7 +339,7 @@ open class AlertActivity : LocalizedActivity() {
             background = listPress(onDark = true)
             contentDescription = description
             tooltipText = description
-            setOnClickListener { action() }
+            setOnClickListener { if (transition == null) action() }
             addView(ImageView(context).apply {
                 setImageResource(icon)
                 imageTintList = ColorStateList.valueOf(WHITE)
@@ -399,8 +430,12 @@ open class AlertActivity : LocalizedActivity() {
     }
 
     private fun closeSnooze() {
+        if (transition != null) return
         snoozeOpen = false
-        draw()
+        val layer = picker
+        if (this is RingingActivity && layer != null && ValueAnimator.areAnimatorsEnabled()) {
+            play(layer.dismiss(restore = true))
+        } else draw()
     }
 
     private fun moveTomorrow(reminder: Reminder, shown: Reminder?) {
@@ -454,7 +489,6 @@ open class AlertActivity : LocalizedActivity() {
 
     companion object {
         private const val EDIT_REMINDER = 1
-        private const val SCRIM = 0x66000000
 
         internal fun intent(context: Context, id: Int, fromList: Boolean = false) =
             Intent(context, if (fromList) AlertActivity::class.java else RingingActivity::class.java)

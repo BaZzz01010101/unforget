@@ -58,7 +58,7 @@ class AlertRoutingTest {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             val header = context.toolbar()
             val selection = mutableListOf<Int>()
-            val pager = context.alertCarousel(header, 3, 1,
+            val pager = AlertCarousel(context, header, 3, 1,
                 page = { View(context) }, moving = {}, selected = { selection.add(it) })
             val count = header.getChildAt(0) as android.widget.TextView
             assertEquals("2/3", count.text.toString())
@@ -67,6 +67,106 @@ class AlertRoutingTest {
             pager.setCurrentItem(0, false)
             assertEquals("1/3", count.text.toString())
             assertEquals(listOf(2, 0), selection)
+        }
+    }
+
+    @Test fun answerShrinksAndLiftsBeforeTheNeighborSlidesInAndExpands() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            for ((count, removed) in listOf(2 to 0, 2 to 1, 3 to 0, 3 to 1, 3 to 2)) {
+                val header = context.toolbar()
+                val pager = AlertCarousel(context, header, count, removed,
+                    page = { View(context) }, moving = {}, selected = {})
+                pager.layout(0, 0, 480, 800)
+                val counter = header.getChildAt(0) as android.widget.TextView
+                val next = minOf(removed, count - 2)
+                val panel = SnoozeLayer(View(context), removed, false) {}
+                val side = if (removed == count - 1) -1 else 1
+                // A detached pager has no window to populate its adapter for it.
+                fun attach(index: Int): AlertCard {
+                    val card = pager.adapter!!.instantiateItem(pager, index) as AlertCard
+                    val left = pager.scrollX + (index - removed) * pager.width
+                    card.layout(left, 0, left + pager.width, pager.height)
+                    return card
+                }
+                val outgoing = attach(removed)
+                val incoming = attach(removed + side)
+                val slide = requireNotNull(pager.departure(panel))
+                val start = incoming.x
+                slide.currentPlayTime = 75
+                assertTrue(outgoing.scaleX in 0.88f..0.94f)
+                assertEquals(0f, outgoing.translationY, 0.01f)
+                assertEquals(outgoing.scaleX, panel.scaleX, 0.001f)
+                assertTrue(panel.alpha in 0.01f..0.99f)
+                slide.currentPlayTime = 290
+                assertEquals(0.88f, outgoing.scaleX, 0.001f)
+                assertEquals(-188f, outgoing.translationY, 1f)
+                assertEquals(1f, outgoing.alpha, 0.001f)
+                assertEquals(0f, panel.alpha, 0.01f)
+                slide.currentPlayTime = 400
+                assertEquals(start, incoming.x, 0.01f)
+                assertTrue(outgoing.alpha in 0.01f..0.99f)
+                slide.currentPlayTime = 420
+                assertTrue((incoming.x - start) * side < 0f)
+                assertTrue(outgoing.alpha > 0f)
+                slide.currentPlayTime = 550
+                assertEquals(0f, outgoing.alpha, 0.001f)
+                assertEquals(-752f, outgoing.translationY, 1f)
+                assertTrue((incoming.x - pager.scrollX) * side in 1f..225f)
+                assertEquals(outgoing.scaleX, incoming.scaleX, 0.001f)
+                slide.currentPlayTime = 760
+                assertEquals(pager.scrollX.toFloat(), incoming.x, 0.01f)
+                assertTrue(incoming.scaleX in 0.89f..0.99f)
+                slide.currentPlayTime = slide.duration
+                assertEquals(1f, incoming.scaleX, 0.001f)
+                assertEquals(1f, incoming.scaleY, 0.001f)
+                if (count == 2) assertEquals(0f, counter.alpha, 0.01f)
+                else assertEquals("${next + 1}/2", counter.text.toString())
+            }
+        }
+    }
+
+    @Test fun snoozeKeepsTheReminderVisibleAndOnlyCancelRestoresIt() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val stage = FrameLayout(context)
+            val content = context.scroll(context.column().apply { minimumHeight = context.dp(176) })
+            val card = AlertCard(content).apply { tag = 1 }
+            val panel = View(context)
+            val picker = SnoozeLayer(panel, 1, false) {}
+            stage.addView(card)
+            stage.addView(picker)
+            fun layout(w: Int, h: Int) {
+                val width = context.dp(w)
+                val height = context.dp(h)
+                stage.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+                stage.layout(0, 0, width, height)
+            }
+            layout(400, 710)
+            val dim = content.alpha
+            assertTrue(dim in 0.5f..0.9f)
+            assertTrue(content.y + content.height <= panel.top)
+            layout(800, 280)
+            assertTrue(content.x + content.width * (1f - content.scaleX) / 2 >= panel.right)
+            layout(400, 710)
+            val close = picker.dismiss(restore = true)
+            close.currentPlayTime = close.duration / 2
+            assertTrue(content.alpha > dim && content.alpha < 1f)
+            close.currentPlayTime = close.duration
+            assertEquals(1f, content.alpha, 0.01f)
+            assertEquals(0f, content.translationY, 0.01f)
+            assertEquals(0f, picker.alpha, 0.01f)
+
+            stage.removeView(picker)
+            val confirmed = SnoozeLayer(View(context), 1, false) {}
+            stage.addView(confirmed)
+            layout(400, 710)
+            val fade = confirmed.dismiss(restore = false)
+            fade.currentPlayTime = fade.duration / 2
+            assertTrue(confirmed.alpha in 0.01f..0.99f)
+            assertEquals(dim, content.alpha, 0.01f)
+            fade.currentPlayTime = fade.duration
+            assertEquals(dim, content.alpha, 0.01f)
+            assertEquals(0f, confirmed.alpha, 0.01f)
         }
     }
 
